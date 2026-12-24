@@ -1,0 +1,275 @@
+// src/components/pickup/StandardPlayerPage.tsx
+// PickUp 普通播放页（规范 D10 / D11）：左大封面 + 唱片侧露 + 操作组，右逐词扫高歌词列表，底部限宽播放控制条。
+// 歌词解析来自 Folia parserCore（见 pickupBridge.ts），此处只负责常规列表展示与点击跳转。
+
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { usePickUpStore, selectCurrentSong } from './pickupStore';
+import { COVER_PALETTES, fmtTime } from './pickupMockData';
+import { HeartButton, TagBadge } from './PickUpShared';
+import { Ic } from './PickUpIcons';
+import type { Line } from '../../types';
+
+const isHanEnd = (s: string) => /[一-鿿]$/.test(s.trim());
+const isHanStart = (s: string) => /^[一-鿿]/.test(s.trim());
+
+interface Props {
+    lines: Line[];
+    activeLineIndex: number;
+}
+
+export const StandardPlayerPage: React.FC<Props> = ({ lines, activeLineIndex }) => {
+    const open = usePickUpStore(s => s.playerOpen && !s.immersiveOpen);
+    const song = usePickUpStore(selectCurrentSong);
+    const positionSec = usePickUpStore(s => s.positionSec);
+    const durationSec = usePickUpStore(s => s.durationSec);
+    const isPlaying = usePickUpStore(s => s.isPlaying);
+    const loopMode = usePickUpStore(s => s.loopMode);
+    const quality = usePickUpStore(s => s.quality);
+    const queue = usePickUpStore(s => s.queue);
+    const currentPlaylistName = usePickUpStore(s => s.currentPlaylistName);
+
+    const closePlayer = usePickUpStore(s => s.closePlayer);
+    const togglePlay = usePickUpStore(s => s.togglePlay);
+    const nextSong = usePickUpStore(s => s.nextSong);
+    const prevSong = usePickUpStore(s => s.prevSong);
+    const seekTo = usePickUpStore(s => s.seekTo);
+    const cycleLoopMode = usePickUpStore(s => s.cycleLoopMode);
+    const cycleQuality = usePickUpStore(s => s.cycleQuality);
+    const openImmersive = usePickUpStore(s => s.openImmersive);
+    const setQueueOpen = usePickUpStore(s => s.setQueueOpen);
+    const pushToast = usePickUpStore(s => s.pushToast);
+
+    const trackRef = useRef<HTMLDivElement>(null);
+    const viewportRef = useRef<HTMLDivElement>(null);
+    const userUntilRef = useRef<number>(0);
+    const [showBackCurrent, setShowBackCurrent] = useState(false);
+
+    const pal = COVER_PALETTES[song.cover % 12];
+    const ratio = durationSec > 0 ? Math.min(1, Math.max(0, positionSec / durationSec)) : 0;
+    const loopIcon = loopMode === 'one' ? 'repeat-one' : 'repeat';
+
+    // 歌词行轨道位移（translate3d，不重建 innerHTML）
+    const centerTrack = () => {
+        const vp = viewportRef.current;
+        const track = trackRef.current;
+        if (!vp || !track || activeLineIndex < 0) return;
+        const el = track.children[activeLineIndex] as HTMLElement | undefined;
+        if (!el) return;
+        const ty = Math.round(vp.clientHeight / 2 - (el.offsetTop + el.offsetHeight / 2));
+        track.style.transform = `translate3d(0, ${ty}px, 0)`;
+    };
+
+    useEffect(() => {
+        if (!open) return;
+        if (Date.now() > userUntilRef.current) {
+            setShowBackCurrent(false);
+            const id = requestAnimationFrame(centerTrack);
+            return () => cancelAnimationFrame(id);
+        }
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [activeLineIndex, open, song.id]);
+
+    useEffect(() => {
+        if (!open) return;
+        const id = window.setTimeout(() => {
+            if (Date.now() > userUntilRef.current) centerTrack();
+        }, 80);
+        const onResize = () => centerTrack();
+        window.addEventListener('resize', onResize);
+        return () => { window.clearTimeout(id); window.removeEventListener('resize', onResize); };
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [open]);
+
+    const handleWheel = () => {
+        userUntilRef.current = Date.now() + 2600;
+        setShowBackCurrent(true);
+    };
+
+    const resumeFollow = () => {
+        userUntilRef.current = 0;
+        setShowBackCurrent(false);
+        centerTrack();
+    };
+
+    const seekFromProgress = (e: React.MouseEvent<HTMLDivElement>) => {
+        const r = e.currentTarget.getBoundingClientRect();
+        const p = Math.min(1, Math.max(0, (e.clientX - r.left) / r.width));
+        seekTo(p * durationSec);
+    };
+
+    const toggleFullscreen = () => {
+        if (document.fullscreenElement) void document.exitFullscreen().catch(() => {});
+        else if (document.documentElement.requestFullscreen) void document.documentElement.requestFullscreen().catch(() => {});
+    };
+
+    const currentLyricProg = useMemo(() => {
+        const line = lines[activeLineIndex];
+        if (!line) return 0;
+        // lines 的时间戳已按曲长放大为歌曲秒数，直接与 positionSec 比较。
+        return Math.min(1, Math.max(0, (positionSec - line.startTime) / Math.max(0.5, line.endTime - line.startTime)));
+    }, [lines, activeLineIndex, positionSec]);
+
+    return (
+        <section
+            className={`pk-overlay-page ${open ? 'active' : ''}`}
+            aria-label="普通播放页"
+            aria-hidden={!open}
+            data-pk-overlay="player"
+        >
+            <div className="pk-p-bg">
+                <div className="pk-p-blob pk-b1" style={{ background: pal[0] }} />
+                <div className="pk-p-blob pk-b2" style={{ background: pal[1] }} />
+                <div className="pk-p-blob pk-b3" style={{ background: pal[2] }} />
+                <div className="pk-p-grain" />
+            </div>
+
+            <div className="pk-player-top">
+                <div className="pk-player-top-left">
+                    <button type="button" className="pk-icon-btn pk-bordered" onClick={closePlayer} title="收起播放页（Esc）" aria-label="收起播放页">
+                        <Ic id="chev-d" />
+                    </button>
+                    <span className="pk-ellipsis">正在播放 · 来自 <b style={{ color: 'var(--text-1)', fontWeight: 600 }}>{currentPlaylistName || '每日推荐'}</b></span>
+                </div>
+                <div className="pk-player-top-right">
+                    <button type="button" className="pk-pill-btn" onClick={() => setQueueOpen(true)}>
+                        <Ic id="list" size={15} /><span className="pk-p-queue-txt">队列</span> <span className="pk-num">{queue.length}</span>
+                    </button>
+                    <button type="button" className="pk-im-entry pk-im-entry-lg" onClick={openImmersive} title="一键进入 Folia classic 沉浸动态歌词（快捷键 I）" data-pk-action="enter-immersive">
+                        <Ic id="sparkle" size={16} />沉浸歌词
+                        <Ic id="max" size={14} style={{ opacity: .85 }} />
+                        <span className="pk-im-kbd">I</span>
+                    </button>
+                    <button type="button" className="pk-icon-btn pk-bordered" onClick={toggleFullscreen} title="浏览器全屏" aria-label="全屏">
+                        <Ic id="max" size={16} />
+                    </button>
+                </div>
+            </div>
+
+            <div className="pk-player-body">
+                <div className="pk-p-cover-col">
+                    <div className="pk-big-cover-wrap">
+                        <div className="pk-vinyl-peek" />
+                        <div className="pk-big-cover">
+                            <svg viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg" role="img" aria-label={`${song.title}封面`} preserveAspectRatio="xMidYMid slice">
+                                <defs>
+                                    <linearGradient id="pkBigCoverGrad" x1="0" y1="0" x2="1" y2="1">
+                                        <stop offset="0%" stopColor={pal[0]} /><stop offset="55%" stopColor={pal[1]} /><stop offset="100%" stopColor={pal[2]} />
+                                    </linearGradient>
+                                    <radialGradient id="pkBigCoverGlow" cx=".28" cy=".24" r=".8">
+                                        <stop offset="0%" stopColor="#fff" stopOpacity=".34" /><stop offset="100%" stopColor="#fff" stopOpacity="0" />
+                                    </radialGradient>
+                                </defs>
+                                <rect width="200" height="200" fill="url(#pkBigCoverGrad)" />
+                                <rect width="200" height="200" fill="url(#pkBigCoverGlow)" />
+                                <circle cx="152" cy="46" r="52" fill="none" stroke="rgba(255,255,255,.22)" strokeWidth="1.2" />
+                                <circle cx="152" cy="46" r="36" fill="rgba(255,255,255,.08)" />
+                                <path d="M0 156 Q56 118 104 142 T200 122 V200 H0 Z" fill="rgba(8,8,20,.2)" />
+                                <path d="M0 176 Q64 146 124 166 T200 152 V200 H0 Z" fill="rgba(8,8,20,.28)" />
+                                <circle cx="150" cy="148" r="19" fill="rgba(255,255,255,.14)" stroke="rgba(255,255,255,.32)" strokeWidth="1" />
+                                <circle cx="150" cy="148" r="5" fill="rgba(10,10,20,.5)" />
+                                <text x="15" y="40" fill="#ffffff" fontFamily="'PingFang SC','Microsoft YaHei',sans-serif" fontSize="34" fontWeight="800" letterSpacing="3">{song.title.slice(0, 2)}</text>
+                                <text x="16" y="58" fill="rgba(255,255,255,.78)" fontFamily="system-ui,sans-serif" fontSize="8" fontWeight="600" letterSpacing="2">PICKUP SELECT</text>
+                            </svg>
+                        </div>
+                    </div>
+                    <div className="pk-p-song-title">{song.title}</div>
+                    <div className="pk-p-song-sub">{song.artist} · {song.album} <TagBadge tag={song.tag} /></div>
+                    {song.playSrc && song.playSrc !== song.originSrc && (
+                        <div className="pk-p-src-note"><i className="pk-src-dot" />已切换来源：{song.playSrc} · 歌词已跟随当前音源</div>
+                    )}
+                    <div className="pk-p-action-row">
+                        <HeartButton id={song.id} size={20} />
+                        <button type="button" className="pk-pill-btn" onClick={() => pushToast(`已收藏专辑《${song.album}》（界面预览）`)}>
+                            <Ic id="star" size={15} />收藏专辑
+                        </button>
+                        <button type="button" className="pk-pill-btn" onClick={cycleQuality} title="音质">
+                            {quality}{quality !== '标准' ? ' 无损' : ''}
+                        </button>
+                    </div>
+                    <div className="pk-p-hint">点击歌词跳转 · 滚轮浏览后可一键回到当前行</div>
+                </div>
+
+                <div
+                    ref={viewportRef}
+                    className="pk-p-lyrics-viewport"
+                    onWheel={handleWheel}
+                    data-pk-lyrics-viewport="true"
+                >
+                    <div ref={trackRef} className="pk-p-lyrics-track">
+                        {lines.map((l, i) => {
+                            const active = i === activeLineIndex;
+                            const near = Math.abs(i - activeLineIndex) === 1;
+                            return (
+                                <div
+                                    key={`${i}-${l.startTime}`}
+                                    className={`pk-lyric-line ${active ? 'active' : ''} ${near ? 'near' : ''}`}
+                                    style={active ? { fontSize: 26, transform: 'scale(1.02)', padding: '18px 12px', color: 'var(--lyric-hi)' } : undefined}
+                                    onClick={() => {
+                                        userUntilRef.current = 0;
+                                        seekTo(l.startTime);
+                                    }}
+                                >
+                                    {l.words.map((w, wi) => {
+                                        const prev = wi > 0 ? l.words[wi - 1].text : '';
+                                        const space = wi > 0 && !isHanEnd(prev) && !isHanStart(w.text) ? ' ' : '';
+                                        if (!active) {
+                                            return <React.Fragment key={wi}>{space}{w.text}</React.Fragment>;
+                                        }
+                                        const wp = Math.min(100, Math.max(0, (currentLyricProg * l.words.length - wi) * 100));
+                                        const sung = wp >= 99.5;
+                                        return (
+                                            <React.Fragment key={wi}>
+                                                {space}
+                                                <span
+                                                    className={`pk-lw ${sung ? 'sung' : ''}`}
+                                                    style={!sung ? {
+                                                        display: 'inline',
+                                                        backgroundImage: 'linear-gradient(90deg, var(--lyric-hi) ' + wp.toFixed(1) + '%, rgba(255,255,255,.42) ' + wp.toFixed(1) + '%)',
+                                                        WebkitBackgroundClip: 'text',
+                                                        backgroundClip: 'text',
+                                                        color: 'transparent',
+                                                    } : undefined}
+                                                >
+                                                    {w.text}
+                                                </span>
+                                            </React.Fragment>
+                                        );
+                                    })}
+                                    {l.translation && <small>{l.translation}</small>}
+                                </div>
+                            );
+                        })}
+                    </div>
+                    <button type="button" className={`pk-back-current ${showBackCurrent ? 'show' : ''}`} onClick={resumeFollow}>回到当前行 ↓</button>
+                </div>
+            </div>
+
+            <div className="pk-player-controls">
+                <div className="pk-p-progress-row">
+                    <span>{fmtTime(positionSec)}</span>
+                    <div className="pk-progress-track" onClick={seekFromProgress} role="slider" aria-label="播放进度" aria-valuenow={Math.round(positionSec)} aria-valuemax={Math.round(durationSec)}>
+                        <div className="pk-progress-fill-wrap"><div className="pk-progress-fill" style={{ transform: `scaleX(${ratio.toFixed(4)})` }} /></div>
+                    </div>
+                    <span>{fmtTime(durationSec)}</span>
+                </div>
+                <div className="pk-p-btns-row">
+                    <button type="button" className={`pk-ctrl-btn ${loopMode !== 'all' ? 'active' : ''}`} onClick={cycleLoopMode} title="循环模式" aria-label="循环模式">
+                        <Ic id={loopIcon} size={19} />
+                    </button>
+                    <button type="button" className="pk-ctrl-btn" style={{ width: 42, height: 42 }} onClick={prevSong} aria-label="上一首">
+                        <Ic id="prev" size={24} />
+                    </button>
+                    <button type="button" className="pk-p-play-big" onClick={togglePlay} aria-label={isPlaying ? '暂停' : '播放'}>
+                        <Ic id={isPlaying ? 'pause' : 'play'} size={24} />
+                    </button>
+                    <button type="button" className="pk-ctrl-btn" style={{ width: 42, height: 42 }} onClick={nextSong} aria-label="下一首">
+                        <Ic id="next" size={24} />
+                    </button>
+                    <button type="button" className="pk-ctrl-btn" onClick={() => setQueueOpen(true)} title="播放队列" aria-label="播放队列">
+                        <Ic id="list" size={20} />
+                    </button>
+                </div>
+            </div>
+        </section>
+    );
+};

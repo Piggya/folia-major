@@ -9,6 +9,7 @@ import { icuFoliaDataPlugin } from './dev/icuFolia/icuFoliaDataPlugin.mjs';
 import { nebbiaStrokesPlugin } from './dev/nebbia/nebbiaStrokesPlugin.mjs';
 import { normalizeBuildCommit, resolveBuildKind, resolveBuildRepo, resolveDevBuildKindOverride } from './dev/build/buildIdentity.mjs';
 import { lyricFallbackPlatformsPlugin, lyricFallbackStampPlugin, resolveLyricFallbackPlatforms } from './dev/build/lyricFallbackPlatforms.mjs';
+import { pickupPrecacheGraphPlugin, pickupPrecacheManifestTransform } from './dev/build/pickupPrecachePlugin.mjs';
 import { devLyricProxyPlugin } from './dev/lyricRelay/devLyricProxyPlugin.mjs';
 import { LYRIC_FALLBACK_PLATFORMS } from './shared/lyricRelay.mjs';
 import { VitePWA } from 'vite-plugin-pwa';
@@ -184,6 +185,9 @@ export default async function viteConfig(_config: ConfigEnv): Promise<UserConfig
       // The desktop build leaves the fallback's list in dist/, for the installer's to be checked against.
       ...(process.env.ELECTRON === 'true' ? [lyricFallbackStampPlugin(lyricFallbackPlatforms)] : []),
       react(),
+      // [Folia 自部署改动 / 拾音 PickUp] 产物依赖图落盘（node_modules/.cache/pickup-precache-graph.json），
+      // 供下方 VitePWA 的 manifestTransforms 在 generateSW 时算 precache 白名单（必须在 VitePWA 之前注册）。
+      pickupPrecacheGraphPlugin(__dirname),
       VitePWA({
         registerType: 'autoUpdate',
         includeAssets: ['icon.svg'],
@@ -196,6 +200,11 @@ export default async function viteConfig(_config: ConfigEnv): Promise<UserConfig
           // Docker serves this file dynamically; it must never be pinned in the PWA precache.
           // The cover route is stored with the worker script itself, so precaching it is redundant.
           globIgnores: ['**/runtime-config.js', '**/assets/folium-icons/**', '**/folia-cover-sw.js'],
+          // [Folia 自部署改动 / 拾音 PickUp] precache 裁剪：按 generateBundle 抓到的精确依赖图，
+          // 只保留 index.html 入口闭包（main → bootstrap → 拾音新壳 PickUpShell）与 Folia classic 沉浸歌词层
+          // 所需的 chunk/CSS；three / pixi / diorama / ICU 词典等其余视觉模式懒加载 chunk 移出 precache，
+          // 首次用到时按需拉取（带 hash 的 /assets 由浏览器 HTTP 缓存 + 部署段 immutable 长缓存承担）。
+          manifestTransforms: [pickupPrecacheManifestTransform(__dirname)],
           runtimeCaching: [{
             // Per-icon chunks load on demand. Their names are content-hashed, so an icon cached on
             // first use can be served as-is when the app later starts offline.
@@ -221,11 +230,11 @@ export default async function viteConfig(_config: ConfigEnv): Promise<UserConfig
           navigateFallbackDenylist: [/^\/api(?:\/|$)/, /^\/__folia_cover\//, /^\/source(?:\/|$)/]
         },
         manifest: {
-          name: 'Folia Music',
-          short_name: 'Folia',
-          description: 'A beautiful AI-themed music player',
-          theme_color: '#09090b',
-          background_color: '#09090b',
+          name: '拾音 PickUp · 静听此刻',
+          short_name: '拾音',
+          description: '常规在线音乐播放器，支持多平台聚合搜索与 Folia 沉浸动态歌词',
+          theme_color: '#0b0c11',
+          background_color: '#0b0c11',
           display: 'standalone',
           icons: [
             {

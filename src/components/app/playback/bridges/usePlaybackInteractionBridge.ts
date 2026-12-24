@@ -21,6 +21,7 @@ import { hifiTransport, isHifiRoute } from '../../../../services/hifi/hifiPlayba
 import { seekHifiRoute } from '../../../hifi/hifiRouteTransport';
 import { isExternalPaused, isExternalRoute, seekExternalPlayback } from '../../../../services/onlineMusic/externalPlayback';
 import { toggleImmersiveLyricsMode } from '../../../../utils/immersiveLyricsMode';
+import { isPickupShellEnabled } from '../../../../utils/pickupShellFlag';
 
 // src/components/app/playback/bridges/usePlaybackInteractionBridge.ts
 
@@ -231,6 +232,7 @@ export function usePlaybackInteractionBridge({
 
     useEffect(() => {
         const handleKeyDown = (event: KeyboardEvent) => {
+            if (isPickupShellEnabled) return;
             if (isTextEntryTarget(event.target)) {
                 return;
             }

@@ -1,0 +1,155 @@
+// src/components/pickup/FloatingDock.tsx
+// PickUp Floating Dock 悬浮液态玻璃播放胶囊（规范附 B）：
+// - 不贴底（左右与底部 14px）、26px 大圆角、blur(26px) saturate(160%)、1px 白折射描边与强内高光；
+// - 点击胶囊整体（封面/歌名/歌手/空白区）打开普通播放页；所有按钮/进度/音量控件隔离不冒泡；
+// - 心形紧随歌名右侧固定 12px（.pk-bb-meta { flex: 0 1 auto }）；
+// - 手机端为悬浮 mini 胶囊（Tab 栏上方 10px）+ 底部四入口 Tab 栏。
+
+import React from 'react';
+import { selectCurrentSong, usePickUpStore } from './pickupStore';
+import { fmtTime, PLATFORMS } from './pickupMockData';
+import { CoverArt, HeartButton, TagBadge } from './PickUpShared';
+import { Ic } from './PickUpIcons';
+
+const LoopIconName = (mode: 'all' | 'one' | 'off') => (mode === 'one' ? 'repeat-one' : 'repeat');
+
+export const FloatingDock: React.FC = () => {
+    const song = usePickUpStore(selectCurrentSong);
+    const positionSec = usePickUpStore(s => s.positionSec);
+    const durationSec = usePickUpStore(s => s.durationSec);
+    const isPlaying = usePickUpStore(s => s.isPlaying);
+    const loopMode = usePickUpStore(s => s.loopMode);
+    const quality = usePickUpStore(s => s.quality);
+    const volume = usePickUpStore(s => s.volume);
+    const playerOpen = usePickUpStore(s => s.playerOpen);
+    const queueOpen = usePickUpStore(s => s.queueOpen);
+    const route = usePickUpStore(s => s.route);
+
+    const openPlayer = usePickUpStore(s => s.openPlayer);
+    const openImmersive = usePickUpStore(s => s.openImmersive);
+    const togglePlay = usePickUpStore(s => s.togglePlay);
+    const nextSong = usePickUpStore(s => s.nextSong);
+    const prevSong = usePickUpStore(s => s.prevSong);
+    const seekTo = usePickUpStore(s => s.seekTo);
+    const cycleLoopMode = usePickUpStore(s => s.cycleLoopMode);
+    const cycleQuality = usePickUpStore(s => s.cycleQuality);
+    const setVolume = usePickUpStore(s => s.setVolume);
+    const toggleMute = usePickUpStore(s => s.toggleMute);
+    const setQueueOpen = usePickUpStore(s => s.setQueueOpen);
+    const navigate = usePickUpStore(s => s.navigate);
+
+    const ratio = durationSec > 0 ? Math.min(1, Math.max(0, positionSec / durationSec)) : 0;
+    const switchNote = song.playSrc && song.playSrc !== song.originSrc ? ` · 已切换来源：${PLATFORMS[song.playSrc].short}` : '';
+
+    const handleBarClick = (e: React.MouseEvent<HTMLElement>) => {
+        const target = e.target as HTMLElement;
+        if (target.closest('button, a, input, .pk-progress-track, .pk-vol-pop, .pk-vol-slider')) return;
+        openPlayer();
+    };
+
+    const seekByEvent = (e: React.MouseEvent<HTMLDivElement>) => {
+        const r = e.currentTarget.getBoundingClientRect();
+        const p = Math.min(1, Math.max(0, (e.clientX - r.left) / r.width));
+        seekTo(p * durationSec);
+    };
+
+    const setVolByEvent = (e: React.MouseEvent<HTMLDivElement>) => {
+        const r = e.currentTarget.getBoundingClientRect();
+        const v = Math.round(Math.min(1, Math.max(0, (r.bottom - e.clientY) / r.height)) * 100);
+        setVolume(v);
+    };
+
+    const currentNav = route.name === 'home' ? 'home' : route.name === 'explore' ? 'explore' : route.name === 'charts' ? 'charts' : route.name === 'library' ? 'library' : '';
+
+    return (
+        <>
+            <footer
+                className="pk-bottombar"
+                id="pickupBottomBar"
+                aria-label="播放控制条"
+                title="点击播放条空白或歌曲信息打开播放页"
+                onClick={handleBarClick}
+                data-pk-dock="floating"
+            >
+                <div className="pk-bb-left">
+                    <div className="pk-bb-cover-btn"><CoverArt ci={song.cover} label={song.title} /></div>
+                    <div className="pk-bb-meta">
+                        <div className="pk-bb-title">
+                            <span className="pk-ellipsis">{song.title}</span>
+                            <TagBadge tag={song.tag} />
+                        </div>
+                        <div className="pk-bb-artist">{song.artist} · {song.album}{switchNote}</div>
+                    </div>
+                    <HeartButton id={song.id} size={16} title="喜欢当前歌曲" />
+                </div>
+
+                <div className="pk-bb-mini-controls">
+                    <button type="button" className="pk-icon-btn" onClick={togglePlay} aria-label="播放或暂停">
+                        <Ic id={isPlaying ? 'pause' : 'play'} size={20} />
+                    </button>
+                    <button type="button" className="pk-icon-btn" onClick={nextSong} aria-label="下一首">
+                        <Ic id="next" size={20} />
+                    </button>
+                </div>
+
+                <div className="pk-bb-center">
+                    <div className="pk-bb-btns">
+                        <button type="button" className={`pk-ctrl-btn ${loopMode !== 'all' ? 'active' : ''}`} title={`播放模式：${loopMode === 'all' ? '列表循环' : loopMode === 'one' ? '单曲循环' : '随机播放'}`} onClick={cycleLoopMode} aria-label="循环模式">
+                            <Ic id={LoopIconName(loopMode)} size={16} />
+                        </button>
+                        <button type="button" className="pk-ctrl-btn" title="上一首" onClick={prevSong} aria-label="上一首"><Ic id="prev" /></button>
+                        <button type="button" className="pk-play-main" title="播放 / 暂停（空格）" onClick={togglePlay} aria-label="播放或暂停">
+                            <Ic id={isPlaying ? 'pause' : 'play'} size={20} />
+                        </button>
+                        <button type="button" className="pk-ctrl-btn" title="下一首" onClick={nextSong} aria-label="下一首"><Ic id="next" /></button>
+                        <button type="button" className={`pk-ctrl-btn ${queueOpen ? 'active' : ''}`} title="播放队列（Q）" onClick={() => setQueueOpen(!queueOpen)} aria-label="播放队列">
+                            <Ic id="list" size={17} />
+                        </button>
+                    </div>
+                    <div className="pk-bb-progress">
+                        <span className="pk-num">{fmtTime(positionSec)}</span>
+                        <div className="pk-progress-track" onClick={seekByEvent} role="slider" aria-label="播放进度" aria-valuenow={Math.round(positionSec)} aria-valuemax={Math.round(durationSec)}>
+                            <div className="pk-progress-fill-wrap"><div className="pk-progress-fill" style={{ transform: `scaleX(${ratio.toFixed(4)})` }} /></div>
+                        </div>
+                        <span className="pk-num">{fmtTime(durationSec)}</span>
+                    </div>
+                </div>
+
+                <div className="pk-bb-right">
+                    <button type="button" className="pk-chip-btn" onClick={cycleQuality} title="音质切换">{quality}</button>
+                    <button type="button" className={`pk-chip-btn ${playerOpen ? 'active' : ''}`} onClick={openPlayer} title="打开普通播放页">歌词</button>
+                    <button type="button" className="pk-im-entry" onClick={openImmersive} title="一键进入 Folia 沉浸动态歌词（快捷键 I）" data-pk-action="dock-immersive">
+                        <Ic id="sparkle" size={14} />
+                        <span className="pk-im-txt">沉浸歌词</span>
+                    </button>
+                    <div className="pk-vol-wrap">
+                        <button type="button" className="pk-icon-btn" onClick={toggleMute} title="音量（点击静音）" aria-label="音量">
+                            <Ic id={volume === 0 ? 'vol-mute' : 'vol'} size={18} />
+                        </button>
+                        <div className="pk-vol-pop">
+                            <span className="pk-num" style={{ fontSize: 11, color: 'var(--text-2)' }}>{volume}</span>
+                            <div className="pk-vol-slider" onClick={setVolByEvent} role="slider" aria-label="音量" aria-valuenow={volume} aria-valuemax={100}>
+                                <div className="pk-vol-slider-fill" style={{ height: `${volume}%` }} />
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </footer>
+
+            <nav className="pk-tabbar" aria-label="手机底部导航">
+                <button type="button" className={`pk-m-tab ${currentNav === 'home' ? 'active' : ''}`} onClick={() => navigate({ name: 'home' })}>
+                    <Ic id="home" size={20} />首页
+                </button>
+                <button type="button" className={`pk-m-tab ${currentNav === 'explore' ? 'active' : ''}`} onClick={() => navigate({ name: 'explore' })}>
+                    <Ic id="disc" size={20} />歌单
+                </button>
+                <button type="button" className={`pk-m-tab ${currentNav === 'charts' ? 'active' : ''}`} onClick={() => navigate({ name: 'charts' })}>
+                    <Ic id="chart" size={20} />榜单
+                </button>
+                <button type="button" className={`pk-m-tab ${currentNav === 'library' ? 'active' : ''}`} onClick={() => navigate({ name: 'library' })}>
+                    <Ic id="library" size={20} />我的
+                </button>
+            </nav>
+        </>
+    );
+};

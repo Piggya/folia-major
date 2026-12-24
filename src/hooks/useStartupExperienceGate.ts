@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { USER_GUIDE_AUTO_OPEN_VERSION } from '../components/modal/userGuideContent';
 import { skipsStartupExperience } from '../dev/devLaunchFlags';
+import { isPickupShellEnabled } from '../utils/pickupShellFlag';
 import { hasOnboardingLibrarySuiteChoice } from '../library/app/librarySuiteChoice';
 import { requestPlaybackEntryViewPrompt, usePlaybackEntryViewStore } from '../stores/usePlaybackEntryViewStore';
 import { loadSourcesOnboarding, useSourcesOnboardingStore } from '../components/modal/playback-entry-view/sourcesOnboarding';
@@ -140,7 +141,7 @@ export const useStartupExperienceGate = () => {
     const appVersion = typeof __APP_VERSION__ === 'undefined' ? null : __APP_VERSION__;
 
     // Dev shortcut (devLaunchFlags.ts): nothing opens and nothing is marked seen, so turning it off brings the sequence back.
-    const nextStep = skipsStartupExperience ? null : resolveStartupExperienceStep({
+    const nextStep = (skipsStartupExperience || isPickupShellEnabled) ? null : resolveStartupExperienceStep({
         isCurrentRelease: Boolean(appVersion && USER_GUIDE_AUTO_OPEN_VERSION === appVersion),
         hasSeenPonder: lastSeenPonderVersion !== null,
         hasFinishedThisRelease: Boolean(appVersion && lastSeenPonderVersion === appVersion),
@@ -164,7 +165,7 @@ export const useStartupExperienceGate = () => {
     // asked under the dev shortcut: nothing opens and nothing is recorded, so a fresh profile runs no source until
     // one is switched in "Settings → Sources" (which counts as the answer).
     useEffect(() => {
-        if (!skipsStartupExperience) {
+        if (!skipsStartupExperience && !isPickupShellEnabled) {
             void loadSourcesOnboarding();
             void loadLocalFolderAccessCheck();
             void loadQishuiRetiredNotice();

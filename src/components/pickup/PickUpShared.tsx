@@ -1,0 +1,333 @@
+// src/components/pickup/PickUpShared.tsx
+// PickUp 新壳共享展示组件：封面、心形、标签、歌单卡、榜单卡、曲目表与反馈提示。
+
+import React, { useRef, useState } from 'react';
+import type { PickUpPlaylist, PickUpSong, PlatformId, SongTag } from './pickupTypes';
+import { COVER_PALETTES, PLATFORMS, shortCoverLabel } from './pickupMockData';
+import { usePickUpStore, selectCurrentSong } from './pickupStore';
+import { Ic } from './PickUpIcons';
+
+const escapeXml = (s: string) =>
+    String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' } as Record<string, string>)[c]!);
+
+export const CoverArt: React.FC<{ ci: number; label: string; pure?: boolean }> = ({ ci, label, pure = false }) => {
+    const p = COVER_PALETTES[((ci % 12) + 12) % 12];
+    const safeId = `pkcg-${Math.abs((ci * 97 + label.length * 13 + label.charCodeAt(0) * 7) % 99991)}-${Math.abs(ci * 31 + label.length)}`;
+    const w = shortCoverLabel(label);
+    return (
+        <svg viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg" role="img" aria-label={`${label}封面`} preserveAspectRatio="xMidYMid slice">
+            <defs>
+                <linearGradient id={safeId} x1="0" y1="0" x2="1" y2="1">
+                    <stop offset="0%" stopColor={p[0]} />
+                    <stop offset="55%" stopColor={p[1]} />
+                    <stop offset="100%" stopColor={p[2]} />
+                </linearGradient>
+                <radialGradient id={`${safeId}r`} cx=".28" cy=".24" r=".8">
+                    <stop offset="0%" stopColor="#fff" stopOpacity=".34" />
+                    <stop offset="100%" stopColor="#fff" stopOpacity="0" />
+                </radialGradient>
+            </defs>
+            <rect width="200" height="200" fill={`url(#${safeId})`} />
+            <rect width="200" height="200" fill={`url(#${safeId}r)`} />
+            <circle cx="152" cy="46" r="52" fill="none" stroke="rgba(255,255,255,.22)" strokeWidth="1.2" />
+            <circle cx="152" cy="46" r="36" fill="rgba(255,255,255,.08)" />
+            <path d="M0 156 Q56 118 104 142 T200 122 V200 H0 Z" fill="rgba(8,8,20,.2)" />
+            <path d="M0 176 Q64 146 124 166 T200 152 V200 H0 Z" fill="rgba(8,8,20,.28)" />
+            <circle cx="150" cy="148" r="19" fill="rgba(255,255,255,.14)" stroke="rgba(255,255,255,.32)" strokeWidth="1" />
+            <circle cx="150" cy="148" r="5" fill="rgba(10,10,20,.5)" />
+            {!pure && (
+                <>
+                    <text x="15" y="40" fill="#ffffff" fontFamily="'PingFang SC','Microsoft YaHei',sans-serif" fontSize={w.length <= 2 ? 34 : 28} fontWeight="800" letterSpacing={w.length <= 2 ? 3 : 2}>{escapeXml(w)}</text>
+                    <text x="16" y="58" fill="rgba(255,255,255,.78)" fontFamily="system-ui,sans-serif" fontSize="8" fontWeight="600" letterSpacing="2">{ci % 2 === 0 ? 'PICKUP SELECT' : 'VINYL ARCHIVE'}</text>
+                </>
+            )}
+        </svg>
+    );
+};
+
+export const TagBadge: React.FC<{ tag: SongTag }> = ({ tag }) => {
+    if (tag === 'vip') return <span className="pk-tag pk-tag-vip">VIP</span>;
+    if (tag === 'try') return <span className="pk-tag pk-tag-try">试听</span>;
+    return null;
+};
+
+export const SrcTag: React.FC<{ src: PlatformId }> = ({ src }) => (
+    <span className="pk-src-tag"><i className="pk-src-dot" />{PLATFORMS[src]?.short ?? src}</span>
+);
+
+export const HeartButton: React.FC<{ id: number; size?: number; title?: string; className?: string }> = ({ id, size = 16, title = '喜欢', className = '' }) => {
+    const liked = usePickUpStore(s => s.likedIds.includes(id));
+    const toggleLike = usePickUpStore(s => s.toggleLike);
+    const [popKey, setPopKey] = useState(0);
+    const [popping, setPopping] = useState(false);
+    const timerRef = useRef<number | undefined>(undefined);
+
+    return (
+        <button
+            key={popKey}
+            type="button"
+            className={`pk-heart-btn ${liked ? 'liked' : ''} ${popping ? 'pop' : ''} ${className}`}
+            title={liked ? '取消喜欢' : title}
+            aria-label={`喜欢当前歌曲`}
+            onClick={(e) => {
+                e.stopPropagation();
+                toggleLike(id);
+                setPopKey(k => k + 1);
+                setPopping(true);
+                window.clearTimeout(timerRef.current);
+                timerRef.current = window.setTimeout(() => setPopping(false), 360);
+            }}
+        >
+            <Ic id="heart" size={size} />
+        </button>
+    );
+};
+
+export const PlaylistCard: React.FC<{ pl: PickUpPlaylist; ciOverride?: number; songs?: PickUpSong[]; onOpen?: (pid: string) => void }> = ({ pl, ciOverride, songs, onOpen }) => {
+    const openPlaylist = usePickUpStore(s => s.openPlaylist);
+    const playSongs = usePickUpStore(s => s.playSongs);
+    const ci = ciOverride ?? pl.cover;
+    const handleOpen = () => (onOpen ? onOpen(pl.id) : openPlaylist(pl.id));
+    return (
+        <div
+            className="pk-pl-card"
+            role="button"
+            tabIndex={0}
+            onClick={handleOpen}
+            onKeyDown={(e) => { if (e.key === 'Enter') handleOpen(); }}
+            aria-label={pl.name}
+        >
+            <div className="pk-pl-cover-wrap">
+                <div className="pk-pl-cover">
+                    <CoverArt ci={ci} label={pl.name.replace(/[｜·].*/, '')} />
+                    <div className="pk-pl-cover-shade" />
+                </div>
+                <span className="pk-play-count">
+                    <svg style={{ display: 'inline', width: 9, height: 9, verticalAlign: -1, marginRight: 3 }} viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 4l14 8-14 8z" /></svg>
+                    {pl.plays}
+                </span>
+                <span
+                    className="pk-pl-play-fab"
+                    role="button"
+                    tabIndex={0}
+                    aria-label={`播放 ${pl.name}`}
+                    onClick={(e) => {
+                        e.stopPropagation();
+                        playSongs(songs && songs.length ? songs : []);
+                    }}
+                    onKeyDown={(e) => { if (e.key === 'Enter') { e.stopPropagation(); playSongs(songs || []); } }}
+                >
+                    <Ic id="play" size={16} />
+                </span>
+            </div>
+            <div className="pk-pl-name">{pl.name}</div>
+            <div className="pk-pl-meta">{pl.count}{pl.author ? ` · ${pl.author}` : ''}</div>
+        </div>
+    );
+};
+
+export const ChartCard: React.FC<{ def: PickUpPlaylist & { sub?: string }; name: string; previewSongs: PickUpSong[]; allSongs: PickUpSong[]; ci: number }> = ({ def, name, previewSongs, allSongs, ci }) => {
+    const openPlaylist = usePickUpStore(s => s.openPlaylist);
+    const playSongs = usePickUpStore(s => s.playSongs);
+    const playSongAt = usePickUpStore(s => s.playSongAt);
+    const openPlayer = usePickUpStore(s => s.openPlayer);
+    return (
+        <div className="pk-chart-card">
+            <div
+                className="pk-chart-top"
+                role="button"
+                tabIndex={0}
+                onClick={() => openPlaylist(def.id)}
+                onKeyDown={(e) => { if (e.key === 'Enter') openPlaylist(def.id); }}
+            >
+                <div className="pk-chart-art"><CoverArt ci={def.cover} label={name} /></div>
+                <div style={{ minWidth: 0, flex: 1 }}>
+                    <div className="pk-chart-title pk-ellipsis">{name}</div>
+                    <div className="pk-chart-upd"><span style={{ width: 6, height: 6, borderRadius: '50%', background: 'var(--ok-color)', display: 'inline-block' }} />{def.sub || '每日更新'} · 热度飙升中</div>
+                </div>
+                <button
+                    type="button"
+                    className="pk-icon-btn pk-bordered"
+                    title={`播放 ${name}`}
+                    aria-label={`播放 ${name}`}
+                    onClick={(e) => { e.stopPropagation(); playSongs(allSongs); }}
+                >
+                    <Ic id="play" size={16} />
+                </button>
+            </div>
+            <div className="pk-chart-songs">
+                {previewSongs.slice(0, 3).map((s, k) => (
+                    <button
+                        key={s.id}
+                        type="button"
+                        className={`pk-chart-song ${k === 0 ? 'top' : ''}`}
+                        onClick={() => { playSongAt(s, previewSongs, false, name); }}
+                        onDoubleClick={(e) => { e.preventDefault(); playSongAt(s, previewSongs, true, name); openPlayer(); }}
+                    >
+                        <i className="pk-num">0{k + 1}</i>
+                        <span className="pk-cs-name">{s.title}</span>
+                        <em>{s.artist}</em>
+                    </button>
+                ))}
+            </div>
+            <div className="pk-chart-foot">
+                <span>最高单曲热度 {(98.4 - ci * 2.1).toFixed(1)}</span>
+                <button type="button" className="pk-section-more" style={{ padding: '2px 4px' }} onClick={() => openPlaylist(def.id)}>查看全部 ›</button>
+            </div>
+        </div>
+    );
+};
+
+export const TrackTable: React.FC<{ songs: PickUpSong[]; showOrig?: boolean; playlistName?: string; emptyKeyword?: string }> = ({ songs, showOrig = false, playlistName, emptyKeyword }) => {
+    const currentSong = usePickUpStore(selectCurrentSong);
+    const isPlaying = usePickUpStore(s => s.isPlaying);
+    const playSongAt = usePickUpStore(s => s.playSongAt);
+    const openPlayer = usePickUpStore(s => s.openPlayer);
+
+    if (!songs.length) {
+        return (
+            <div className="pk-song-table">
+                <div className="pk-state-box" style={{ border: 'none', background: 'transparent', boxShadow: 'none', padding: '36px 20px' }}>
+                    <div className="pk-state-icon"><Ic id="empty" size={30} /></div>
+                    <div className="pk-state-title">歌单里没有匹配的歌曲</div>
+                    <div className="pk-state-desc">{emptyKeyword ? `没有找到包含「${emptyKeyword}」的曲目，换个关键词试试。` : '这里暂时没有曲目。'}</div>
+                </div>
+            </div>
+        );
+    }
+
+    return (
+        <div className="pk-song-table">
+            <div className="pk-st-head">
+                <div style={{ textAlign: 'center' }}>#</div>
+                <div>歌名</div>
+                <div className="pk-hide-m">歌手</div>
+                <div className="pk-hide-m">专辑</div>
+                <div className="pk-st-src-cell pk-st-src-h">来源</div>
+                <div className="pk-st-time pk-hide-m">时长</div>
+                <div />
+            </div>
+            {songs.map((s, i) => {
+                const playing = currentSong.id === s.id;
+                const effSrc = s.playSrc || s.originSrc;
+                return (
+                    <div
+                        key={`${s.id}-${i}`}
+                        className={`pk-st-row ${playing ? 'playing' : ''}`}
+                        tabIndex={0}
+                        aria-label={`播放 ${s.title}`}
+                        onClick={() => playSongAt(s, songs, false, playlistName)}
+                        onDoubleClick={(e) => { e.preventDefault(); playSongAt(s, songs, true, playlistName); openPlayer(); }}
+                        onKeyDown={(e) => { if (e.key === 'Enter') playSongAt(s, songs, false, playlistName); }}
+                    >
+                        <div className="pk-st-num">
+                            {playing
+                                ? <span className={`pk-eq-bars ${isPlaying ? '' : 'pk-is-paused'}`}><i /><i /><i /><i /></span>
+                                : <span className="pk-num-txt pk-num">{String(i + 1).padStart(2, '0')}</span>}
+                            <span className="pk-row-play-ic"><Ic id="play" size={15} /></span>
+                        </div>
+                        <div className="pk-st-song">
+                            <div className="pk-st-thumb"><CoverArt ci={s.cover} label={s.title} /></div>
+                            <div style={{ minWidth: 0, flex: 1 }}>
+                                <div className="pk-st-song-name">
+                                    <span className="pk-st-txt">{s.title}</span>
+                                    <TagBadge tag={s.tag} />
+                                    {showOrig && s.pop && <span className="pk-orig-badge" style={{ marginLeft: 5 }}>原唱</span>}
+                                </div>
+                                {s.playSrc && s.playSrc !== s.originSrc && (
+                                    <div className="pk-src-note"><i />已切换来源：{PLATFORMS[s.playSrc].name}</div>
+                                )}
+                            </div>
+                        </div>
+                        <div className="pk-st-cell-sub pk-hide-m">{s.artist}</div>
+                        <div className="pk-st-cell-sub pk-hide-m">{s.album}</div>
+                        <div className="pk-st-src-cell"><SrcTag src={effSrc} /></div>
+                        <div className="pk-st-time pk-hide-m">{s.dur}</div>
+                        <div className="pk-st-like-cell">
+                            <HeartButton id={s.id} size={16} title={`喜欢 ${s.title}`} />
+                        </div>
+                    </div>
+                );
+            })}
+        </div>
+    );
+};
+
+export const MiniSongRow: React.FC<{ s: PickUpSong; list: PickUpSong[] }> = ({ s, list }) => {
+    const playSongAt = usePickUpStore(s => s.playSongAt);
+    return (
+        <div
+            className="pk-mini-song"
+            role="button"
+            tabIndex={0}
+            onClick={() => playSongAt(s, list, false, '新歌与热歌')}
+            onKeyDown={(e) => { if (e.key === 'Enter') playSongAt(s, list, false, '新歌与热歌'); }}
+        >
+            <div className="pk-mini-thumb"><CoverArt ci={s.cover} label={s.title} /></div>
+            <div className="pk-mini-info">
+                <div className="pk-mini-title"><span className="pk-ellipsis">{s.title}</span><TagBadge tag={s.tag} /></div>
+                <div className="pk-mini-sub">
+                    {s.artist} · {s.album}
+                    {s.playSrc && s.playSrc !== s.originSrc ? ` · 已切换来源：${PLATFORMS[s.playSrc].short}` : ''}
+                </div>
+            </div>
+            <SrcTag src={s.playSrc || s.originSrc} />
+            <span className="pk-mini-time pk-num pk-hide-m">{s.dur}</span>
+            <HeartButton id={s.id} size={15} title={`喜欢 ${s.title}`} />
+        </div>
+    );
+};
+
+export const StateBox: React.FC<{ type: 'empty' | 'error'; title: string; desc: string; btnText: string; onClick: () => void }> = ({ type, title, desc, btnText, onClick }) => (
+    <div className="pk-state-box">
+        <div className="pk-state-icon"><Ic id={type === 'empty' ? 'empty' : 'alert'} size={30} /></div>
+        <div className="pk-state-title">{title}</div>
+        <div className="pk-state-desc">{desc}</div>
+        <button type="button" className={type === 'error' ? 'pk-btn-primary' : 'pk-btn-outline'} onClick={onClick}>
+            {type === 'error' && <Ic id="refresh" size={15} />}{btnText}
+        </button>
+    </div>
+);
+
+export const FeedbackLayer: React.FC = () => {
+    const toasts = usePickUpStore(s => s.toasts);
+    const dismissToast = usePickUpStore(s => s.dismissToast);
+    const vipNotice = usePickUpStore(s => s.vipNotice);
+    const dismissVipNotice = usePickUpStore(s => s.dismissVipNotice);
+    const openLogin = usePickUpStore(s => s.openLogin);
+    const shotMode = usePickUpStore(s => s.shotMode);
+
+    if (shotMode) return null;
+
+    return (
+        <div className="pk-toast-stack" aria-live="polite">
+            {vipNotice && (
+                <div className="pk-vip-toast" role="status">
+                    <div className="pk-vip-toast-ic"><Ic id="star" size={19} /></div>
+                    <div style={{ flex: 1 }}>
+                        <div className="pk-vip-toast-title">VIP 会员曲 · 当前暂无完整播放权益</div>
+                        <div className="pk-vip-toast-desc">
+                            《{vipNotice.song.title}》完整版需{PLATFORMS[vipNotice.platform].name}会员或版权授权。不会自动换成翻唱或其他版本。
+                        </div>
+                        <div className="pk-vip-toast-btns">
+                            <button
+                                type="button"
+                                className="pk-vip-btn-login"
+                                onClick={() => { const p = vipNotice.platform; dismissVipNotice(); openLogin(p); }}
+                            >
+                                登录 {PLATFORMS[vipNotice.platform].name}听完整版
+                            </button>
+                            <button type="button" className="pk-vip-btn-plain" onClick={dismissVipNotice}>知道了</button>
+                        </div>
+                    </div>
+                </div>
+            )}
+            {toasts.map(t => (
+                <div key={t.id} className="pk-toast" onClick={() => dismissToast(t.id)}>
+                    <Ic id="check" size={15} />
+                    <span>{t.text}</span>
+                </div>
+            ))}
+        </div>
+    );
+};

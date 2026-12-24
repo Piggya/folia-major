@@ -186,6 +186,8 @@ import { useWallHandoffStore } from './stores/useWallHandoffStore';
 import { countRender } from './dev/renderCount';
 import { resolveSongLiked } from './utils/resolveSongLiked';
 import StageSessionEmptyState from './components/app/stage/StageSessionEmptyState';
+import { isPickupShellEnabled } from './utils/pickupShellFlag';
+const PickUpShell = lazy(() => import('./components/pickup/PickUpShell'));
 import { useStagePlayerSearchBridge } from './components/app/stage/useStagePlayerSearchBridge';
 import { useVisualizerRendererModel } from './components/visualizer/useVisualizerRendererModel';
 import { useVisualizerTunings } from './components/visualizer/useVisualizerTunings';
@@ -946,7 +948,7 @@ export default function App() {
         clearPersistedStagePlaybackCache,
         loadLocalSongs,
         loadFoliaPlaylists,
-        canRestoreSession: windowPlaybackHandoffRestoreStatus === 'none',
+        canRestoreSession: !isPickupShellEnabled && windowPlaybackHandoffRestoreStatus === 'none',
         shouldAutoPlayRef: shouldAutoPlay,
     });
 
@@ -1802,7 +1804,7 @@ export default function App() {
         canUseTransitionPerformance,
     }, lyricSegmentationActions);
     const commandPalette = useCommandPalette({
-        isBlocked: isSettingsModalOpen
+        isBlocked: isPickupShellEnabled || isSettingsModalOpen
             || (currentView === 'home' && isSearchOpen)
             || isLyricMatchOpen
             || Boolean(pendingUnavailableReplacement),
@@ -1901,7 +1903,7 @@ export default function App() {
     // Loads the playing song's saved word segmentation into the store the lyric setter reads.
     useLyricWordSegmentation();
     // Loads icu-folia, the default word segmenter, once a word-based mode shows Chinese or Japanese.
-    useIcuFoliaSegmentation(visualizerMode);
+    useIcuFoliaSegmentation(isPickupShellEnabled ? 'still' : visualizerMode);
     /**
      * Cancels a blend back onto the track the listener is hearing, or null when there is none.
      *
@@ -2753,6 +2755,12 @@ export default function App() {
                 {renderAudioDeck('B', automix.registerDeckB)}
             </>}
         >
+            {isPickupShellEnabled ? (
+                <Suspense fallback={null}>
+                    <PickUpShell />
+                </Suspense>
+            ) : (
+            <>
 
             {/* 首页层、Lattice 与两面墙共用的右下角工具按钮（WallToolsDock：交接时按钮节点不重建）。 */}
             <WallToolsDockHost host={wallToolsHost}>
@@ -2987,6 +2995,8 @@ export default function App() {
             {/* With 自动 AI 分词 on, segments a song that has no saved split by itself (issue #960). */}
             <AutoLyricSegmentationHost visualizerMode={visualizerMode} isLyricsLoading={isLyricsLoading} save={lyricSegmentationActions.save} />
             <TrackEndCountdownHost enabled={stageTrackPillOnScreen && nextUpTrack !== null} duration={displayDuration} />
+            </>
+            )}
         </AppShell>
     );
 }
