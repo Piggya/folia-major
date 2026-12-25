@@ -33,10 +33,10 @@
     --dur-2: 220ms;
     --dur-3: 280ms;
     --dur-4: 320ms;
-    /* 统一过渡时长：进入略短（220–280ms）、退出略快（160–200ms），全部只动 transform / opacity */
+    /* 统一过渡时长：进入略短（220–280ms）、退出 220ms（第四轮 Q3=A：下沉 6% + 淡出 220ms），全部只动 transform / opacity */
     --dur-in: 260ms;
-    --dur-out: 180ms;
-    /* 普通播放页离场（下沉收起）时长：第四轮按报告 A 档占位（220ms），待用户拍板 Q3 后可能调整 */
+    --dur-out: 220ms;
+    /* 普通播放页离场（下沉收起）时长：第四轮 Q3=A 已拍板（translate3d(0,6%,0) scale(.99) + opacity 0，220ms） */
     --dur-player-out: 220ms;
     --dur-fast: 140ms;
     --stagger: 12ms;
@@ -75,19 +75,25 @@
     --glass-panel-bg: rgba(255, 255, 255, .045);
     --glass-panel-bg-hover: rgba(255, 255, 255, .085);
     --glass-overlay-bg: rgba(25, 27, 36, .88);
-    --glass-dock-bg: rgba(30, 32, 42, .72);
+    --glass-dock-bg: rgba(30, 32, 42, .60);
     --glass-rim: rgba(255, 255, 255, .28);
     --glass-rim-hover: rgba(255, 255, 255, .34);
     --glass-rim-subtle: rgba(255, 255, 255, .11);
     --glass-specular: rgba(255, 255, 255, .44);
     --glass-specular-strong: rgba(255, 255, 255, .62);
     --glass-divider: rgba(255, 255, 255, .08);
+    /* 第四轮 Q1=A 分层玻璃（暗）：边缘折射 / 底部折光边 / 厚度贴地影 */
+    --glass-edge-refract: rgba(255, 255, 255, .20);
+    --glass-rim-bottom: rgba(255, 255, 255, .07);
+    --glass-thickness: rgba(0, 0, 0, .38);
     --glass-sheen: linear-gradient(125deg, rgba(255, 255, 255, .18) 0%, rgba(255, 255, 255, .05) 36%, rgba(255, 255, 255, 0) 62%, rgba(255, 255, 255, .09) 100%);
-    --glass-shadow: 0 18px 44px -14px rgba(0, 0, 0, .50), 0 4px 14px -6px rgba(0, 0, 0, .30);
-    --glass-shadow-hover: 0 24px 56px -16px rgba(0, 0, 0, .56), 0 8px 22px -8px rgba(0, 0, 0, .34);
-    --glass-dock-shadow: 0 26px 64px -18px rgba(0, 0, 0, .62), 0 10px 26px -10px rgba(0, 0, 0, .38);
-    --glass-inset: inset 0 1px 0 var(--glass-specular), inset 0 -1px 0 rgba(255, 255, 255, .05);
-    --glass-inset-strong: inset 0 1px 0 var(--glass-specular-strong), inset 1px 0 0 rgba(255, 255, 255, .10), inset 0 -1px 0 rgba(255, 255, 255, .08);
+    /* 外阴影 = 贴地影（2px 近距做厚度）+ 远投影（18px 扩散做悬浮） */
+    --glass-shadow: 0 2px 4px -1px rgba(0, 0, 0, .30), 0 18px 44px -14px rgba(0, 0, 0, .50), 0 4px 14px -6px rgba(0, 0, 0, .30);
+    --glass-shadow-hover: 0 3px 6px -1px rgba(0, 0, 0, .34), 0 24px 56px -16px rgba(0, 0, 0, .56), 0 8px 22px -8px rgba(0, 0, 0, .34);
+    --glass-dock-shadow: 0 3px 6px -1px rgba(0, 0, 0, .34), 0 26px 64px -18px rgba(0, 0, 0, .62), 0 10px 26px -10px rgba(0, 0, 0, .38);
+    /* 内高光双边：顶部 1px 高光 + 底部 1px 折光 + 全周 1px 极淡内描边 */
+    --glass-inset: inset 0 1px 0 var(--glass-specular), inset 0 -1px 0 var(--glass-rim-bottom), inset 0 0 0 1px rgba(255, 255, 255, .04);
+    --glass-inset-strong: inset 0 1px 0 var(--glass-specular-strong), inset 1px 0 0 rgba(255, 255, 255, .10), inset 0 -1px 0 var(--glass-rim-bottom), inset 0 0 0 1px rgba(255, 255, 255, .05);
     --accent: #f4f4f6;
     --accent-fill: #f2f3f5;
     --accent-fill-hover: #ffffff;
@@ -134,19 +140,24 @@
     --glass-panel-bg: rgba(255, 255, 255, .40);
     --glass-panel-bg-hover: rgba(255, 255, 255, .62);
     --glass-overlay-bg: rgba(255, 255, 255, .90);
-    --glass-dock-bg: rgba(255, 255, 255, .68);
+    --glass-dock-bg: rgba(255, 255, 255, .60);
     --glass-rim: rgba(255, 255, 255, .78);
     --glass-rim-hover: rgba(255, 255, 255, .92);
     --glass-rim-subtle: rgba(255, 255, 255, .52);
     --glass-specular: rgba(255, 255, 255, .92);
     --glass-specular-strong: rgba(255, 255, 255, 1);
     --glass-divider: rgba(25, 27, 33, .065);
+    /* 第四轮 Q1=A 分层玻璃（亮）：折射用高亮白，底部折光 .40，厚度贴地影用冷灰；不压暗文字对比度 */
+    --glass-edge-refract: rgba(255, 255, 255, .85);
+    --glass-rim-bottom: rgba(255, 255, 255, .40);
+    --glass-thickness: rgba(56, 62, 86, .12);
     --glass-sheen: linear-gradient(125deg, rgba(255, 255, 255, .62) 0%, rgba(255, 255, 255, .18) 36%, rgba(255, 255, 255, 0) 62%, rgba(255, 255, 255, .28) 100%);
-    --glass-shadow: 0 16px 40px -14px rgba(56, 62, 86, .14), 0 4px 12px -4px rgba(56, 62, 86, .06);
-    --glass-shadow-hover: 0 24px 56px -16px rgba(56, 62, 86, .20), 0 8px 20px -6px rgba(56, 62, 86, .09);
-    --glass-dock-shadow: 0 26px 64px -18px rgba(56, 62, 86, .24), 0 10px 24px -8px rgba(56, 62, 86, .10);
-    --glass-inset: inset 0 1px 0 var(--glass-specular), inset 0 -1px 0 rgba(255, 255, 255, .45);
-    --glass-inset-strong: inset 0 1px 0 var(--glass-specular-strong), inset 1px 0 0 rgba(255, 255, 255, .65), inset 0 -1px 0 rgba(255, 255, 255, .5);
+    /* 外阴影 = 贴地影（2px 近距做厚度）+ 远投影 */
+    --glass-shadow: 0 2px 4px -1px rgba(56, 62, 86, .08), 0 16px 40px -14px rgba(56, 62, 86, .14), 0 4px 12px -4px rgba(56, 62, 86, .06);
+    --glass-shadow-hover: 0 3px 6px -1px rgba(56, 62, 86, .10), 0 24px 56px -16px rgba(56, 62, 86, .20), 0 8px 20px -6px rgba(56, 62, 86, .09);
+    --glass-dock-shadow: 0 3px 6px -1px rgba(56, 62, 86, .10), 0 26px 64px -18px rgba(56, 62, 86, .24), 0 10px 24px -8px rgba(56, 62, 86, .10);
+    --glass-inset: inset 0 1px 0 var(--glass-specular), inset 0 -1px 0 var(--glass-rim-bottom), inset 0 0 0 1px rgba(255, 255, 255, .30);
+    --glass-inset-strong: inset 0 1px 0 var(--glass-specular-strong), inset 1px 0 0 rgba(255, 255, 255, .65), inset 0 -1px 0 var(--glass-rim-bottom), inset 0 0 0 1px rgba(255, 255, 255, .35);
     --accent: #1c1d21;
     --accent-fill: #1e2026;
     --accent-fill-hover: #101116;
@@ -292,16 +303,25 @@
 .pk-root[data-theme="dark"] .pk-ambient-light { opacity: 0; }
 .pk-root[data-theme="light"] .pk-ambient-dark { opacity: 0; }
 .pk-root[data-theme="light"] .pk-ambient-light { opacity: 1; }
-.pk-glow-orb { position: absolute; border-radius: 50%; filter: blur(72px); pointer-events: none; }
+.pk-glow-orb { position: absolute; border-radius: 50%; filter: blur(72px); pointer-events: none; will-change: transform; animation: pkOrbFloatA 24s ease-in-out infinite alternate; }
+/* 第四轮 Q1=A：4 颗低饱和光斑缓慢漂移（只动 transform，不动布局属性；prefers-reduced-motion 下由全局规则 animation:none 静止）。
+   每颗位移/缩放不同相位，避免同步摆动像整体晃动；pk-orb-4 径向停靠点 0→48%→72% 更像「光斑」而不是大雾。 */
+.pk-orb-1 { animation-name: pkOrbFloatA; animation-duration: 24s; }
+.pk-orb-2 { animation-name: pkOrbFloatB; animation-duration: 28s; }
+.pk-orb-3 { animation-name: pkOrbFloatC; animation-duration: 32s; }
+.pk-orb-4 { animation-name: pkOrbFloatB; animation-duration: 30s; animation-direction: alternate-reverse; }
+@keyframes pkOrbFloatA { from { transform: translate3d(0, 0, 0) scale(1); } to { transform: translate3d(46px, 38px, 0) scale(1.06); } }
+@keyframes pkOrbFloatB { from { transform: translate3d(0, 0, 0) scale(1.04); } to { transform: translate3d(-52px, 40px, 0) scale(1); } }
+@keyframes pkOrbFloatC { from { transform: translate3d(0, 0, 0) scale(1); } to { transform: translate3d(40px, -48px, 0) scale(1.05); } }
 .pk-ambient-dark .pk-orb-1 { width: 760px; height: 760px; left: -200px; top: -230px; background: radial-gradient(circle, rgba(186, 110, 130, .34) 0%, rgba(186, 110, 130, .16) 34%, rgba(186, 110, 130, 0) 70%); }
 .pk-ambient-dark .pk-orb-2 { width: 870px; height: 870px; right: -255px; top: 5%; background: radial-gradient(circle, rgba(98, 142, 208, .36) 0%, rgba(98, 142, 208, .17) 36%, rgba(98, 142, 208, 0) 70%); }
 .pk-ambient-dark .pk-orb-3 { width: 850px; height: 850px; left: 15%; bottom: -310px; background: radial-gradient(circle, rgba(192, 134, 96, .30) 0%, rgba(192, 134, 96, .14) 34%, rgba(192, 134, 96, 0) 70%); }
-.pk-ambient-dark .pk-orb-4 { width: 605px; height: 605px; right: 14%; top: -265px; background: radial-gradient(circle, rgba(96, 158, 166, .28) 0%, rgba(96, 158, 166, 0) 68%); }
+.pk-ambient-dark .pk-orb-4 { width: 605px; height: 605px; right: 14%; top: -265px; background: radial-gradient(circle, rgba(96, 158, 166, .28) 0%, rgba(96, 158, 166, .15) 48%, rgba(96, 158, 166, 0) 72%); }
 .pk-ambient-light .pk-glow-orb { filter: blur(60px); }
 .pk-ambient-light .pk-orb-1 { width: 760px; height: 760px; left: -200px; top: -250px; background: radial-gradient(circle, rgba(244, 184, 196, .60) 0%, rgba(244, 184, 196, .20) 45%, rgba(244, 184, 196, 0) 72%); }
 .pk-ambient-light .pk-orb-2 { width: 850px; height: 850px; right: -265px; top: 11%; background: radial-gradient(circle, rgba(172, 208, 250, .63) 0%, rgba(172, 208, 250, .22) 45%, rgba(172, 208, 250, 0) 72%); }
 .pk-ambient-light .pk-orb-3 { width: 805px; height: 805px; left: 17%; bottom: -330px; background: radial-gradient(circle, rgba(248, 206, 166, .58) 0%, rgba(248, 206, 166, .19) 45%, rgba(248, 206, 166, 0) 72%); }
-.pk-ambient-light .pk-orb-4 { width: 560px; height: 560px; right: 14%; top: -265px; background: radial-gradient(circle, rgba(186, 222, 228, .50) 0%, rgba(186, 222, 228, 0) 70%); }
+.pk-ambient-light .pk-orb-4 { width: 560px; height: 560px; right: 14%; top: -265px; background: radial-gradient(circle, rgba(186, 222, 228, .50) 0%, rgba(186, 222, 228, .20) 48%, rgba(186, 222, 228, 0) 72%); }
 
 .pk-app-shell { position: absolute; inset: 0; z-index: 1; display: flex; }
 .pk-sidebar {
@@ -536,6 +556,30 @@
 .pk-quick-cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; margin-bottom: 6px; }
 .pk-quick-card { position: relative; overflow: hidden; border-radius: var(--glass-radius); padding: 18px; display: flex; align-items: center; gap: 16px; text-align: left; transition: transform var(--dur-2) var(--ease), box-shadow var(--dur-2) var(--ease), border-color var(--dur-2) var(--ease), background-color var(--dur-2) var(--ease); will-change: transform; }
 .pk-quick-card::before { content: ""; position: absolute; inset: 0; background: var(--glass-sheen); pointer-events: none; }
+/* 第四轮 Q1=A 边缘折射高光：左右两道 45° 斜向反光带（模拟玻璃棱边折射），沿卡片/Dock 圆角裁切、不拦截点击。
+   暗色 mix-blend-mode: screen 提亮；亮色改 normal + 更低 opacity 防止过曝。 */
+.pk-quick-card::after, .pk-song-table::after, .pk-chart-card::after, .pk-panel-card::after, .pk-bottombar::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    pointer-events: none;
+    background: linear-gradient(100deg, transparent 12%, var(--glass-edge-refract) 24%, transparent 34%, transparent 66%, var(--glass-edge-refract) 78%, transparent 90%);
+    opacity: .55;
+    mix-blend-mode: screen;
+}
+.pk-quick-card::after, .pk-song-table::after, .pk-chart-card::after, .pk-panel-card::after { z-index: 2; }
+/* Dock 的 ::after 与 ::before 同处 z-index:0 层（.pk-bottombar > * 的 z-index:1 之上才是文字/控件，不遮字不挡点击）；
+   两个伪元素按 DOM 顺序叠加，::after 在 ::before 之上、内容之下。 */
+.pk-bottombar::after { z-index: 0; }
+.pk-root[data-theme="light"] .pk-quick-card::after,
+.pk-root[data-theme="light"] .pk-song-table::after,
+.pk-root[data-theme="light"] .pk-chart-card::after,
+.pk-root[data-theme="light"] .pk-panel-card::after,
+.pk-root[data-theme="light"] .pk-bottombar::after {
+    mix-blend-mode: normal;
+    opacity: .35;
+}
 /* 悬停态只换底色（根因 B 修复后底色改由 background-color 承载；不再用 background 简写把 background-image 冲掉） */
 .pk-quick-card:hover { background-color: var(--glass-card-bg-hover); border-color: var(--glass-rim-hover); box-shadow: var(--glass-inset-strong), var(--glass-shadow-hover); transform: translate3d(0, -3px, 0); }
 .pk-quick-card:active { transform: translate3d(0, -1px, 0) scale(.99); transition-duration: var(--dur-fast); }
@@ -575,7 +619,7 @@
 .pk-pl-meta { font-size: var(--fs-xs); color: var(--text-3); margin-top: 4px; }
 
 .pk-charts-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; }
-.pk-chart-card { border-radius: var(--r-lg); padding: 20px; display: flex; flex-direction: column; gap: 14px; transition: transform var(--dur-2) var(--ease), box-shadow var(--dur-2) var(--ease), border-color var(--dur-2) var(--ease), background-color var(--dur-2) var(--ease); will-change: transform; }
+.pk-chart-card { position: relative; overflow: hidden; border-radius: var(--r-lg); padding: 20px; display: flex; flex-direction: column; gap: 14px; transition: transform var(--dur-2) var(--ease), box-shadow var(--dur-2) var(--ease), border-color var(--dur-2) var(--ease), background-color var(--dur-2) var(--ease); will-change: transform; }
 .pk-chart-card:hover { background-color: var(--glass-card-bg-hover); border-color: var(--glass-rim-hover); box-shadow: var(--glass-inset-strong), var(--glass-shadow-hover); transform: translate3d(0, -3px, 0); }
 .pk-chart-top { display: flex; align-items: center; gap: 14px; cursor: pointer; }
 .pk-chart-art { width: 78px; height: 78px; border-radius: var(--r-md); flex-shrink: 0; overflow: hidden; box-shadow: 0 8px 18px rgba(0, 0, 0, .22); }
@@ -592,7 +636,7 @@
 .pk-chart-foot { display: flex; align-items: center; justify-content: space-between; border-top: 1px solid var(--glass-divider); padding-top: 10px; font-size: var(--fs-xs); color: var(--text-3); }
 
 .pk-new-split { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
-.pk-panel-card { border-radius: var(--r-lg); padding: 18px 20px; }
+.pk-panel-card { position: relative; overflow: hidden; border-radius: var(--r-lg); padding: 18px 20px; }
 .pk-mini-song { display: flex; align-items: center; gap: 12px; padding: 9px 8px; border-radius: var(--r-sm); cursor: pointer; transition: background var(--dur-fast) var(--ease), transform var(--dur-fast) var(--ease); }
 .pk-mini-song:hover { background: var(--glass-panel-bg-hover); transform: translate3d(2px, 0, 0); }
 .pk-mini-song:active { transform: scale(.995); }
@@ -654,7 +698,8 @@
 .pk-table-tools { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; font-size: var(--fs-xs); color: var(--text-3); gap: 10px; }
 .pk-inline-filter { display: flex; align-items: center; gap: 6px; background: var(--glass-panel-bg); border: 1px solid var(--glass-rim-subtle); box-shadow: inset 0 1px 0 var(--glass-specular); -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-sat)); backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-sat)); border-radius: var(--r-pill); padding: 5px 11px; color: var(--text-3); }
 .pk-inline-filter input { width: 120px; font-size: var(--fs-xs); color: var(--text-1); background: transparent; }
-.pk-song-table { border-radius: var(--r-lg); padding: 8px 12px; }
+/* 第四轮 Q1=A：给 .pk-song-table 补 position:relative + overflow:hidden，让 ::after 折射高光沿圆角裁切 */
+.pk-song-table { position: relative; overflow: hidden; border-radius: var(--r-lg); padding: 8px 12px; }
 .pk-st-head, .pk-st-row { display: grid; grid-template-columns: 36px minmax(180px, 2.5fr) minmax(100px, 1.2fr) minmax(100px, 1.2fr) 74px 56px 34px; align-items: center; gap: 10px; padding: 0 10px; }
 .pk-st-head { height: 38px; font-size: var(--fs-xs); color: var(--text-3); border-bottom: 1px solid var(--glass-divider); }
 .pk-st-row { height: 56px; border-radius: var(--r-sm); cursor: pointer; font-size: var(--fs-md); transition: background var(--dur-fast) var(--ease), transform var(--dur-fast) var(--ease), box-shadow var(--dur-fast) var(--ease); position: relative; }
@@ -781,6 +826,11 @@
 .pk-bb-meta { min-width: 0; flex: 0 1 auto; }
 .pk-bb-title { font-size: var(--fs-body); font-weight: 600; display: flex; align-items: center; gap: 6px; overflow: hidden; white-space: nowrap; }
 .pk-bb-artist { font-size: var(--fs-xs); color: var(--text-3); margin-top: 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* 第四轮 ② Q2=A：「正在切换 →《下一首》」轻提示（Dock 歌手行 / 播放页来源行共用）——只淡入 opacity 0→1（--dur-2 220ms），
+   不增高、不挤占主标题；提示消失后直接恢复歌手名 / 来源行，无需淡出。prefers-reduced-motion 下 1ms 直接显隐。 */
+.pk-switching-text { display: inline-block; color: var(--text-1); font-weight: 600; letter-spacing: .1px; animation: pkSwitchingIn var(--dur-2) var(--ease) both; }
+@keyframes pkSwitchingIn { from { opacity: 0; } to { opacity: 1; } }
+.pk-p-src-note .pk-switching-text { color: var(--text-1); }
 .pk-bb-center { display: flex; flex-direction: column; align-items: center; gap: 7px; min-width: 0; }
 .pk-bb-btns { display: flex; align-items: center; gap: 16px; }
 .pk-ctrl-btn { width: 34px; height: 34px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; color: var(--text-2); position: relative; transition: color var(--dur-1), background var(--dur-1), transform var(--dur-1) var(--ease); }
@@ -1170,6 +1220,8 @@
     .pk-offset-menu { transform: translateX(-50%) !important; }
     .pk-pl-card:hover, .pk-quick-card:hover, .pk-chart-card:hover, .pk-st-row:hover, .pk-mini-song:hover, .pk-side-pl:hover { transform: none !important; }
     .pk-p-link:hover, .pk-p-link:focus-visible { transform: none !important; }
+    /* 第四轮 Q1=A：减弱动效下 4 颗光斑静止（全局规则已把 animation 压到 1ms 且只跑 1 次，这里显式关掉并归零位移） */
+    .pk-glow-orb { animation: none !important; transform: none !important; }
     .pk-overlay-page, .pk-im-page { transition: opacity 1ms linear, visibility 0s !important; transform: none !important; }
     .pk-queue-drawer { transition: none !important; }
 }
@@ -1196,6 +1248,7 @@
     transition: color var(--dur-2) var(--ease), text-decoration-color var(--dur-2) var(--ease), transform var(--dur-2) var(--ease);
 }
 .pk-p-link:hover, .pk-p-link:focus-visible { color: var(--text-1); text-decoration-color: var(--glass-specular-strong); transform: scale(1.05); }
+/* 播放页歌手/专辑/来源三处链接 hover 同时做「可读性兜底」：暗色用 --glass-specular-strong，亮色用深灰下划线 */
 .pk-root[data-theme="light"] .pk-p-link:hover, .pk-root[data-theme="light"] .pk-p-link:focus-visible { text-decoration-color: rgba(25, 27, 33, .55); }
 .pk-p-link:active { transform: scale(.98); }
 /* 来源链接（「正在播放 · 来自 xxx」里的 xxx）：挂 .pk-ellipsis 由按钮自身做单行省略（外层 .pk-ellipsis 对 inline-block 子元素不生效） */

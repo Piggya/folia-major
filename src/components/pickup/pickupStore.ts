@@ -306,7 +306,7 @@ export interface PickUpStoreState {
     pendingSwitch: PendingSwitch | null;
     /** 第四轮 ②：预取超过 SWITCH_HINT_DELAY_MS 才置 true（由 1.5s 定时器驱动），交接完成/失败/取消即置 false。 */
     switchingHint: boolean;
-    /** 第四轮 ②：「正在切换 →《下一首》」文案数据（仅数据，呈现位置待用户拍板后下一轮决定；独立挂点 data-pk-switching-hint）。 */
+    /** 第四轮 ②：「正在切换 →《下一首》」文案数据（Q2=A 已绑定到 Dock 歌手行 .pk-bb-artist 与播放页来源行 .pk-p-src-note，见 data-pk-switching-hint）。 */
     switchingTargetName: string;
     switchingText: string;
     positionSec: number;

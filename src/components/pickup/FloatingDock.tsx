@@ -26,6 +26,12 @@ export const FloatingDock: React.FC = () => {
     const playerOpen = usePickUpStore(s => s.playerOpen);
     const queueOpen = usePickUpStore(s => s.queueOpen);
     const route = usePickUpStore(s => s.route);
+    // 第四轮 ② Q2=A：「正在切换 →《下一首》」轻提示绑定到 Dock 歌手行（.pk-bb-artist 临时替换文字，主标题 .pk-bb-title 不动）
+    const switchingHint = usePickUpStore(s => s.switchingHint);
+    const switchingText = usePickUpStore(s => s.switchingText);
+    const switchingTargetName = usePickUpStore(s => s.switchingTargetName);
+    const switchingPending = usePickUpStore(s => Boolean(s.pendingSwitch));
+    const showSwitchHint = switchingHint && switchingPending && Boolean(switchingText);
 
     const openPlayer = usePickUpStore(s => s.openPlayer);
     const openImmersive = usePickUpStore(s => s.openImmersive);
@@ -110,7 +116,18 @@ export const FloatingDock: React.FC = () => {
                             <span className="pk-ellipsis">{song.title}</span>
                             <TagBadge tag={song.tag} />
                         </div>
-                        <div className="pk-bb-artist">{song.artist} · {song.album}{switchNote}</div>
+                        <div
+                            className="pk-bb-artist"
+                            data-pk-switching-hint="dock"
+                            data-pk-switching-visible={showSwitchHint ? '1' : '0'}
+                            data-pk-switching-pending={switchingPending ? '1' : '0'}
+                            data-pk-switching-target={switchingTargetName}
+                            data-pk-switching-text={showSwitchHint ? switchingText : ''}
+                        >
+                            {showSwitchHint ? (
+                                <span key={switchingText} className="pk-switching-text" data-pk-switching-text-node="dock">{switchingText}</span>
+                            ) : `${song.artist} · ${song.album}${switchNote}`}
+                        </div>
                     </div>
                     <HeartButton id={song.id} size={16} title="喜欢当前歌曲" />
                 </div>

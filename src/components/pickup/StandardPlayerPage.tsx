@@ -39,6 +39,12 @@ export const StandardPlayerPage: React.FC<Props> = ({ lines, activeLineIndex }) 
     const queue = usePickUpStore(s => s.queue);
     const currentPlaylistName = usePickUpStore(s => s.currentPlaylistName);
     const playSource = usePickUpStore(s => s.playSource);
+    // 第四轮 ② Q2=A：「正在切换 →《下一首》」轻提示复用播放页来源行（.pk-p-src-note）显示，不增高、不挤压标题、主标题不动
+    const switchingHint = usePickUpStore(s => s.switchingHint);
+    const switchingText = usePickUpStore(s => s.switchingText);
+    const switchingTargetName = usePickUpStore(s => s.switchingTargetName);
+    const switchingPending = usePickUpStore(s => Boolean(s.pendingSwitch));
+    const showSwitchHint = switchingHint && switchingPending && Boolean(switchingText);
 
     const closePlayer = usePickUpStore(s => s.closePlayer);
     const togglePlay = usePickUpStore(s => s.togglePlay);
@@ -382,9 +388,19 @@ export const StandardPlayerPage: React.FC<Props> = ({ lines, activeLineIndex }) 
                         {' '}<TagBadge tag={song.tag} />
                     </div>
                     {(isLoadingTrack || !song.uid.startsWith('empty:')) && (
-                        <div className="pk-p-src-note" data-pk-play-via={playVia || 'free'}>
+                        <div
+                            className="pk-p-src-note"
+                            data-pk-play-via={playVia || 'free'}
+                            data-pk-switching-hint="player"
+                            data-pk-switching-visible={showSwitchHint ? '1' : '0'}
+                            data-pk-switching-pending={switchingPending ? '1' : '0'}
+                            data-pk-switching-target={switchingTargetName}
+                            data-pk-switching-text={showSwitchHint ? switchingText : ''}
+                        >
                             <i className="pk-src-dot" />
-                            {isLoadingTrack
+                            {showSwitchHint ? (
+                                <span key={switchingText} className="pk-switching-text" data-pk-switching-text-node="player">{switchingText}</span>
+                            ) : isLoadingTrack
                                 ? '正在解析音源与歌词…'
                                 : `来源：${viaLabel(playVia || 'free')}${playVia && playVia !== 'account' ? '' : ` · ${PLATFORMS[song.playSrc || song.originSrc]?.name || ''}`}${playKbps > 0 ? ` · ${Math.round(playKbps)}kbps` : ''}`}
                         </div>
