@@ -1,0 +1,538 @@
+{
+ "startedAt": "2026-12-25T13:56:09.734Z",
+ "base": "https://music.xyspace.asia",
+ "firstPlay": {
+  "rowCount": 58,
+  "first": {
+   "ok": true,
+   "rowIndex": 0,
+   "title": "刀马旦",
+   "tag": "",
+   "src": "网易云",
+   "text": "01 刀马旦 PICKUP SELECT 刀马旦 原唱 周杰伦/李玟 Partners 拍档 网易云 03:12",
+   "audio": {
+    "src": "/api/pickup/stream?ticket=HJJhMcfeRcdNjvIvuY59lE",
+    "srcIsSameOriginTicket": true,
+    "currentTime": 0.412,
+    "duration": 192.67,
+    "readyState": 4,
+    "paused": false,
+    "error": null
+   }
+  }
+ },
+ "normalSwitch": {
+  "before": {
+   "title": "刀马旦",
+   "artist": "周杰伦/李玟 · Partners 拍档 · 聚合通道",
+   "audio": {
+    "srcTail": "HJJhMcfeRc",
+    "t": 1.971,
+    "paused": false,
+    "rs": 4,
+    "dur": 192.7,
+    "err": null
+   },
+   "playingRow": "刀马旦",
+   "decks": [
+    {
+     "tag": "main",
+     "srcTail": "HJJhMcfeRc",
+     "paused": false,
+     "t": 1.97,
+     "rs": 4,
+     "dur": 192.7,
+     "err": null
+    },
+    {
+     "tag": "deck-b",
+     "srcTail": "",
+     "paused": true,
+     "t": 0,
+     "rs": 0,
+     "dur": 0,
+     "err": null
+    }
+   ]
+  },
+  "clickedRow": {
+   "index": 1,
+   "title": "晴天",
+   "text": "02 晴天 VINYL ARCHIVE 晴天 原唱 周杰伦 酷狗 02:14"
+  },
+  "pendingFrames": 47,
+  "pendingTitles": [
+   "刀马旦"
+  ],
+  "pendingArtistSamples": [
+   "周杰伦/李玟 · Partners 拍档 · 聚合通道",
+   "正在切换 →《晴天》"
+  ],
+  "titleUnchangedDuringPending": true,
+  "titleChangedEarlyFrames": 0,
+  "pendingOldAudioMoves": true,
+  "pendingAudioFirstLast": [
+   {
+    "srcTail": "HJJhMcfeRc",
+    "t": 2.342,
+    "paused": false,
+    "rs": 4,
+    "dur": 192.7,
+    "err": null
+   },
+   {
+    "srcTail": "HJJhMcfeRc",
+    "t": 7.532,
+    "paused": false,
+    "rs": 4,
+    "dur": 192.7,
+    "err": null
+   }
+  ],
+  "commitAtDt": null,
+  "commitFrame": null,
+  "prevFrameAudio": null,
+  "oldLastAudibleDt": 5203,
+  "newFirstAudibleDt": null,
+  "gapMs": null,
+  "hintFrames": 32,
+  "final": {
+   "dockTitle": "刀马旦",
+   "dockArtist": "正在切换 →《晴天》",
+   "audio": {
+    "srcTail": "HJJhMcfeRc",
+    "t": 7.532,
+    "paused": false,
+    "rs": 4,
+    "dur": 192.7,
+    "err": null
+   },
+   "lyricCount": 28,
+   "lyricActive": null,
+   "playingRow": "刀马旦"
+  },
+  "audioProgressed": true,
+  "decksAfter": [
+   {
+    "tag": "main",
+    "srcTail": "HJJhMcfeRc",
+    "paused": false,
+    "t": 7.53,
+    "rs": 4,
+    "dur": 192.7,
+    "err": null
+   },
+   {
+    "tag": "deck-b",
+    "srcTail": "",
+    "paused": true,
+    "t": 0,
+    "rs": 0,
+    "dur": 0,
+    "err": null
+   }
+  ],
+  "sampleEvery": [
+   {
+    "dt": 11,
+    "title": "刀马旦",
+    "artist": "周杰伦/李玟 · Partners 拍档 · 聚合通道",
+    "main": {
+     "srcTail": "HJJhMcfeRc",
+     "t": 2.342,
+     "paused": false,
+     "rs": 4,
+     "dur": 192.7,
+     "err": null
+    },
+    "decks": [
+     {
+      "tag": "main",
+      "srcTail": "HJJhMcfeRc",
+      "paused": false,
+      "t": 2.34,
+      "rs": 4,
+      "dur": 192.7,
+      "err": null
+     },
+     {
+      "tag": "deck-b",
+      "srcTail": "",
+      "paused": true,
+      "t": 0,
+      "rs": 0,
+      "dur": 0,
+      "err": null
+     }
+    ],
+    "dock": {
+     "visible": "0",
+     "pending": "1",
+     "target": "晴天",
+     "text": ""
+    }
+   },
+   {
+    "dt": 763,
+    "title": "刀马旦",
+    "artist": "周杰伦/李玟 · Partners 拍档 · 聚合通道",
+    "main": {
+     "srcTail": "HJJhMcfeRc",
+     "t": 3.091,
+     "paused": false,
+     "rs": 4,
+     "dur": 192.7,
+     "err": null
+    },
+    "decks": [
+     {
+      "tag": "main",
+      "srcTail": "HJJhMcfeRc",
+      "paused": false,
+      "t": 3.09,
+      "rs": 4,
+      "dur": 192.7,
+      "err": null
+     },
+     {
+      "tag": "deck-b",
+      "srcTail": "",
+      "paused": true,
+      "t": 0,
+      "rs": 0,
+      "dur": 0,
+      "err": null
+     }
+    ],
+    "dock": {
+     "visible": "0",
+     "pending": "1",
+     "target": "晴天",
+     "text": ""
+    }
+   },
+   {
+    "dt": 1621,
+    "title": "刀马旦",
+    "artist": "正在切换 →《晴天》",
+    "main": {
+     "srcTail": "HJJhMcfeRc",
+     "t": 3.95,
+     "paused": false,
+     "rs": 4,
+     "dur": 192.7,
+     "err": null
+    },
+    "decks": [
+     {
+      "tag": "main",
+      "srcTail": "HJJhMcfeRc",
+      "paused": false,
+      "t": 3.95,
+      "rs": 4,
+      "dur": 192.7,
+      "err": null
+     },
+     {
+      "tag": "deck-b",
+      "srcTail": "",
+      "paused": true,
+      "t": 0,
+      "rs": 0,
+      "dur": 0,
+      "err": null
+     }
+    ],
+    "dock": {
+     "visible": "1",
+     "pending": "1",
+     "target": "晴天",
+     "text": "正在切换 →《晴天》"
+    }
+   },
+   {
+    "dt": 2409,
+    "title": "刀马旦",
+    "artist": "正在切换 →《晴天》",
+    "main": {
+     "srcTail": "HJJhMcfeRc",
+     "t": 4.731,
+     "paused": false,
+     "rs": 4,
+     "dur": 192.7,
+     "err": null
+    },
+    "decks": [
+     {
+      "tag": "main",
+      "srcTail": "HJJhMcfeRc",
+      "paused": false,
+      "t": 4.73,
+      "rs": 4,
+      "dur": 192.7,
+      "err": null
+     },
+     {
+      "tag": "deck-b",
+      "srcTail": "",
+      "paused": true,
+      "t": 0,
+      "rs": 0,
+      "dur": 0,
+      "err": null
+     }
+    ],
+    "dock": {
+     "visible": "1",
+     "pending": "1",
+     "target": "晴天",
+     "text": "正在切换 →《晴天》"
+    }
+   },
+   {
+    "dt": 3235,
+    "title": "刀马旦",
+    "artist": "正在切换 →《晴天》",
+    "main": {
+     "srcTail": "HJJhMcfeRc",
+     "t": 5.561,
+     "paused": false,
+     "rs": 4,
+     "dur": 192.7,
+     "err": null
+    },
+    "decks": [
+     {
+      "tag": "main",
+      "srcTail": "HJJhMcfeRc",
+      "paused": false,
+      "t": 5.56,
+      "rs": 4,
+      "dur": 192.7,
+      "err": null
+     },
+     {
+      "tag": "deck-b",
+      "srcTail": "",
+      "paused": true,
+      "t": 0,
+      "rs": 0,
+      "dur": 0,
+      "err": null
+     }
+    ],
+    "dock": {
+     "visible": "1",
+     "pending": "1",
+     "target": "晴天",
+     "text": "正在切换 →《晴天》"
+    }
+   },
+   {
+    "dt": 4669,
+    "title": "刀马旦",
+    "artist": "正在切换 →《晴天》",
+    "main": {
+     "srcTail": "HJJhMcfeRc",
+     "t": 6.992,
+     "paused": false,
+     "rs": 4,
+     "dur": 192.7,
+     "err": null
+    },
+    "decks": [
+     {
+      "tag": "main",
+      "srcTail": "HJJhMcfeRc",
+      "paused": false,
+      "t": 6.99,
+      "rs": 4,
+      "dur": 192.7,
+      "err": null
+     },
+     {
+      "tag": "deck-b",
+      "srcTail": "",
+      "paused": true,
+      "t": 0,
+      "rs": 0,
+      "dur": 0,
+      "err": null
+     }
+    ],
+    "dock": {
+     "visible": "1",
+     "pending": "1",
+     "target": "晴天",
+     "text": "正在切换 →《晴天》"
+    }
+   }
+  ],
+  "streamResponses": [
+   {
+    "status": 206,
+    "contentRange": "bytes 0-3083326/3083327",
+    "contentType": "audio/mpeg",
+    "len": "3083327"
+   }
+  ],
+  "apiCalls": [
+   "/api/pickup/home",
+   "/api/pickup/search",
+   "/api/pickup/playback/resolve",
+   "/api/pickup/playback/qualities",
+   "/api/pickup/stream"
+  ],
+  "jsErrors": [],
+  "badResponses": []
+ },
+ "slowFirst": {
+  "title": "刀马旦"
+ },
+ "slowSwitch": {
+  "before": {
+   "title": "刀马旦",
+   "artist": "周杰伦/李玟 · Partners 拍档 · 聚合通道",
+   "playerTitle": "刀马旦",
+   "playerNote": "来源：聚合通道 · 129kbps",
+   "audio": {
+    "srcTail": "yh2tTGWSAs",
+    "t": 3.071,
+    "paused": false,
+    "rs": 4,
+    "dur": 192.7,
+    "err": null
+   }
+  },
+  "resolveCalls": 1,
+  "firstHintAtDt": null,
+  "firstHint": null,
+  "hintFrames": 0,
+  "titleUnchangedDuringHint": true,
+  "playerTitleUnchangedDuringHint": true,
+  "hintInDockArtist": false,
+  "hintInPlayerSrcNote": false,
+  "hintTexts": [],
+  "pendingDuringHint": true,
+  "oldAudioStillPlayingDuringHint": false,
+  "commitAtDt": null,
+  "afterCommit": {
+   "dockTitle": "刀马旦",
+   "dockArtist": "周杰伦/李玟 · Partners 拍档 · 聚合通道",
+   "dock": {
+    "visible": "0",
+    "pending": "0",
+    "target": "",
+    "text": ""
+   },
+   "playerTitle": "刀马旦",
+   "playerNote": "来源：聚合通道 · 129kbps",
+   "playerSw": {
+    "visible": "0",
+    "pending": "0",
+    "target": "",
+    "text": ""
+   },
+   "audio": {
+    "srcTail": "yh2tTGWSAs",
+    "t": 45.898,
+    "paused": false,
+    "rs": 4,
+    "dur": 192.7,
+    "err": null
+   }
+  },
+  "hintSamples": [],
+  "streamResponses": [
+   {
+    "status": 206,
+    "contentRange": "bytes 0-3083326/3083327",
+    "contentType": "audio/mpeg",
+    "len": "3083327"
+   }
+  ],
+  "jsErrors": []
+ },
+ "rapidNext": {
+  "beforeTitle": "刀马旦",
+  "titleSequence": [
+   "刀马旦",
+   "晴天"
+  ],
+  "finalTitle": "晴天",
+  "finalAudio": {
+   "srcTail": "ydreaimgqG",
+   "t": 8.548,
+   "paused": false,
+   "rs": 4,
+   "dur": 116.3,
+   "err": null
+  },
+  "finalDecks": [
+   {
+    "tag": "deck-b",
+    "srcTail": "",
+    "paused": true,
+    "t": 0,
+    "rs": 0,
+    "dur": 0,
+    "err": null
+   },
+   {
+    "tag": "main",
+    "srcTail": "ydreaimgqG",
+    "paused": false,
+    "t": 8.55,
+    "rs": 4,
+    "dur": 116.3,
+    "err": null
+   }
+  ],
+  "finalArtist": "周杰伦 · · 聚合通道",
+  "audioPlaying": true,
+  "framesWithBothDecksPlaying": 2,
+  "pendingLeftOver": false,
+  "titleChangedToNew": true,
+  "jsErrors": []
+ },
+ "lyricFollow": {
+  "beforeTitle": "刀马旦",
+  "beforeLines": [
+   "明明早上人还在香港 还在九龙茶馆喝煲汤",
+   "怎么场景一下跳西安 我在护城河的堤岸",
+   "站在古老神秘的城墙 月光摇又晃",
+   "我用英语跟小贩交谈 突然画面一下就全暗",
+   "我 还在想 到底身在何方",
+   "我 变模样 是个华裔姑娘"
+  ],
+  "beforeCount": 28,
+  "afterTitle": "晴天",
+  "afterLines": [
+   "晴天(DJ阿若版) -周杰伦",
+   "词：周杰伦",
+   "曲：周杰伦",
+   "为你翘课的那一天",
+   "花落的那一天",
+   "教室的那一间"
+  ],
+  "afterCount": 36,
+  "titleChanged": true,
+  "lyricsChanged": true,
+  "lyricStatus": "ready",
+  "activeIdx": "5",
+  "activeIdxLater": "6",
+  "lyricNow": "5.811",
+  "lyricNowLater": "7.311",
+  "audio": {
+   "t": 5.83,
+   "paused": false
+  },
+  "audioLater": {
+   "t": 7.34,
+   "paused": false
+  },
+  "lyricAdvanced": true,
+  "jsErrors": []
+ },
+ "finishedAt": "2026-12-25T13:57:20.693Z"
+}

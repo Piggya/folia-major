@@ -1,0 +1,179 @@
+{
+ "startedAt": "2026-12-25T14:47:18.055Z",
+ "base": "https://music.xyspace.asia",
+ "rowCount": 57,
+ "topRows": [
+  {
+   "i": 0,
+   "title": "晴天",
+   "tag": "VIP",
+   "src": "QQ音乐",
+   "dur": "04:29"
+  },
+  {
+   "i": 1,
+   "title": "晴天",
+   "tag": "VIP",
+   "src": "QQ音乐",
+   "dur": "04:09"
+  },
+  {
+   "i": 2,
+   "title": "晴天",
+   "tag": "试听",
+   "src": "波点",
+   "dur": "04:59"
+  },
+  {
+   "i": 3,
+   "title": "晴天 (Live)",
+   "tag": "VIP",
+   "src": "酷狗",
+   "dur": "04:09"
+  },
+  {
+   "i": 4,
+   "title": "晴天 (Live)",
+   "tag": "VIP",
+   "src": "酷狗",
+   "dur": "04:59"
+  },
+  {
+   "i": 5,
+   "title": "晴天 (Live)",
+   "tag": "VIP",
+   "src": "酷狗",
+   "dur": "04:25"
+  },
+  {
+   "i": 6,
+   "title": "晴天 (2017周杰伦地表最强演唱会台北站)",
+   "tag": "VIP",
+   "src": "酷狗",
+   "dur": "03:59"
+  },
+  {
+   "i": 7,
+   "title": "晴天 (DJ版) (Live)",
+   "tag": "VIP",
+   "src": "酷狗",
+   "dur": "05:09"
+  },
+  {
+   "i": 8,
+   "title": "晴天 (KTV版伴奏)",
+   "tag": "",
+   "src": "波点",
+   "dur": "04:29"
+  },
+  {
+   "i": 9,
+   "title": "晴天",
+   "tag": "",
+   "src": "QQ音乐",
+   "dur": "01:56"
+  }
+ ],
+ "firstOk": true,
+ "before": {
+  "title": "晴天",
+  "artist": "周杰伦 · 叶惠美 · 已切换来源：聚合通道",
+  "main": {
+   "tag": "main",
+   "srcTail": "I4vNX4xXtk",
+   "paused": false,
+   "t": 1.89,
+   "rs": 4,
+   "dur": 269.7,
+   "err": null
+  },
+  "decks": [
+   {
+    "tag": "main",
+    "srcTail": "I4vNX4xXtk",
+    "paused": false,
+    "t": 1.89,
+    "rs": 4,
+    "dur": 269.7,
+    "err": null
+   },
+   {
+    "tag": "deck-b",
+    "srcTail": "",
+    "paused": true,
+    "t": 0,
+    "rs": 0,
+    "dur": 0,
+    "err": null
+   }
+  ]
+ },
+ "pendingFrames": 45,
+ "pendingTitles": [
+  "晴天"
+ ],
+ "titleChangedEarly": 0,
+ "pendingOldAudioMoves": true,
+ "commitAtDt": null,
+ "commitFrame": null,
+ "prevFrame": null,
+ "final": {
+  "title": "晴天",
+  "artist": "周杰伦 · 叶惠美 · 聚合通道",
+  "main": {
+   "tag": "main",
+   "srcTail": "I4vNX4xXtk",
+   "paused": false,
+   "t": 7.84,
+   "rs": 4,
+   "dur": 269.7,
+   "err": null
+  },
+  "decks": [
+   {
+    "tag": "main",
+    "srcTail": "I4vNX4xXtk",
+    "paused": false,
+    "t": 7.84,
+    "rs": 4,
+    "dur": 269.7,
+    "err": null
+   },
+   {
+    "tag": "deck-b",
+    "srcTail": "",
+    "paused": true,
+    "t": 0,
+    "rs": 0,
+    "dur": 0,
+    "err": null
+   }
+  ],
+  "playingRow": "晴天",
+  "dock": {
+   "visible": "0",
+   "pending": "0",
+   "target": "",
+   "text": ""
+  }
+ },
+ "hintFrames": 30,
+ "streamResponses": [
+  {
+   "status": 206,
+   "contentRange": "bytes 0-10792942/10792943",
+   "contentType": "audio/mpeg",
+   "len": "10792943"
+  }
+ ],
+ "apiCalls": [
+  "/api/pickup/home",
+  "/api/pickup/search",
+  "/api/pickup/playback/resolve",
+  "/api/pickup/playback/qualities",
+  "/api/pickup/stream"
+ ],
+ "jsErrors": [],
+ "badResponses": [],
+ "finishedAt": "2026-12-25T14:47:40.506Z"
+}

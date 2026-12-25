@@ -1,0 +1,105 @@
+{
+ "startedAt": "2026-12-25T14:47:54.297Z",
+ "base": "https://music.xyspace.asia",
+ "firstOk": true,
+ "fast": {
+  "before": {
+   "title": "晴天",
+   "main": {
+    "tag": "main",
+    "srcTail": "P94zc8hqb9",
+    "paused": false,
+    "t": 1.64,
+    "rs": 4,
+    "err": null
+   }
+  },
+  "pendingFrames": 12,
+  "pendingTitles": [
+   "晴天"
+  ],
+  "pendingOldAudioMoves": true,
+  "hintFrames": 0,
+  "commitAtDt": null,
+  "commitFrame": null,
+  "prevFrame": null,
+  "final": {
+   "title": "晴天",
+   "main": {
+    "tag": "main",
+    "srcTail": "P94zc8hqb9",
+    "paused": false,
+    "t": 10.04,
+    "rs": 4,
+    "err": null
+   },
+   "decks": [
+    {
+     "tag": "main",
+     "srcTail": "P94zc8hqb9",
+     "paused": false,
+     "t": 10.04,
+     "rs": 4,
+     "err": null
+    },
+    {
+     "tag": "deck-b",
+     "srcTail": "",
+     "paused": true,
+     "t": 0,
+     "rs": 0,
+     "err": null
+    }
+   ],
+   "playingRow": "晴天"
+  }
+ },
+ "rapid": {
+  "beforeTitle": "晴天",
+  "titleSequence": [
+   "晴天"
+  ],
+  "finalTitle": "晴天",
+  "finalMain": {
+   "tag": "main",
+   "srcTail": "P94zc8hqb9",
+   "paused": false,
+   "t": 19.82,
+   "rs": 4,
+   "err": null
+  },
+  "finalDecks": [
+   {
+    "tag": "main",
+    "srcTail": "P94zc8hqb9",
+    "paused": false,
+    "t": 19.82,
+    "rs": 4,
+    "err": null
+   },
+   {
+    "tag": "deck-b",
+    "srcTail": "",
+    "paused": true,
+    "t": 0,
+    "rs": 0,
+    "err": null
+   }
+  ],
+  "finalPlayingRow": "晴天",
+  "audioPlaying": true,
+  "pendingLeftOver": false,
+  "framesWithBothDecksPlaying": 0
+ },
+ "jsErrors": [],
+ "badResponses": [],
+ "streamResponses": [
+  {
+   "status": 206,
+   "contentRange": "bytes 0-10792942/10792943",
+   "contentType": "audio/mpeg",
+   "len": "10792943"
+  }
+ ],
+ "finishedAt": "2026-12-25T14:48:39.513Z"
+}

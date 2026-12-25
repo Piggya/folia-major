@@ -1,0 +1,89 @@
+{
+ "startedAt": "2026-12-25T14:48:58.463Z",
+ "base": "https://music.xyspace.asia",
+ "topRows": [
+  {
+   "i": 0,
+   "title": "刀马旦",
+   "tag": ""
+  },
+  {
+   "i": 1,
+   "title": "刀马旦",
+   "tag": ""
+  },
+  {
+   "i": 2,
+   "title": "刀马旦",
+   "tag": "VIP"
+  },
+  {
+   "i": 3,
+   "title": "刀马旦 (Live)",
+   "tag": "VIP"
+  },
+  {
+   "i": 4,
+   "title": "刀马旦 (Live伴奏)",
+   "tag": "VIP"
+  },
+  {
+   "i": 5,
+   "title": "刀马旦 (Live)",
+   "tag": ""
+  }
+ ],
+ "firstOk": true,
+ "rapid": {
+  "before": {
+   "title": "刀马旦",
+   "main": {
+    "tag": "main",
+    "srcTail": "AQ-4kbtAii",
+    "paused": false,
+    "t": 1.28,
+    "rs": 4,
+    "err": null
+   }
+  },
+  "titleSequence": [
+   "刀马旦"
+  ],
+  "finalTitle": "刀马旦",
+  "finalArtist": "李玟/周杰伦 · · 聚合通道",
+  "finalMain": {
+   "tag": "main",
+   "srcTail": "v5ZyJ2uu4_",
+   "paused": false,
+   "t": 11.65,
+   "rs": 4,
+   "err": null
+  },
+  "finalDecks": [
+   {
+    "tag": "deck-b",
+    "srcTail": "",
+    "paused": true,
+    "t": 0,
+    "rs": 0,
+    "err": null
+   },
+   {
+    "tag": "main",
+    "srcTail": "v5ZyJ2uu4_",
+    "paused": false,
+    "t": 11.65,
+    "rs": 4,
+    "err": null
+   }
+  ],
+  "finalPlayingRow": "刀马旦",
+  "audioPlaying": true,
+  "pendingLeftOver": false,
+  "framesWithBothDecksPlaying": 2,
+  "titleChanged": false
+ },
+ "jsErrors": [],
+ "badResponses": [],
+ "finishedAt": "2026-12-25T14:49:24.541Z"
+}

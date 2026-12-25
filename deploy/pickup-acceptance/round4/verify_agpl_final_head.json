@@ -1,0 +1,79 @@
+{
+  "codeCommit": "73b2714fd1f541a7d8e619b08f6f2f6956db2e8a",
+  "httpBytes": 49151485,
+  "sha256": "da4b95050e79aec8ee04db3c3460c84aa3db22c07b44ae056fb7ec24b0aff3d6",
+  "entries": 6501,
+  "SOURCE_COMMIT": "73b2714fd1f541a7d8e619b08f6f2f6956db2e8a\nbranch: feat/pickup-shell",
+  "sourceCommitEqualsCodeCommit": true,
+  "noNodeModules": true,
+  "noDist": true,
+  "filesMatchHead": {
+    "src/components/pickup/pickupStore.ts": {
+      "bytes": 104071,
+      "equalsHead": true,
+      "sha256": "b9640cf75e19acaa5311f4ac897fc2d182cabe1ea875a8cce1f12a54de266ea7"
+    },
+    "src/components/pickup/StandardPlayerPage.tsx": {
+      "bytes": 34891,
+      "equalsHead": true,
+      "sha256": "87f5f27fdf8430f3009b7acf22070a74939044681a0e4bef20ee9ea18de55f08"
+    },
+    "src/components/pickup/FloatingDock.tsx": {
+      "bytes": 15849,
+      "equalsHead": true,
+      "sha256": "9714bbf5e498011f0edcff9e4a27ac0e01c65efb0134910875c233bf8354a010"
+    },
+    "src/components/pickup/PickUpShell.tsx": {
+      "bytes": 21211,
+      "equalsHead": true,
+      "sha256": "aee8717bd739ea2f53262c3f8dd93cdefbbb80e9da776e0aa291759a0550b1ee"
+    },
+    "src/components/pickup/pickupTheme.css": {
+      "bytes": 107599,
+      "equalsHead": true,
+      "sha256": "a3bde0ad8396d10383954a3e0bc26e157b1450962361583ff0b4766d44a10237"
+    },
+    "src/components/pickup/pickupAudioEngine.ts": {
+      "bytes": 29582,
+      "equalsHead": true,
+      "sha256": "6ec80d1010e47058a28152667235bd2659d395c6f147173cd13c2c228f8d4080"
+    },
+    "deploy/docker/backend/pickup/playback.mjs": {
+      "bytes": 44712,
+      "equalsHead": true,
+      "sha256": "fde4b201a87520b02e19f32eadbcfe5cf2bb94d9ed78156b3785b8301821571b"
+    },
+    "deploy/docker/backend/pickup/search.mjs": {
+      "bytes": 22899,
+      "equalsHead": true,
+      "sha256": "1c545d973f8a388d47b4b9d327d7216cb1eae538d3abf529c5db3734330aae40"
+    },
+    "deploy/sidecar-anonymous/lib/aggregate.mjs": {
+      "bytes": 12883,
+      "equalsHead": true,
+      "sha256": "88eb1fbc862a7e48f64fe3cef5ef257782e009a73578a6483c6532a88c296b5b"
+    },
+    "deploy/sidecar-lx-api/lib/process-guard.mjs": {
+      "bytes": 2542,
+      "equalsHead": true,
+      "sha256": "f9a87941f2cce9d5fc2ef5d8d0f5504da923d7a4128c3d2895aafdca9d84bc1f"
+    },
+    "deploy/agpl/BUILD_AND_DEPLOY.md": {
+      "bytes": 26183,
+      "equalsHead": true,
+      "sha256": "463f06f00d4590fc319550c1546606693f312079244686a16ad453467b164992"
+    },
+    "frontend-changes.patch (ec8b699..73b2714fd)": {
+      "bytes": 1982115,
+      "equalsGitDiff": true
+    }
+  },
+  "allFilesEqualHead": true,
+  "rootBdEqualsTreeBd": true,
+  "hasGlassEdgeRefract": true,
+  "hasOrbFloat": true,
+  "hasSwitchingIn": true,
+  "hasDockSwitchingHint": true,
+  "noLegacyProbe": true,
+  "pass": true
+}

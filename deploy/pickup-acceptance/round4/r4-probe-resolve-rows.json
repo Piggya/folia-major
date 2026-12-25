@@ -1,0 +1,141 @@
+{
+ "at": "2026-12-25T14:39:34.996Z",
+ "probes": [
+  {
+   "i": 0,
+   "title": "晴天",
+   "src": "qq",
+   "tag": "vip",
+   "ms": 183,
+   "ok": true,
+   "via": "lx",
+   "msg": "",
+   "url": "yes",
+   "branch": "lx",
+   "freeLane": true
+  },
+  {
+   "i": 8,
+   "title": "晴天 (KTV版伴奏)",
+   "src": "bodian",
+   "tag": "",
+   "ms": 2066,
+   "ok": true,
+   "via": "lx",
+   "msg": "",
+   "url": "yes",
+   "branch": "lx",
+   "freeLane": true
+  },
+  {
+   "i": 9,
+   "title": "晴天",
+   "src": "qq",
+   "tag": "",
+   "ms": 466,
+   "ok": true,
+   "via": "free",
+   "msg": "",
+   "url": "yes",
+   "branch": "qq-public",
+   "freeLane": true
+  },
+  {
+   "i": 10,
+   "title": "晴天 (Live)",
+   "src": "kugou",
+   "tag": "",
+   "ms": 5537,
+   "ok": false,
+   "code": "not-playable",
+   "msg": "这首歌暂未开放在线免费播放的完整音源（不会用其他版本或翻唱顶替）。",
+   "url": "no"
+  }
+ ],
+ "items": [
+  {
+   "i": 0,
+   "title": "晴天",
+   "tag": "vip",
+   "originSrc": "qq"
+  },
+  {
+   "i": 1,
+   "title": "晴天",
+   "tag": "vip",
+   "originSrc": "qq"
+  },
+  {
+   "i": 2,
+   "title": "晴天",
+   "tag": "try",
+   "originSrc": "bodian"
+  },
+  {
+   "i": 3,
+   "title": "晴天 (Live)",
+   "tag": "vip",
+   "originSrc": "kugou"
+  },
+  {
+   "i": 4,
+   "title": "晴天 (Live)",
+   "tag": "vip",
+   "originSrc": "kugou"
+  },
+  {
+   "i": 5,
+   "title": "晴天 (Live)",
+   "tag": "vip",
+   "originSrc": "kugou"
+  },
+  {
+   "i": 6,
+   "title": "晴天 (2017周杰伦地表最强演唱会台北站)",
+   "tag": "vip",
+   "originSrc": "kugou"
+  },
+  {
+   "i": 7,
+   "title": "晴天 (DJ版) (Live)",
+   "tag": "vip",
+   "originSrc": "kugou"
+  },
+  {
+   "i": 8,
+   "title": "晴天 (KTV版伴奏)",
+   "tag": "",
+   "originSrc": "bodian"
+  },
+  {
+   "i": 9,
+   "title": "晴天",
+   "tag": "",
+   "originSrc": "qq"
+  },
+  {
+   "i": 10,
+   "title": "晴天 (Live)",
+   "tag": "",
+   "originSrc": "kugou"
+  },
+  {
+   "i": 11,
+   "title": "晴天 (DJ 阿Bo版)",
+   "tag": "",
+   "originSrc": "kugou"
+  },
+  {
+   "i": 12,
+   "title": "晴天",
+   "tag": "vip",
+   "originSrc": "qq"
+  },
+  {
+   "i": 13,
+   "title": "晴天",
+   "tag": "vip",
+   "originSrc": "bodian"
+  }
+ ]
+}

@@ -1,0 +1,120 @@
+{
+  "base": "https://music.xyspace.asia",
+  "expectedHead": "73b2714fd1f541a7d8e619b08f6f2f6956db2e8a",
+  "files": [
+    {
+      "file": "frontend-source.tar.gz",
+      "http": 200,
+      "contentType": "application/octet-stream",
+      "bytes": 49151485,
+      "expectedSha256": "da4b95050e79aec8ee04db3c3460c84aa3db22c07b44ae056fb7ec24b0aff3d6",
+      "actualSha256": "da4b95050e79aec8ee04db3c3460c84aa3db22c07b44ae056fb7ec24b0aff3d6",
+      "shaMatch": true
+    },
+    {
+      "file": "frontend-changes.patch",
+      "http": 200,
+      "contentType": "application/octet-stream",
+      "bytes": 1982115,
+      "expectedSha256": "f334ba5b8ff84704c0f9db8cd3630ec93ce1cb3036401b874f1f04c8484d60a8",
+      "actualSha256": "f334ba5b8ff84704c0f9db8cd3630ec93ce1cb3036401b874f1f04c8484d60a8",
+      "shaMatch": true
+    },
+    {
+      "file": "backend-pickup-source.tar.gz",
+      "http": 200,
+      "contentType": "application/octet-stream",
+      "bytes": 94886,
+      "expectedSha256": "a2ee2e2a5b3204facbe0b3cf9bb8c5071019a4ab26b151a2765db070c872ff06",
+      "actualSha256": "a2ee2e2a5b3204facbe0b3cf9bb8c5071019a4ab26b151a2765db070c872ff06",
+      "shaMatch": true
+    },
+    {
+      "file": "sidecar-bodian.tar.gz",
+      "http": 200,
+      "contentType": "application/octet-stream",
+      "bytes": 57996,
+      "expectedSha256": "7b1f6f5b080c4a22c0de50c9dac4e60b1eda8894f8c3d73cf8806e97ab7cc3ff",
+      "actualSha256": "7b1f6f5b080c4a22c0de50c9dac4e60b1eda8894f8c3d73cf8806e97ab7cc3ff",
+      "shaMatch": true
+    },
+    {
+      "file": "sidecar-anonymous.tar.gz",
+      "http": 200,
+      "contentType": "application/octet-stream",
+      "bytes": 32986,
+      "expectedSha256": "615f431fdf4e00af3bf9c887de96d4376f57ed25997de0ed224baf724afe1ed0",
+      "actualSha256": "615f431fdf4e00af3bf9c887de96d4376f57ed25997de0ed224baf724afe1ed0",
+      "shaMatch": true
+    },
+    {
+      "file": "sidecar-lx-api.tar.gz",
+      "http": 200,
+      "contentType": "application/octet-stream",
+      "bytes": 49863,
+      "expectedSha256": "49eb834b4fadc9767659b80844e9d670ce4fe2ace909c180855a0956aaa28246",
+      "actualSha256": "49eb834b4fadc9767659b80844e9d670ce4fe2ace909c180855a0956aaa28246",
+      "shaMatch": true
+    },
+    {
+      "file": "third-party-bodian-music-api.tar.gz",
+      "http": 200,
+      "contentType": "application/octet-stream",
+      "bytes": 39511,
+      "expectedSha256": "d2b9cfb36cbab358eec31f44ad0027151122d0e633a7cb7eeebbf7bc8ce398fd",
+      "actualSha256": "d2b9cfb36cbab358eec31f44ad0027151122d0e633a7cb7eeebbf7bc8ce398fd",
+      "shaMatch": true
+    },
+    {
+      "file": "licenses-and-notices.tar.gz",
+      "http": 200,
+      "contentType": "application/octet-stream",
+      "bytes": 31540,
+      "expectedSha256": "d221f19de74d1a6c55e16edc5ba4efb3db84be08069458c1b05870ccbb637e43",
+      "actualSha256": "d221f19de74d1a6c55e16edc5ba4efb3db84be08069458c1b05870ccbb637e43",
+      "shaMatch": true
+    },
+    {
+      "file": "compose-overrides.tar.gz",
+      "http": 200,
+      "contentType": "application/octet-stream",
+      "bytes": 18495,
+      "expectedSha256": "b662b612c896a78edfbc688011253365082e20949bccf18161b8be39e9d54b24",
+      "actualSha256": "b662b612c896a78edfbc688011253365082e20949bccf18161b8be39e9d54b24",
+      "shaMatch": true
+    },
+    {
+      "file": "BUILD_AND_DEPLOY.md",
+      "http": 200,
+      "contentType": "application/octet-stream",
+      "bytes": 26183,
+      "expectedSha256": "463f06f00d4590fc319550c1546606693f312079244686a16ad453467b164992",
+      "actualSha256": "463f06f00d4590fc319550c1546606693f312079244686a16ad453467b164992",
+      "shaMatch": true
+    }
+  ],
+  "page": {
+    "status": 200,
+    "contentType": "text/html; charset=utf-8",
+    "cacheControl": "public, max-age=300",
+    "bytes": 24738,
+    "hasTitle": true,
+    "hasFullHead": true,
+    "hasShortHead": true,
+    "noCannotGet": true
+  },
+  "sha256sumsStatus": 200,
+  "sha256sumsLines": 10,
+  "package": {
+    "entries": 6501,
+    "sourceCommitRaw": "73b2714fd1f541a7d8e619b08f6f2f6956db2e8a\nbranch: feat/pickup-shell",
+    "sourceCommit": "73b2714fd1f541a7d8e619b08f6f2f6956db2e8a",
+    "sourceCommitMatchesExpected": true,
+    "branchLine": "branch: feat/pickup-shell",
+    "rootBdEqualsTreeBd": true,
+    "noNodeModules": true,
+    "noDist": true,
+    "noEnvSecrets": true
+  },
+  "allFilesVerified": true
+}
