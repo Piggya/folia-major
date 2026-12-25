@@ -639,21 +639,27 @@ export async function probeQualities({ song, creds, signal }) {
         resolveAudio({ song, creds, quality: 'high', signal }).catch(() => null),
         resolveAudio({ song, creds, quality: 'lossless', signal }).catch(() => null),
     ]);
-    const baseKbps = std && std.ok ? toInt(std.bitrateKbps) : 0;
-    const hiKbps = hi && hi.ok ? toInt(hi.bitrateKbps) : 0;
-    const loKbps = lo && lo.ok ? toInt(lo.bitrateKbps) : 0;
+    const kbpsOf = (r) => (r && r.ok ? toInt(r.bitrateKbps) : 0);
     const fmtOf = (r) => (r && r.ok ? (r.audioFormat || '') : '');
-    const levels = [{ id: 'standard', label: baseKbps >= 500 ? '无损' : '标准', kbps: baseKbps, format: fmtOf(std) }];
+    const labelOf = (k) => (k >= 500 ? '无损' : (k >= 150 ? '高' : '标准'));
+    const okList = [std, hi, lo].filter((r) => r && r.ok);
+    if (!okList.length) return { ok: true, levels: [], probed: { standard: null, high: null, lossless: null } };
+    const baseRes = (std && std.ok) ? std : okList[0];
+    const baseKbps = kbpsOf(baseRes);
+    const levels = [{ id: 'standard', label: labelOf(baseKbps), kbps: baseKbps, format: fmtOf(baseRes) }];
     let top = baseKbps;
+    // high 档：只有码率确实高于基线（>20% 且多 24kbps 以上，且 ≥150kbps）才算独立可用档位
+    const hiKbps = kbpsOf(hi);
     if (hi && hi.ok && hiKbps > Math.max(baseKbps * 1.2, baseKbps + 24) && hiKbps >= 150) {
-        const label = hiKbps >= 500 ? '无损' : '高';
-        levels.push({ id: 'high', label, kbps: hiKbps, format: fmtOf(hi) });
-        top = hiKbps;
+        levels.push({ id: 'high', label: labelOf(hiKbps), kbps: hiKbps, format: fmtOf(hi) });
+        top = Math.max(top, hiKbps);
     }
+    // lossless 档：只有明显高于前两档（>25% 且多 80kbps 以上，且 ≥400kbps）才算独立档位
+    const loKbps = kbpsOf(lo);
     if (lo && lo.ok && loKbps > Math.max(top * 1.25, top + 80) && loKbps >= 400) {
         levels.push({ id: 'lossless', label: '无损', kbps: loKbps, format: fmtOf(lo) });
     }
-    // 去掉重复标签档位（例如 standard 本身已是无损，则不再单列同名「无损」）
+    // 去掉标签与码率都相同的重复档（例如 standard 与 high 都是同一份无损 flac）
     const seen = new Set();
     const uniq = [];
     for (const lv of levels) {
@@ -666,13 +672,12 @@ export async function probeQualities({ song, creds, signal }) {
         ok: true,
         levels: uniq,
         probed: {
-            standard: std && std.ok ? { kbps: baseKbps, format: fmtOf(std), via: std.via || '' } : null,
-            high: hi && hi.ok ? { kbps: hiKbps, format: fmtOf(hi), via: hi.via || '' } : null,
-            lossless: lo && lo.ok ? { kbps: loKbps, format: fmtOf(lo), via: lo.via || '' } : null,
+            standard: std && std.ok ? { kbps: kbpsOf(std), format: fmtOf(std), via: std.via || '' } : null,
+            high: hi && hi.ok ? { kbps: kbpsOf(hi), format: fmtOf(hi), via: hi.via || '' } : null,
+            lossless: lo && lo.ok ? { kbps: kbpsOf(lo), format: fmtOf(lo), via: lo.via || '' } : null,
         },
     };
 }
-
 /* ------------------------------------------------------------ 歌词跟随实际播放源 */
 
 /** 按胜出播放源拉取歌词，不混源错位；若胜出源本身无词（如纯匿名/纯伴奏通道），按同曲原唱在网易云公共找词（仅同名同歌手非 Live 顶替）。 */
