@@ -2,7 +2,7 @@
 
 - 站点：https://music.xyspace.asia
 - 分支：`feat/pickup-shell`（本地无 remote，提交保留在分支上待用户提供 GitHub fork 地址）
-- 对应提交：`c359cac`（HEAD，`c359cac1b093df2b24f3de43d0f79de523aac7bb`）；本轮提交链 `ef5153a → 95ef603 → 8047ffb → 6a21b4a → 3cf569f → 0e751c3 → c359cac`
+- 代码提交：`c359cac`（第二轮补修，`c359cac1b093df2b24f3de43d0f79de523aac7bb`）；本轮提交链 `ef5153a → 95ef603 → 8047ffb → 6a21b4a → 3cf569f → 0e751c3 → c359cac`。其后提交仅新增本验收记录与摘要（精确 HEAD 以 `git rev-parse HEAD` 及线上源码包内 `SOURCE_COMMIT` 为准）
 - 验收环境：外网真实浏览器（HeadlessChrome / Playwright，1440×900），不 mock 接口；证据目录 `pickup-work/evidence/online/round2/`
 
 ## 1. 部署与线上核对
