@@ -1,0 +1,522 @@
+[
+ {
+  "file": "ec53e8e43c8a.js",
+  "fileName": "星尘音源 V1.1.0.js",
+  "sha256": "ec53e8e43c8a1c0161b10cfe56746b344559c795c709c58f9a986e4d9c772113",
+  "version": "1.1.0",
+  "name": "星尘音乐源",
+  "family": "星尘音乐源",
+  "tier": "priority",
+  "usablePlatforms": [
+   "kw",
+   "wy",
+   "tx",
+   "kg",
+   "mg"
+  ],
+  "stablePlatformsBothRounds": [
+   "kw",
+   "wy",
+   "tx",
+   "kg",
+   "mg"
+  ],
+  "flakyPlatforms": [],
+  "typicalMs": 237,
+  "reliabilityScore": 55.0
+ },
+ {
+  "file": "42c54cfcee95.js",
+  "fileName": "栖弦Dev1.1.2蛊.js",
+  "sha256": "42c54cfcee9519e5057bb08b9d56855b977d343f29c6867b1421c516e4922004",
+  "version": "橘子·最后更新·2026-11-19",
+  "name": "栖弦Dev1.1.2蛊",
+  "family": "栖弦",
+  "tier": "priority",
+  "usablePlatforms": [
+   "kw",
+   "wy",
+   "tx",
+   "kg",
+   "mg"
+  ],
+  "stablePlatformsBothRounds": [
+   "kw",
+   "wy",
+   "tx",
+   "kg",
+   "mg"
+  ],
+  "flakyPlatforms": [],
+  "typicalMs": 300,
+  "reliabilityScore": 55.0
+ },
+ {
+  "file": "a711e152c4f2.js",
+  "fileName": "Fish.js",
+  "sha256": "a711e152c4f28c32fd46b38839a70f476e0b669905773a90e2ce63246136af47",
+  "version": "1.9.0",
+  "name": "fish_music",
+  "family": "fish_music(大鱼吃小鱼)",
+  "tier": "priority",
+  "usablePlatforms": [
+   "kw",
+   "wy",
+   "tx",
+   "kg",
+   "mg"
+  ],
+  "stablePlatformsBothRounds": [
+   "kw",
+   "wy",
+   "tx",
+   "kg",
+   "mg"
+  ],
+  "flakyPlatforms": [],
+  "typicalMs": 2842,
+  "reliabilityScore": 51.0
+ },
+ {
+  "file": "b20e5d4edaa6.js",
+  "fileName": "独家音源-v9.js",
+  "sha256": "b20e5d4edaa6f3d3598aca724e179043b40ce287605c8f22f6056061b9ddd266",
+  "version": "9",
+  "name": "独家音源",
+  "family": "独家音源(w)",
+  "tier": "priority",
+  "usablePlatforms": [
+   "kw",
+   "wy",
+   "kg",
+   "mg"
+  ],
+  "stablePlatformsBothRounds": [
+   "kw",
+   "wy",
+   "kg",
+   "mg"
+  ],
+  "flakyPlatforms": [],
+  "typicalMs": 278,
+  "reliabilityScore": 45.0
+ },
+ {
+  "file": "32354bd9c539.js",
+  "fileName": "xinghai-music-sourcev3.2.23.js",
+  "sha256": "32354bd9c539e15c96cf3c3bbeff862ea446b17097eb40730ed0a14b3f400cee",
+  "version": "v3.2.23",
+  "name": "星海音乐源",
+  "family": "星海音乐源",
+  "tier": "priority",
+  "usablePlatforms": [
+   "kw",
+   "wy",
+   "kg",
+   "mg"
+  ],
+  "stablePlatformsBothRounds": [
+   "kw",
+   "wy",
+   "kg",
+   "mg"
+  ],
+  "flakyPlatforms": [],
+  "typicalMs": 424,
+  "reliabilityScore": 45.0
+ },
+ {
+  "file": "5618cfd2fada.js",
+  "fileName": "安妮独家音源 v7.01 洛雪兼容版.js",
+  "sha256": "5618cfd2fadae256519e156c391223fc339fba6683b2c56ee34d64fb9b21f3a9",
+  "version": "7.0.1",
+  "name": "安妮独家音源 v7 洛雪版（QQ 修复）",
+  "family": "安妮独家音源",
+  "tier": "priority",
+  "usablePlatforms": [
+   "kw",
+   "wy",
+   "tx",
+   "kg"
+  ],
+  "stablePlatformsBothRounds": [
+   "kw",
+   "wy",
+   "tx",
+   "kg"
+  ],
+  "flakyPlatforms": [],
+  "typicalMs": 841,
+  "reliabilityScore": 45.0
+ },
+ {
+  "file": "b96f42afb57b.js",
+  "fileName": "墨澜音乐源v2.4.1.js",
+  "sha256": "b96f42afb57bf53af332d1777d07c0eca1fa7f800ab4de25abc1024e58458a4a",
+  "version": "2.4.1",
+  "name": "墨澜聚合音源",
+  "family": "墨澜聚合音源",
+  "tier": "priority",
+  "usablePlatforms": [
+   "kw",
+   "wy",
+   "kg",
+   "mg"
+  ],
+  "stablePlatformsBothRounds": [
+   "kw",
+   "wy",
+   "mg"
+  ],
+  "flakyPlatforms": [
+   "kg"
+  ],
+  "typicalMs": 505,
+  "reliabilityScore": 38.5
+ },
+ {
+  "file": "46a151119f72.js",
+  "fileName": "杰翔聚合音源 2.3.0.js",
+  "sha256": "46a151119f72e2b04e7fa1a42baf2208f82be5d94c0c1b580eab5b23e754149d",
+  "version": "2.3.0",
+  "name": "杰翔聚合音源",
+  "family": "杰翔聚合音源",
+  "tier": "priority",
+  "usablePlatforms": [
+   "kw",
+   "wy",
+   "tx",
+   "kg"
+  ],
+  "stablePlatformsBothRounds": [
+   "kw",
+   "wy",
+   "tx"
+  ],
+  "flakyPlatforms": [
+   "kg"
+  ],
+  "typicalMs": 8343,
+  "reliabilityScore": 36.5
+ },
+ {
+  "file": "aed5c0cf6623.js",
+  "fileName": "HYWmusic_公益版-lx_v1.3.2.js",
+  "sha256": "aed5c0cf66239f76781a68c03958bb940ba0c73b896f52c1a1b80b5c27b3a8ba",
+  "version": "v1.3.2",
+  "name": "HYWmusic_公益版",
+  "family": "HYWmusic",
+  "tier": "priority",
+  "usablePlatforms": [
+   "kw",
+   "wy",
+   "tx",
+   "kg"
+  ],
+  "stablePlatformsBothRounds": [
+   "tx",
+   "kg"
+  ],
+  "flakyPlatforms": [
+   "kw",
+   "wy"
+  ],
+  "typicalMs": 3437,
+  "reliabilityScore": 32.0
+ },
+ {
+  "file": "c70be899dd53.js",
+  "fileName": "宇宙音源 v1.0.3.js",
+  "sha256": "c70be899dd537e2865d499dc907a6344cbed3ec48dce35f172eeaf205f1f6c71",
+  "version": "1.0.3",
+  "name": "宇宙音源",
+  "family": "宇宙音源",
+  "tier": "priority",
+  "usablePlatforms": [
+   "kw",
+   "wy",
+   "mg"
+  ],
+  "stablePlatformsBothRounds": [
+   "kw",
+   "wy",
+   "mg"
+  ],
+  "flakyPlatforms": [],
+  "typicalMs": 243,
+  "reliabilityScore": 35.0
+ },
+ {
+  "file": "84e9cb5ce483.js",
+  "fileName": "拾光音源 · 夏·立夏.js",
+  "sha256": "84e9cb5ce483335e5c1da4cebb76abec7d1742bbb720db0fcdc3f584b54da827",
+  "version": "夏·立夏",
+  "name": "拾光音源",
+  "family": "拾光音源",
+  "tier": "priority",
+  "usablePlatforms": [
+   "kw",
+   "wy",
+   "mg"
+  ],
+  "stablePlatformsBothRounds": [
+   "kw",
+   "wy",
+   "mg"
+  ],
+  "flakyPlatforms": [],
+  "typicalMs": 292,
+  "reliabilityScore": 35.0
+ },
+ {
+  "file": "f7a661f01af7.js",
+  "fileName": "聚合API接口 (CF) v3.js",
+  "sha256": "f7a661f01af7ea23035d5fac3b89d7c756372fc8a64bbfd649918f8a101cbf33",
+  "version": "3",
+  "name": "聚合API接口 (CF)",
+  "family": "聚合API接口(CF)",
+  "tier": "priority",
+  "usablePlatforms": [
+   "kw",
+   "tx",
+   "mg"
+  ],
+  "stablePlatformsBothRounds": [
+   "kw",
+   "tx",
+   "mg"
+  ],
+  "flakyPlatforms": [],
+  "typicalMs": 2097,
+  "reliabilityScore": 33.0
+ },
+ {
+  "file": "5c0fd239110e.js",
+  "fileName": "K×H测试 1.7.17.js",
+  "sha256": "5c0fd239110e4835533d7f289ad895cae2ded3917af501db0650f08f592265ea",
+  "version": "1.7.17",
+  "name": "K×H测试",
+  "family": "K×H",
+  "tier": "priority",
+  "usablePlatforms": [
+   "kw",
+   "wy",
+   "kg"
+  ],
+  "stablePlatformsBothRounds": [
+   "kw",
+   "wy"
+  ],
+  "flakyPlatforms": [
+   "kg"
+  ],
+  "typicalMs": 217,
+  "reliabilityScore": 30.5
+ },
+ {
+  "file": "46353bdc145c.js",
+  "fileName": "椰子音源 春·清明.js",
+  "sha256": "46353bdc145c0cef0832538e8d7d994aae287d91b186e9d5d06d1ea1da661a20",
+  "version": "春·清明",
+  "name": "椰子音源",
+  "family": "椰子音源",
+  "tier": "priority",
+  "usablePlatforms": [
+   "kw",
+   "wy",
+   "mg"
+  ],
+  "stablePlatformsBothRounds": [
+   "wy",
+   "mg"
+  ],
+  "flakyPlatforms": [
+   "kw"
+  ],
+  "typicalMs": 449,
+  "reliabilityScore": 30.5
+ },
+ {
+  "file": "f5d589c4ebe5.js",
+  "fileName": "轻量音源（四平台多源并行） 2.1.0.js",
+  "sha256": "f5d589c4ebe583800b25fe12e35dfd4f807f1758bfbea83054df4b9a4f95aa29",
+  "version": "2.1.0",
+  "name": "轻量音源（四平台多源并行）",
+  "family": "轻量音源",
+  "tier": "priority",
+  "usablePlatforms": [
+   "kw",
+   "wy",
+   "tx"
+  ],
+  "stablePlatformsBothRounds": [
+   "kw",
+   "wy"
+  ],
+  "flakyPlatforms": [
+   "tx"
+  ],
+  "typicalMs": 1692,
+  "reliabilityScore": 28.5
+ },
+ {
+  "file": "12d7a289647b.js",
+  "fileName": "𝖧౿ᥣᥣ𝗈 Ԝ𝗈𝗋ᥣᑯ 260925.js",
+  "sha256": "12d7a289647b4f4ff8b94d4b27d06a55b7ca9b9be6ac89c602cac2052eced723",
+  "version": "260925",
+  "name": "𝖧౿ᥣᥣ𝗈 Ԝ𝗈𝗋ᥣᑯ",
+  "family": "Hello World",
+  "tier": "priority",
+  "usablePlatforms": [
+   "kw",
+   "wy",
+   "kg"
+  ],
+  "stablePlatformsBothRounds": [
+   "kw",
+   "wy"
+  ],
+  "flakyPlatforms": [
+   "kg"
+  ],
+  "typicalMs": 1703,
+  "reliabilityScore": 26.5
+ },
+ {
+  "file": "a72f8a06e6ae.js",
+  "fileName": "aya  v1.0.2.js",
+  "sha256": "a72f8a06e6aedc5ec822ed3152deb15809408849c8089f559d24984d966deab9",
+  "version": "v1.0.2",
+  "name": "aya `https://t.me/aya_app_tool`",
+  "family": "aya",
+  "tier": "priority",
+  "usablePlatforms": [
+   "kw",
+   "mg"
+  ],
+  "stablePlatformsBothRounds": [
+   "kw",
+   "mg"
+  ],
+  "flakyPlatforms": [],
+  "typicalMs": 305,
+  "reliabilityScore": 25.0
+ },
+ {
+  "file": "9ddcc32f55ba.js",
+  "fileName": "lx-玉宁熙-Pro v1.2.2.js",
+  "sha256": "9ddcc32f55ba1981166f16bf55c03c43165b098932208a5fb4c9c64192650f0c",
+  "version": "v1.2.2",
+  "name": "lx-玉宁熙-Pro",
+  "family": "lx-玉宁熙-Pro",
+  "tier": "priority",
+  "usablePlatforms": [
+   "kw",
+   "wy"
+  ],
+  "stablePlatformsBothRounds": [
+   "kw",
+   "wy"
+  ],
+  "flakyPlatforms": [],
+  "typicalMs": 690,
+  "reliabilityScore": 25.0
+ },
+ {
+  "file": "cd87938c7824.js",
+  "fileName": "Hei Music聚合源 v2.2.2-261031-fix.js",
+  "sha256": "cd87938c782444dbb238d21b1f3f1a88a59c16e2905d3ed41e8a65c49dc77b62",
+  "version": "v2.2.2-261031-fix",
+  "name": "Hei Music聚合源",
+  "family": "Hei Music聚合源",
+  "tier": "priority",
+  "usablePlatforms": [
+   "kw",
+   "wy"
+  ],
+  "stablePlatformsBothRounds": [
+   "kw"
+  ],
+  "flakyPlatforms": [
+   "wy"
+  ],
+  "typicalMs": 652,
+  "reliabilityScore": 20.5
+ },
+ {
+  "file": "0caf26e8d20b.js",
+  "fileName": "v2.4.0.js",
+  "sha256": "0caf26e8d20b6546c0487c7f69701926b52140f3c0be5138580d7ceddfc8cc2e",
+  "version": "2.4.0",
+  "name": "墨澜聚合音源",
+  "family": "墨澜聚合音源",
+  "tier": "family-alternative",
+  "usablePlatforms": [
+   "kw",
+   "kg",
+   "mg"
+  ],
+  "stablePlatformsBothRounds": [
+   "kw",
+   "kg",
+   "mg"
+  ],
+  "flakyPlatforms": [],
+  "typicalMs": 287,
+  "reliabilityScore": 33.5
+ },
+ {
+  "file": "337376552140.js",
+  "fileName": "安妮独家音源 v5.js",
+  "sha256": "337376552140487185c66eb3d7ffc2fc162135ed6f5a4fe683ee37f1b1799d2a",
+  "version": "v5",
+  "name": "安妮独家音源",
+  "family": "安妮独家音源",
+  "tier": "family-alternative",
+  "usablePlatforms": [
+   "kw"
+  ],
+  "stablePlatformsBothRounds": [
+   "kw"
+  ],
+  "flakyPlatforms": [],
+  "typicalMs": 511,
+  "reliabilityScore": 13.5
+ },
+ {
+  "file": "807d6157e4fd.js",
+  "fileName": "星海音乐源v3.2.15.js",
+  "sha256": "807d6157e4fd7cdd05b8727efd73778b54a3b05a0b5e4c6bb28dedc0668e94e9",
+  "version": "v3.2.15",
+  "name": "星海音乐源",
+  "family": "星海音乐源",
+  "tier": "family-alternative",
+  "usablePlatforms": [
+   "kw"
+  ],
+  "stablePlatformsBothRounds": [
+   "kw"
+  ],
+  "flakyPlatforms": [],
+  "typicalMs": 585,
+  "reliabilityScore": 13.5
+ },
+ {
+  "file": "328e06c473df.js",
+  "fileName": "墨澜聚合音源2.3.4.js",
+  "sha256": "328e06c473dfc0ba6de338a7b04f00e3b67a69f59205ca6903d553a80b57c706",
+  "version": "2.3.4",
+  "name": "墨澜聚合音源",
+  "family": "墨澜聚合音源",
+  "tier": "family-alternative",
+  "usablePlatforms": [
+   "kg"
+  ],
+  "stablePlatformsBothRounds": [],
+  "flakyPlatforms": [
+   "kg"
+  ],
+  "typicalMs": 2849,
+  "reliabilityScore": 7.0
+ }
+]

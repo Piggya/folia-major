@@ -190,56 +190,121 @@ function buildEntries(candidates, loggedPlatforms) {
  * 同时保证「同一歌手的原版与其 Live 相邻、不被别的歌插到 Live 前」的观感：
  * 先对原版排序得到作品顺序，再把同作品的衍生版本插到其原版紧后面。
  */
-function rankEntries(entries, kw, loggedPlatforms) {
+const normArtistStrictKey = (v) => String(v ?? '').toLowerCase().replace(/\s+/g, '').trim();
+
+export function rankEntries(entries, kw, loggedPlatforms) {
     const kwNorm = normTitle(kw);
     const kwArtist = normArtist(kw);
-    const ntCheck = kwNorm;
-    const workKey = (e) => `${normTitle(e.title.replace(/[\(\[（【][^\)\]）】]*(live|现场|演唱会|翻唱|cover|伴奏|纯音乐|instrumental|karaoke|acoustic|demo|remix|dj)[^\)\]）】]*[\)\]）】]/gi, '').replace(/\s*(live|现场版|翻唱版|伴奏版|纯音乐版|DJ版)\s*$/gi, ''))}|${normArtist(e.artist)}`;
+    const workKey = (e) => `${normTitle(e.title.replace(/[\(\[（【][^\)\]）】]*(live|现场|演唱会|翻唱|cover|伴奏|纯音乐|instrumental|karaoke|acoustic|demo|remix|dj|环绕|治愈|变速|倍速|降调|升调)[^\)\]）】]*[\)\]）】]/gi, '').replace(/\s*(live|现场版|翻唱版|伴奏版|纯音乐版|DJ版|环绕版|治愈版)\s*$/gi, ''))}|${normArtist(e.artist)}`;
 
-    const NON_ORIGINAL_RE = /(live|现场|演唱会|翻唱|cover|伴奏|纯音乐|instrumental|karaoke|试听|片段|acoustic|demo|remix|dj|钢琴|女声|男声|吉他|翻自|改编|串烧|铃声|剪辑|片段|版\)|版）|原唱[:：\s]| \w+ 周杰伦)/i;
-    const extractKeywordArtist = (rawKw) => {
-        const parts = String(rawKw || '').split(/[\s,，]+/).map((s) => s.trim()).filter(Boolean);
-        if (parts.length >= 2) {
-            // 「歌手 歌名」或「歌名 歌手」：把与结果 artist 匹配的词作为歌手词
-            return parts;
-        }
-        return parts;
-    };
+    const NON_ORIGINAL_RE = /(live|现场|演唱会|翻唱|cover|伴奏|纯音乐|instrumental|karaoke|试听|片段|acoustic|demo|remix|dj|钢琴|女声|男声|吉他|翻自|改编|串烧|铃声|剪辑|3d|环绕|治愈|变速|倍速|降调|升调|hip-?hop|beat|版\)|版）|原唱[:：\s])/i;
+    const extractKeywordArtist = (rawKw) => String(rawKw || '').split(/[\s,，]+/).map((s) => s.trim()).filter(Boolean);
     const kwTokens = extractKeywordArtist(kw);
     const isOriginal = (e) => !versionTagsOf(e.title) && !NON_ORIGINAL_RE.test(e.title);
+    // 歌名精确命中判定：关键词的任一非纯歌手词 token 与标题归一化相等（防《刀马旦》仅靠歌手「周杰伦」挤到「晴天」前面）
+    const isExactTitleForKw = (e) => {
+        const nt = normTitle(e.title);
+        if (!nt) return false;
+        if (nt === kwNorm) return true;
+        return kwTokens.some((tok) => {
+            const t = normTitle(tok);
+            return t && t.length >= 2 && t === nt;
+        });
+    };
+    // 纯主歌手：主条目 artist 拆分后的歌手集合与关键词中的歌手词精确重合（排除「周杰伦/林俊杰」合唱 Live 或「周杰伦.」）
+    const isPureKeywordArtist = (e) => {
+        const parts = String(e.artist || '').split(/[\/、,，&]/).map((s) => s.toLowerCase().replace(/\s+/g, '').trim()).filter(Boolean);
+        if (!parts.length) return false;
+        const hitTokens = kwTokens.map((t) => t.toLowerCase().replace(/\s+/g, '')).filter((t) => t.length >= 2);
+        return parts.some((p) => hitTokens.some((t) => p === t)) && parts.every((p) => hitTokens.some((t) => p === t || (t.length >= 2 && !p.includes('.'))));
+    };
+    const nativePlatformCount = (e) => {
+        const s = new Set();
+        for (const x of (e.sources || [])) if (x.platform && (x.mediaId || x.anonId)) s.add(x.platform);
+        if (e.platform && e.mediaId) s.add(e.platform);
+        return s.size;
+    };
+
+    // 2B（2026-12-25）：计算每个作品组（同基础歌名）内主流曲长中位数（仅统计 >=150s 的版本，避免全组都是片段时拉低基准）
+    // 以及同一基础歌名 + 主歌手集合下的主流曲长（跨平台短版识别，如 QQ 的 116s《晴天》对照 269s 原唱）。
+    const durMedian = (arr) => {
+        const v = arr.filter((x) => x >= 150000).sort((a, b) => a - b);
+        if (!v.length) return 0;
+        return v[Math.floor(v.length / 2)];
+    };
+    const byWork = new Map();
+    const byTitleArtist = new Map();
+    for (const e of entries) {
+        const wk = workKey(e);
+        if (!byWork.has(wk)) byWork.set(wk, []);
+        byWork.get(wk).push(toInt(e.durationMs));
+        const taKey = `${normTitle(String(e.title || '').split(/[（(\[【]/)[0])}|${normArtistStrictKey(e.artist)}`;
+        if (!byTitleArtist.has(taKey)) byTitleArtist.set(taKey, []);
+        byTitleArtist.get(taKey).push(toInt(e.durationMs));
+    }
+    const workMedian = new Map();
+    for (const [k, v] of byWork) workMedian.set(k, durMedian(v));
+    const taMedian = new Map();
+    for (const [k, v] of byTitleArtist) taMedian.set(k, durMedian(v));
+
+    const shortVersionPenalty = (e) => {
+        const d = toInt(e.durationMs);
+        if (d <= 0) return 0;
+        let penalty = 0;
+        // 原逻辑保留：明显片段 <55s 大幅降权
+        if (d < 55000) penalty += 3500;
+        // 同名同歌手主流版本时长基准（作品组中位数与同歌名主歌手中位数取较大者，防止单个平台整页短版拉低基准）
+        const taKey = `${normTitle(String(e.title || '').split(/[（(\[【]/)[0])}|${normArtistStrictKey(e.artist)}`;
+        const ref = Math.max(workMedian.get(workKey(e)) || 0, taMedian.get(taKey) || 0);
+        if (ref >= 180000 && d < ref * 0.75) {
+            // 时长远短于该作品主流原唱（<75%），例如 269s 原唱出现 116s/134s 短版：重度降权但不删结果
+            penalty += 3200;
+        } else if (ref >= 180000 && d < ref * 0.88) {
+            penalty += 1200;
+        }
+        // 歌曲标题完全同名、时长异常短（<90s）的独立兜底降权
+        if (d < 90000) penalty += 1500;
+        return penalty;
+    };
 
     const baseScore = (e) => {
         let s = 0;
         const loggedPlayable = e.sources.some((x) => x.account && loggedPlatforms.includes(x.platform) && !x.restricted) || (e.account && loggedPlatforms.includes(e.platform) && !e.restricted);
         if (loggedPlayable) s += 10000;
         const nt = normTitle(e.title);
-        // 歌手与关键词中的歌手词精确匹配大幅优先（搜「晴天 周杰伦」时「周杰伦」本人唱压过 RyaVocal 等翻唱）
         let artistHit = 0;
         for (const tok of kwTokens) {
             if (tok.length < 2) continue;
-            if (normArtist(e.artist).includes(normArtist(tok)) || normArtist(tok).includes(normArtist(e.artist))) {
-                artistHit = Math.max(artistHit, tok.length >= 3 ? 3000 : 2000);
-            }
+            const na = normArtist(e.artist);
+            const nt2 = normArtist(tok);
+            // 精确相等优先于子串包含，避免「周杰伦.」蹭「周杰伦」的歌手权重
+            if (na === nt2) artistHit = Math.max(artistHit, tok.length >= 3 ? 3000 : 2000);
+            else if (na.includes(nt2) || nt2.includes(na)) artistHit = Math.max(artistHit, 1400);
         }
-        // 排除名字带特殊装饰符号的同名搬运账号（如「周杰伦♚」「周杰伦.」不是周杰伦本人）
         const realArtistName = String(e.artist || '').trim();
         if (/[♚♛★☆.…。·]{1,}$/.test(realArtistName)) {
             artistHit = 0;
             s -= 4000;
         }
-        // 时长明显偏短的片段（<55s）在搜完整歌曲时降权，不作为「原唱优先」代表
-        const durSec = (toInt(e.durationMs) || 0) / 1000;
-        if (durSec > 0 && durSec < 55) s -= 3500;
-        // 专辑名含「翻唱/剪辑/片段/串烧/铃声/BGM」也降权
+        s -= shortVersionPenalty(e);
         if (/翻唱|剪辑|片段|串烧|铃声|改编|BGM/i.test(String(e.album || ''))) s -= 2500;
         s += artistHit;
+        const exactTitle = isExactTitleForKw(e);
+        if (exactTitle) s += 6500;
+        // 原版权威度信号（2B 加强）：歌名与纯主歌手都精确匹配时，「被多个平台共同收录（sources 平台覆盖数）」
+        // 是识别录音室原版最有效的特征（衍生加长/翻录短版通常只挂在 1–2 个平台）；会员标记不做惩罚，因为第③段免费通道照样能取流。
+        if (exactTitle && isPureKeywordArtist(e)) {
+            s += 4000;
+            s += nativePlatformCount(e) * 850;
+        }
         if (isOriginal(e) && artistHit > 0) s += 1200;
         else if (isOriginal(e)) s += 300;
-        if (nt === kwNorm) s += 500;
-        else if (nt.startsWith(kwNorm)) s += 300;
-        else if (nt.includes(kwNorm)) s += 200;
+        if (!exactTitle) {
+            if (nt === kwNorm) s += 500;
+            else if (nt.startsWith(kwNorm)) s += 300;
+            else if (nt.includes(kwNorm)) s += 200;
+        }
         if (kwArtist && normArtist(e.artist) === kwArtist) s += 150;
-        if (e.restricted) s -= 20;
         return s;
     };
 
@@ -248,6 +313,7 @@ function rankEntries(entries, kw, loggedPlatforms) {
         e._idx = idx;
         e._orig = isOriginal(e);
         e._wk = workKey(e);
+        e._shortPenalty = shortVersionPenalty(e);
         e._score = baseScore(e);
         if (!groups.has(e._wk)) groups.set(e._wk, []);
         groups.get(e._wk).push(e);
@@ -256,12 +322,19 @@ function rankEntries(entries, kw, loggedPlatforms) {
     const sortedGroups = [];
     for (const items of groups.values()) {
         items.sort((a, b) => {
-            if (a._orig !== b._orig) return a._orig ? -1 : 1;
-            return (b._score - a._score) || (a._idx - b._idx);
+            // 组内：异常短版（penalty >= 3200）排在正常版本之后；其余按综合得分与原唱标记
+            const aShort = a._shortPenalty >= 3200 ? 1 : 0;
+            const bShort = b._shortPenalty >= 3200 ? 1 : 0;
+            return (aShort - bShort) || (b._score - a._score) || ((a._orig === b._orig) ? (a._idx - b._idx) : (a._orig ? -1 : 1));
         });
         sortedGroups.push(items);
     }
-    sortedGroups.sort((g1, g2) => (g2[0]._score - g1[0]._score) || (g1[0]._idx - g2[0]._idx));
+    // 作品组之间：先比组代表是否为异常短版（避免 116s 短版因 exactTitle 加分压过同作品正常版本组），再按组最高得分
+    const groupRankScore = (g) => {
+        const bestNormal = g.filter((e) => e._shortPenalty < 3200).sort((a, b) => b._score - a._score)[0];
+        return bestNormal ? bestNormal._score : g[0]._score - 6000;
+    };
+    sortedGroups.sort((g1, g2) => (groupRankScore(g2) - groupRankScore(g1)) || (g1[0]._idx - g2[0]._idx));
     return sortedGroups.flat();
 }
 

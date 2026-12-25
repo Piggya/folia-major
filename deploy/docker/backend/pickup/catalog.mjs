@@ -67,6 +67,11 @@ export const songFromKugouList = (s, origin = 'kugou') => {
         const parts = rawName.split(' - ');
         if (!artist) artist = cleanText(parts[0]);
         title = cleanText(parts.slice(1).join(' - ')) || title;
+    } else if (s.OriSongName) {
+        // 2A 关键修复（2026-12-25）：酷狗列表接口把「(3D环绕版)/(Live)/(网友改编)」等放在独立字段 Suffix，
+        // OriSongName 只是基础歌名。之前丢掉 Suffix 导致 3D 环绕版顶着「原唱」标题进入搜索结果并误导后续匹配。
+        const suffix = cleanText(s.Suffix || s.othername || s.trans_param?.songname_suffix || '');
+        if (suffix && !title.includes(suffix)) title = `${title} ${suffix}`;
     }
     // duration 单位统一成 ms：timelen / timelength / duration_128 / audio_info.duration_128 是毫秒，Duration / interval 是秒
     let dur = toInt(s.timelen ?? s.timelength ?? s.durationMs ?? s.audio_info?.duration_128 ?? s.duration_128);

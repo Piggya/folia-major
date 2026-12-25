@@ -340,6 +340,7 @@ export function mountPickupRoutes(app, { jsonBody }) {
             bitrateKbps: result.bitrateKbps || 0,
             audioFormat: result.audioFormat || '',
             via: result.via || '',
+            aggUpstreamVia: result.aggUpstreamVia || '',
             freeLane: Boolean(result.freeLane),
             preview: false,
             switched: result.switched,

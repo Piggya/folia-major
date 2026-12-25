@@ -187,11 +187,17 @@ export const stripBom = (text) => String(text ?? '').replace(/^[\uFEFF\s]+/, '')
 /** 提取标题中的版本标签（用于区分同名不同版本：Live/现场/翻唱/伴奏/Remix 等各自保留）。 */
 const VERSION_TAG_LIST = [
     /(live|现场|演唱会)/i,
-    /(翻唱|cover)/i,
-    /(伴奏|纯音乐|钢琴曲|instrumental|karaoke|无人声)/i,
-    /(remix|dj版|dj )/i,
-    /(试听|片段|demo)/i,
+    /(翻唱|cover|翻自)/i,
+    /(伴奏|纯音乐|钢琴曲|钢琴版|instrumental|karaoke|无人声|消音|ktv版)/i,
+    /(remix|dj版|dj\s|dj$)/i,
+    /(试听|片段|demo|剪辑版|铃声)/i,
     /(acoustic|不插电)/i,
+    /(3d环绕|3d音效|环绕|8d环绕|全景声|空间音频|重低音|音效版)/i,
+    /(治愈|抒情版|温柔版|emo版)/i,
+    /(hip-?hop|嘻哈|说唱版|rap版)/i,
+    /(\bbeats?\b|卡点|鼓点版)/i,
+    /(变速|倍速|加速版|减速版|慢速版|快速版|慢放|降调|升调|变调|speed\s*up|sped\s*up|slowed|\d(?:\.\d+)?\s*(?:倍速|x(?![a-z])))/i,
+    /(女声版|男声版|童声版|烟嗓版|戏腔版|方言版|粤语版|国语版)/i,
 ];
 export const versionTagsOf = (title) => {
     const s = String(title ?? '');
@@ -229,8 +235,53 @@ export const sameTrackVersion = (a, b, toleranceMs = 2000) => {
     const ad = toInt(a.durationMs);
     const bd = toInt(b.durationMs);
     if (ad > 0 && bd > 0) return Math.abs(ad - bd) <= toleranceMs;
-    // 一方时长缺失：仅在严格同名同歌手同版本标签时允许合并
-    return Boolean(aa && ba && aa === ba);
+    // 2026-12-25（2A）：双方时长须均有效才合并；修复原 aa/ba 未定义 ReferenceError，且不允许缺时长模糊合并
+    return false;
+};
+
+/** 歌手名归一比较：去空白与大小写差异，不剥 '.' 等装饰字符（避免「周杰伦.」冒充「周杰伦」）。 */
+const normArtistStrict = (v) => String(v ?? '').toLowerCase().replace(/\s+/g, '').trim();
+
+/** 剥除「署名类括号」（如「(原唱 周杰伦)」「(周杰伦)」），保留含版本/改编词或版本标签的括号参与基础歌名比对。 */
+const stripParenContent = (title) => {
+    const raw = String(title ?? '');
+    return raw.replace(/[（(\[【]([^）)\]】]*)[）)\]】]/g, (full, inner) => {
+        const t = String(inner || '').trim();
+        const noRole = t.replace(/^(原唱|原唱者|歌手|演唱|演唱者|原版)[:：\s]*/i, '').trim();
+        const hasVerTag = Boolean(versionTagsOf(t)) || /(版|环绕|治愈|变速|倍速|降调|升调|消音|伴奏|live|dj|remix|beat)/i.test(t);
+        if (!hasVerTag) {
+            if (/^(原唱|原唱者)/.test(t)) return ' ';
+            if (/^[\u4e00-\u9fa5A-Za-z0-9·.\s]{1,24}$/.test(noRole) && !/[版唱翻]/i.test(noRole)) return ' ';
+        }
+        return ` ${t} `;
+    });
+};
+export const baseTitleOf = (title) => normTitle(stripParenContent(title));
+
+/**
+ * 严格聚合/LX 候选匹配（2A）：
+ * 1) 基础歌名一致（署名括号已剥除，改编/音效括号保留）；versionTagsOf 完全一致；
+ * 2) 双方都有歌手列表且存在精确一致歌手成员（忽略大小写/空格，拒绝「周杰伦.」模糊子串）；
+ * 3) 双方 durationMs 均 >0 且差值 ≤ toleranceMs（默认 3500ms；durationMs<=0 一律不放行）。
+ */
+export const strictAggMatch = (item, song, toleranceMs = 3500) => {
+    if (!item || !song) return false;
+    const itTitle = String(item.title || '');
+    const itArtist = Array.isArray(item.artists)
+        ? item.artists.map((a) => (typeof a === 'object' ? (a?.name || '') : String(a))).join('/')
+        : String(item.artist || item.artists || '');
+    const itDur = toInt(item.durationMs);
+    const sd = toInt(song.durationMs);
+    if (sd <= 0 || itDur <= 0) return false;
+    const itBase = baseTitleOf(itTitle);
+    const songBase = baseTitleOf(song.title);
+    if (!itBase || itBase !== songBase) return false;
+    if (versionTagsOf(itTitle) !== versionTagsOf(song.title)) return false;
+    const listA = splitArtists(song.artist).map(normArtistStrict).filter(Boolean);
+    const listB = splitArtists(itArtist).map(normArtistStrict).filter(Boolean);
+    if (!listA.length || !listB.length) return false;
+    if (!listA.some((x) => listB.some((y) => x === y))) return false;
+    return Math.abs(sd - itDur) <= toleranceMs;
 };
 
 /** 音频直链探活（Range 0-63），要求 200/206、非 HTML/JSON、非空内容；返回体积与类型供「片段 vs 完整曲」判断。 */

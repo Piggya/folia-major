@@ -413,7 +413,9 @@ export const kugou = {
             preview: false,
             errcode,
             dfid: r.dfid,
-            reason: isVerifyErr(r.body, errcode) ? 'auth-required' : 'subscription',
+            // 2026-12-25（1A，PK-P39）：酷狗 20028/验证拦截是上游对本机出口 IP 的风控（upstream-blocked），
+            // 不是用户未登录，绝不能映射为 auth-required 诱导扫码。
+            reason: isVerifyErr(r.body, errcode) ? 'upstream-blocked' : 'subscription',
         };
     },
     async lyric(hash, { title = '', artist = '', durationMs = 0, auth = '', device = '', signal } = {}) {
@@ -719,7 +721,7 @@ export async function anonymousAudio(opaqueId, quality = 'standard', signal) {
     const r = await anonymousGet(`/audio?id=${encodeURIComponent(opaqueId)}&quality=${quality}`, { timeoutMs: 12000, signal });
     const d = r?.data;
     if (!d || d.error || !d.url) return { url: '', error: d?.error || { code: 'no-audio' } };
-    return { url: httpsUrl(d.url), preview: Boolean(d.preview), provider: d.provider || '', substituted: Boolean(d.substituted) };
+    return { url: httpsUrl(d.url), preview: Boolean(d.preview), provider: d.provider || '', substituted: Boolean(d.substituted), via: d.via || '', attribution: d.attribution || '' };
 }
 
 export async function anonymousLyric(opaqueId, signal) {

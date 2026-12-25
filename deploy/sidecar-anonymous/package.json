@@ -1,0 +1,14 @@
+{
+  "name": "folia-anonymous-source",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Folia 外部网页音源 sidecar：匿名兜底（酷狗移动端 / 酷我 / 咪咕并联）+ 公共聚合 API 备选",
+  "license": "MIT",
+  "scripts": {
+    "start": "node server.mjs"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

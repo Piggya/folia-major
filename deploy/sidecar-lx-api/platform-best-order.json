@@ -1,0 +1,368 @@
+{
+ "version": 1,
+ "generatedFrom": "lx-sources-scan.json platformBestOrder (2026-12-24)",
+ "platforms": {
+  "kw": [
+   {
+    "id": "12d7a289647b",
+    "file": "12d7a289647b.js",
+    "fileName": "𝖧౿ᥣᥣ𝗈 Ԝ𝗈𝗋ᥣᑯ 260925.js",
+    "ms": 159,
+    "stable": true
+   },
+   {
+    "id": "cd87938c7824",
+    "file": "cd87938c7824.js",
+    "fileName": "Hei Music聚合源 v2.2.2-261031-fix.js",
+    "ms": 178,
+    "stable": true
+   },
+   {
+    "id": "5c0fd239110e",
+    "file": "5c0fd239110e.js",
+    "fileName": "K×H测试 1.7.17.js",
+    "ms": 217,
+    "stable": true
+   },
+   {
+    "id": "42c54cfcee95",
+    "file": "42c54cfcee95.js",
+    "fileName": "栖弦Dev1.1.2蛊.js",
+    "ms": 219,
+    "stable": true
+   },
+   {
+    "id": "ec53e8e43c8a",
+    "file": "ec53e8e43c8a.js",
+    "fileName": "星尘音源 V1.1.0.js",
+    "ms": 220,
+    "stable": true
+   },
+   {
+    "id": "a72f8a06e6ae",
+    "file": "a72f8a06e6ae.js",
+    "fileName": "aya  v1.0.2.js",
+    "ms": 254,
+    "stable": true
+   },
+   {
+    "id": "b96f42afb57b",
+    "file": "b96f42afb57b.js",
+    "fileName": "墨澜音乐源v2.4.1.js",
+    "ms": 275,
+    "stable": true
+   },
+   {
+    "id": "9ddcc32f55ba",
+    "file": "9ddcc32f55ba.js",
+    "fileName": "lx-玉宁熙-Pro v1.2.2.js",
+    "ms": 291,
+    "stable": true
+   },
+   {
+    "id": "5618cfd2fada",
+    "file": "5618cfd2fada.js",
+    "fileName": "安妮独家音源 v7.01 洛雪兼容版.js",
+    "ms": 379,
+    "stable": true
+   },
+   {
+    "id": "337376552140",
+    "file": "337376552140.js",
+    "fileName": "安妮独家音源 v5.js",
+    "ms": 511,
+    "stable": true
+   },
+   {
+    "id": "807d6157e4fd",
+    "file": "807d6157e4fd.js",
+    "fileName": "星海音乐源v3.2.15.js",
+    "ms": 585,
+    "stable": true
+   },
+   {
+    "id": "c70be899dd53",
+    "file": "c70be899dd53.js",
+    "fileName": "宇宙音源 v1.0.3.js",
+    "ms": 589,
+    "stable": true
+   },
+   {
+    "id": "32354bd9c539",
+    "file": "32354bd9c539.js",
+    "fileName": "xinghai-music-sourcev3.2.23.js",
+    "ms": 1649,
+    "stable": true
+   },
+   {
+    "id": "46a151119f72",
+    "file": "46a151119f72.js",
+    "fileName": "杰翔聚合音源 2.3.0.js",
+    "ms": 9868,
+    "stable": true
+   },
+   {
+    "id": "46353bdc145c",
+    "file": "46353bdc145c.js",
+    "fileName": "椰子音源 春·清明.js",
+    "ms": 449,
+    "stable": false
+   },
+   {
+    "id": "aed5c0cf6623",
+    "file": "aed5c0cf6623.js",
+    "fileName": "HYWmusic_公益版-lx_v1.3.2.js",
+    "ms": 3437,
+    "stable": false
+   }
+  ],
+  "wy": [
+   {
+    "id": "5c0fd239110e",
+    "file": "5c0fd239110e.js",
+    "fileName": "K×H测试 1.7.17.js",
+    "ms": 199,
+    "stable": true
+   },
+   {
+    "id": "c70be899dd53",
+    "file": "c70be899dd53.js",
+    "fileName": "宇宙音源 v1.0.3.js",
+    "ms": 229,
+    "stable": true
+   },
+   {
+    "id": "46a151119f72",
+    "file": "46a151119f72.js",
+    "fileName": "杰翔聚合音源 2.3.0.js",
+    "ms": 244,
+    "stable": true
+   },
+   {
+    "id": "32354bd9c539",
+    "file": "32354bd9c539.js",
+    "fileName": "xinghai-music-sourcev3.2.23.js",
+    "ms": 361,
+    "stable": true
+   },
+   {
+    "id": "46353bdc145c",
+    "file": "46353bdc145c.js",
+    "fileName": "椰子音源 春·清明.js",
+    "ms": 367,
+    "stable": true
+   },
+   {
+    "id": "b96f42afb57b",
+    "file": "b96f42afb57b.js",
+    "fileName": "墨澜音乐源v2.4.1.js",
+    "ms": 505,
+    "stable": true
+   },
+   {
+    "id": "ec53e8e43c8a",
+    "file": "ec53e8e43c8a.js",
+    "fileName": "星尘音源 V1.1.0.js",
+    "ms": 529,
+    "stable": true
+   },
+   {
+    "id": "9ddcc32f55ba",
+    "file": "9ddcc32f55ba.js",
+    "fileName": "lx-玉宁熙-Pro v1.2.2.js",
+    "ms": 690,
+    "stable": true
+   },
+   {
+    "id": "42c54cfcee95",
+    "file": "42c54cfcee95.js",
+    "fileName": "栖弦Dev1.1.2蛊.js",
+    "ms": 702,
+    "stable": true
+   },
+   {
+    "id": "5618cfd2fada",
+    "file": "5618cfd2fada.js",
+    "fileName": "安妮独家音源 v7.01 洛雪兼容版.js",
+    "ms": 841,
+    "stable": true
+   },
+   {
+    "id": "12d7a289647b",
+    "file": "12d7a289647b.js",
+    "fileName": "𝖧౿ᥣᥣ𝗈 Ԝ𝗈𝗋ᥣᑯ 260925.js",
+    "ms": 10998,
+    "stable": true
+   },
+   {
+    "id": "cd87938c7824",
+    "file": "cd87938c7824.js",
+    "fileName": "Hei Music聚合源 v2.2.2-261031-fix.js",
+    "ms": 652,
+    "stable": false
+   },
+   {
+    "id": "aed5c0cf6623",
+    "file": "aed5c0cf6623.js",
+    "fileName": "HYWmusic_公益版-lx_v1.3.2.js",
+    "ms": 1834,
+    "stable": false
+   }
+  ],
+  "tx": [
+   {
+    "id": "42c54cfcee95",
+    "file": "42c54cfcee95.js",
+    "fileName": "栖弦Dev1.1.2蛊.js",
+    "ms": 187,
+    "stable": true
+   },
+   {
+    "id": "ec53e8e43c8a",
+    "file": "ec53e8e43c8a.js",
+    "fileName": "星尘音源 V1.1.0.js",
+    "ms": 481,
+    "stable": true
+   },
+   {
+    "id": "5618cfd2fada",
+    "file": "5618cfd2fada.js",
+    "fileName": "安妮独家音源 v7.01 洛雪兼容版.js",
+    "ms": 1225,
+    "stable": true
+   },
+   {
+    "id": "46a151119f72",
+    "file": "46a151119f72.js",
+    "fileName": "杰翔聚合音源 2.3.0.js",
+    "ms": 8343,
+    "stable": true
+   },
+   {
+    "id": "aed5c0cf6623",
+    "file": "aed5c0cf6623.js",
+    "fileName": "HYWmusic_公益版-lx_v1.3.2.js",
+    "ms": 8938,
+    "stable": true
+   }
+  ],
+  "kg": [
+   {
+    "id": "ec53e8e43c8a",
+    "file": "ec53e8e43c8a.js",
+    "fileName": "星尘音源 V1.1.0.js",
+    "ms": 237,
+    "stable": true
+   },
+   {
+    "id": "32354bd9c539",
+    "file": "32354bd9c539.js",
+    "fileName": "xinghai-music-sourcev3.2.23.js",
+    "ms": 381,
+    "stable": true
+   },
+   {
+    "id": "5618cfd2fada",
+    "file": "5618cfd2fada.js",
+    "fileName": "安妮独家音源 v7.01 洛雪兼容版.js",
+    "ms": 567,
+    "stable": true
+   },
+   {
+    "id": "42c54cfcee95",
+    "file": "42c54cfcee95.js",
+    "fileName": "栖弦Dev1.1.2蛊.js",
+    "ms": 646,
+    "stable": true
+   },
+   {
+    "id": "aed5c0cf6623",
+    "file": "aed5c0cf6623.js",
+    "fileName": "HYWmusic_公益版-lx_v1.3.2.js",
+    "ms": 1190,
+    "stable": true
+   },
+   {
+    "id": "5c0fd239110e",
+    "file": "5c0fd239110e.js",
+    "fileName": "K×H测试 1.7.17.js",
+    "ms": 909,
+    "stable": false
+   },
+   {
+    "id": "12d7a289647b",
+    "file": "12d7a289647b.js",
+    "fileName": "𝖧౿ᥣᥣ𝗈 Ԝ𝗈𝗋ᥣᑯ 260925.js",
+    "ms": 1703,
+    "stable": false
+   },
+   {
+    "id": "46a151119f72",
+    "file": "46a151119f72.js",
+    "fileName": "杰翔聚合音源 2.3.0.js",
+    "ms": 3902,
+    "stable": false
+   },
+   {
+    "id": "b96f42afb57b",
+    "file": "b96f42afb57b.js",
+    "fileName": "墨澜音乐源v2.4.1.js",
+    "ms": 11005,
+    "stable": false
+   }
+  ],
+  "mg": [
+   {
+    "id": "ec53e8e43c8a",
+    "file": "ec53e8e43c8a.js",
+    "fileName": "星尘音源 V1.1.0.js",
+    "ms": 213,
+    "stable": true
+   },
+   {
+    "id": "c70be899dd53",
+    "file": "c70be899dd53.js",
+    "fileName": "宇宙音源 v1.0.3.js",
+    "ms": 243,
+    "stable": true
+   },
+   {
+    "id": "b96f42afb57b",
+    "file": "b96f42afb57b.js",
+    "fileName": "墨澜音乐源v2.4.1.js",
+    "ms": 293,
+    "stable": true
+   },
+   {
+    "id": "42c54cfcee95",
+    "file": "42c54cfcee95.js",
+    "fileName": "栖弦Dev1.1.2蛊.js",
+    "ms": 300,
+    "stable": true
+   },
+   {
+    "id": "a72f8a06e6ae",
+    "file": "a72f8a06e6ae.js",
+    "fileName": "aya  v1.0.2.js",
+    "ms": 305,
+    "stable": true
+   },
+   {
+    "id": "32354bd9c539",
+    "file": "32354bd9c539.js",
+    "fileName": "xinghai-music-sourcev3.2.23.js",
+    "ms": 424,
+    "stable": true
+   },
+   {
+    "id": "46353bdc145c",
+    "file": "46353bdc145c.js",
+    "fileName": "椰子音源 春·清明.js",
+    "ms": 841,
+    "stable": true
+   }
+  ]
+ },
+ "updatedAt": "2026-12-25T21:50:00+08:00",
+ "disabledFromOrderNote": "4B+6A: a711e152c4f2(fish_music), 328e06c473df, 0caf26e8d20b, f5d589c4ebe5, 84e9cb5ce483, f7a661f01af7, b20e5d4edaa6 removed from race order only; .js files and scripts-manifest.json kept intact."
+}

@@ -1,0 +1,10 @@
+﻿{
+  "name": "folia-lx-source",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Folia 外部网页音源 sidecar：洛雪自定义源脚本服务端聚合（最小权限沙箱 + 按平台并发竞速）",
+  "license": "AGPL-3.0-only",
+  "scripts": { "start": "node server.mjs" },
+  "engines": { "node": ">=20" }
+}
