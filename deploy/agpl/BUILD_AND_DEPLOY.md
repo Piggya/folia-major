@@ -124,6 +124,17 @@ curl -sk https://music.xyspace.asia/api/pickup/healthz   # 期望 {"ok":true,"se
 - **⑥ 歌词偏移控件（`eaa43a4`）**：播放页小按钮「歌词偏移」+ 向上三档菜单（`+0.1` / `−0.1` / `归零`，无 `s` 后缀、无解释文字/title）；偏移为 0 时按钮只有四字（`[data-pk-offset-value]` 节点常驻、空串由 `:empty{display:none}` 隐藏），非 0 显示 `+0.1s` 小字；点选后菜单保持打开；`PickUpShell.tsx` Esc 白名单加入 `[data-pk-offset-menu]`，Esc 只关菜单不关播放页。
 - **⑨ 来源可点 + 播放页收起 + 悬停（`eaa43a4`）**：`pickupTypes.ts` 新增 `PickUpPlaySource`（playlist/album/artist/search/liked/chart/none），`pickupStore.ts` 新增 `playSource`/`openPlaySource`，`playSongAt` 增可选 `source` 参数并在 6 个入口透传；播放页「正在播放 · 来自 xxx」在来源可定位时渲染 `[data-pk-open-source]` 链接，点来源/歌手/专辑均先 `closePlayer()` 再 `navigate`；`.pk-overlay-page` 离场 `transform: translate3d(0, 6%, 0) scale(.99)` + `opacity 0`、`--dur-out: 220ms`（Q3=A，进场仍 5% 上浮 260ms），失去 `.active` 即 `pointer-events:none`，不遮挡结果页；`.pk-p-link` `display:inline-block` + hover `scale(1.05)` + `text-decoration-color` 渐显（亮色下划线 `rgba(25,27,33,.55)`）。
 
+## 4.4 未登录音源处置（提交 `5620d2b6b`，后端 / sidecar / 巡检脚本）
+
+按用户 2026-12-25 21:29「全按你的推荐」实施推荐组合 1A+1B、2A+2B、3A、4A+4B、5A、6A、7A、8A（**前端 `src/` 未改**）：
+
+- **1A + 1B（酷狗 20028 归类与开关）**：`deploy/docker/backend/pickup/upstream.mjs` 对 `errcode=20028` 归类 `reason:'upstream-blocked'`（不再误报需登录）；`playback.mjs` 默认不挂 `kugou-public` 分支（保留 `kugouPublicFreeAudio` 本体），仅当环境变量 `PICKUP_KUGOU_PUBLIC_ENABLED === 'true'` 时恢复；`anonymous-api/server.mjs` 的 `no-audio` 改返回 `not-playable`，`playback.mjs` 的 `anonymousFreeAudio` 把匿名侧 `auth-required` 归一为 `no-url`，④ 出口收紧为仅「已登录账号分支会话失效」才报需登录。
+- **2A + 2B（版本/时长匹配与降权）**：`catalog.mjs` 酷狗歌曲名拼接 `Suffix`（含 `othername`/`trans_param.songname_suffix` 兼容）；`lx-api/lib/mapping.mjs` 与 `server.mjs` 搜酷狗补齐后缀、`encodeId` 透传本家 `songmid`/`hash` 使 `/lx/audio` 直接取流、`pickBest` 增加时长差硬门槛；`search.mjs` 严格版本词匹配与搜索短版/非原版降权。
+- **3A（试听不短路）**：`deploy/sidecar-anonymous/lib/aggregate.mjs` 试听结果不再短路 `qijieya` 320k 完整曲兜底。
+- **4A + 4B（lx-api 护栏）**：`deploy/sidecar-lx-api/lib/process-guard.mjs` 进程护栏 + `server.mjs` 引入，未捕获异常不再导致进程退出；`fish_music` 等 7 个脚本移出竞速位但保留 `scripts-manifest.json` 与 `.js` 本体；`runtime-disabled-scripts.json` 随包分发。
+- **5A**：gksm（`neteaseapi.gksm.store`）公益镜像不换不关；**6A**：死脚本/半残脚本移出竞速；**7A**：`deploy/scripts/source-health/` 巡检探针（`probe-host.py`、`run-inspection.sh`、`probe-lx-scripts.mjs`、`run-lx-probe.sh`、`probe-kugou-lane.sh`、`install-source-health.sh`）同步至服务器 `/opt/folia/scripts/source-health/` 并建 crontab（每日 05:30 轻量、每周一 05:30 全量，`flock` 防重入，探针一律一次性容器 `docker run --rm --memory 384m`，绝不 exec 生产容器）；**8A**：`netease-api` 96MiB 内存只观察不改限额。
+- **验收结论（详见 `pickup-work/evidence/sources/remediation-report-20261225.md`）**：固定 5 首未登录原唱完整曲 API 4/5→5/5、外网浏览器真实播放 2/5→5/5（时长偏差 ≤0.75s，无翻唱/3D 环绕版顶替，0 误报「需要登录」）；洛雪 order 启用脚本可用率 85.6%→93.8%；仅重建 `backend`、`anonymous-api`、`lx-api` 三个容器，未改 `/opt/folia/dist`，未动 `gateway`/`netease-api`/宝塔/Halo/MySQL。
+
 ## 5. 凭据与许可证边界
 
 - 所有音乐平台凭据（cookie、token、uid 等）只存于用户自己浏览器的 `localStorage`（键名 `online_provider:<platform>:cookie` / `online_provider:bodian:*` 等），仅在请求转发时经自定义请求头（`X-Pickup-*`）在服务端内存中转发给 `folia-internal` 内网 sidecar，不落盘、不入库、不进 URL query。
