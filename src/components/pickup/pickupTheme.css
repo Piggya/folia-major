@@ -859,6 +859,10 @@
 }
 
 @media (max-width: 767.98px) {
+    /* 移动端：主壳底部让出 Tab 栏 + mini Dock 高度（与设计稿 .app-shell inset 一致），
+       再额外让出 AGPL 行高度，使 AGPL 角落行落在内容滚动区之外的空角（mini Dock 左上方），
+       不再压到滚动内容/歌单卡。 */
+    .pk-app-shell { bottom: calc(var(--tabbar-h) + var(--mini-h) + 28px + 28px); }
     .pk-sidebar { display: none; }
     .pk-topbar { height: calc(56px + env(safe-area-inset-top, 0px)); padding: calc(env(safe-area-inset-top, 0px) + 10px) 12px 0; background: var(--bg-glass); backdrop-filter: blur(20px) saturate(150%); -webkit-backdrop-filter: blur(20px) saturate(150%); gap: 8px; }
     .pk-back-fwd { display: none; }
@@ -867,7 +871,7 @@
     .pk-platform-pill .pk-plat-pill-txt { display: none; }
     .pk-search-box { height: 36px; padding: 0 8px 0 4px; }
     .pk-search-kbd { display: none; }
-    .pk-content { padding: 12px 16px calc(var(--tabbar-h) + var(--mini-h) + 36px); }
+    .pk-content { padding: 12px 16px 24px; }
     .pk-hero-title { font-size: 26px; }
     .pk-quick-cards { grid-template-columns: 1fr; gap: 12px; }
     .pk-quick-card { padding: 14px; }

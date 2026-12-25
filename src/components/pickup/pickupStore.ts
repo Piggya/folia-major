@@ -116,7 +116,7 @@ const mapQualityToBackend = (q: string): string => {
     return 'standard';
 };
 
-const defaultEmptySong = (): PickUpSong => ({
+const EMPTY_SONG: PickUpSong = {
     id: 0,
     uid: 'empty:0',
     title: '点击任意歌曲开始播放',
@@ -128,7 +128,9 @@ const defaultEmptySong = (): PickUpSong => ({
     cover: 0,
     originSrc: 'netease',
     playSrc: '',
-});
+};
+/** 队列为空时的占位曲目：必须是稳定引用，否则 zustand selector 每次返回新对象会触发 React error #185（无限重渲染）。 */
+const defaultEmptySong = (): PickUpSong => EMPTY_SONG;
 
 export interface PickUpStoreState {
     theme: PickupThemeMode;

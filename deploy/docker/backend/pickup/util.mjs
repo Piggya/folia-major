@@ -204,14 +204,14 @@ export const sameTrackVersion = (a, b, toleranceMs = 2000) => {
     return Boolean(aa && ba && aa === ba);
 };
 
-/** 音频直链探活（Range 0-63），要求 200/206、非 HTML/JSON、非空内容。 */
-export async function probeAudio(url, { timeoutMs = 3800, signal } = {}) {
-    if (!url || typeof url !== 'string' || !/^https?:\/\//i.test(url)) return false;
+/** 音频直链探活（Range 0-63），要求 200/206、非 HTML/JSON、非空内容；返回体积与类型供「片段 vs 完整曲」判断。 */
+export async function probeAudioInfo(url, { timeoutMs = 3800, signal } = {}) {
+    if (!url || typeof url !== 'string' || !/^https?:\/\//i.test(url)) return { ok: false, totalBytes: 0, contentType: '' };
     const ctrl = new AbortController();
     const timer = setTimeout(() => ctrl.abort(), timeoutMs);
     const onAbort = () => ctrl.abort();
     if (signal) {
-        if (signal.aborted) { clearTimeout(timer); return false; }
+        if (signal.aborted) { clearTimeout(timer); return { ok: false, totalBytes: 0, contentType: '' }; }
         signal.addEventListener('abort', onAbort, { once: true });
     }
     try {
@@ -223,18 +223,40 @@ export async function probeAudio(url, { timeoutMs = 3800, signal } = {}) {
         });
         const type = String(res.headers.get('content-type') || '').toLowerCase();
         const cr = String(res.headers.get('content-range') || '');
+        const cl = res.headers.get('content-length');
+        let totalBytes = 0;
+        const m = /\/(\d+)\s*$/.exec(cr);
+        if (m) totalBytes = toInt(m[1]);
+        else if (res.status === 200 && cl) totalBytes = toInt(cl);
         try { await res.body?.cancel(); } catch { /* ignore */ }
-        if (res.status !== 200 && res.status !== 206) return false;
-        if (type.includes('text/html') || type.includes('application/json') || type.includes('text/plain')) return false;
-        if (res.status === 200 && !cr && type.startsWith('text/')) return false;
-        return true;
+        if (res.status !== 200 && res.status !== 206) return { ok: false, totalBytes, contentType: type };
+        if (type.includes('text/html') || type.includes('application/json') || type.includes('text/plain')) return { ok: false, totalBytes, contentType: type };
+        if (res.status === 200 && !cr && type.startsWith('text/')) return { ok: false, totalBytes, contentType: type };
+        return { ok: true, totalBytes, contentType: type };
     } catch {
-        return false;
+        return { ok: false, totalBytes: 0, contentType: '' };
     } finally {
         clearTimeout(timer);
         if (signal) signal.removeEventListener('abort', onAbort);
     }
 }
+
+/** 兼容旧调用：只关心是否可探活。 */
+export async function probeAudio(url, opts = {}) {
+    return (await probeAudioInfo(url, opts)).ok;
+}
+
+/**
+ * 按体积与曲长估算码率（kbps）：用于识别「试听片段/截断流」冒充完整曲。
+ * 例如 299s 的整曲只有 76KB（约 2kbps）必为片段；正常 128kbps 整曲应 ≈ 4.7MB。
+ * 返回 0 表示无法判断（缺总大小或曲长）。
+ */
+export const estimateBitrateKbps = (totalBytes, durationMs) => {
+    const bytes = toInt(totalBytes);
+    const ms = toInt(durationMs);
+    if (bytes <= 0 || ms < 60000) return 0;
+    return Math.round((bytes * 8) / (ms / 1000) / 1000 * 10) / 10;
+};
 
 /* ------------------------------------------------- 无状态流票据（AES-256-GCM，密钥只在进程内存） */
 import crypto from 'node:crypto';

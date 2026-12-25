@@ -9,7 +9,7 @@
 // 未登录直接走 ③。歌词跟随实际播放源（resolveLyric 按胜出分支 platform+mediaId 拉词）。
 // 凭据仅存在当前请求内存与闭包变量中，不写文件、不跨请求缓存、不打日志。
 
-import { normTitle, normArtist, toInt, httpsUrl, probeAudio, stripBom, cleanText, sameTrackVersion } from './util.mjs';
+import { normTitle, normArtist, toInt, httpsUrl, probeAudioInfo, estimateBitrateKbps, stripBom, cleanText, sameTrackVersion } from './util.mjs';
 import * as up from './upstream.mjs';
 
 /** 超时窗口（整体不超过 8s，保证起播响应及时） */
@@ -67,13 +67,21 @@ function raceBranches(branches, { totalMs = RACE_TOTAL_MS } = {}) {
     });
 }
 
-/** 包装候选 URL：必须经 probeAudio 探活（HTTP 200/206 + 非 HTML/JSON），并检查完整时长下界。 */
+/**
+ * 包装候选 URL：必须经 probeAudioInfo 探活（HTTP 200/206 + 非 HTML/JSON），
+ * 并按「总字节数 ÷ 曲长」估算码率：明显低于正常音频码率（< 24 kbps）的判为试听片段/截断流拒绝，
+ * 防止 30–60s 试听片段或 76KB AAC 片段被当成完整曲（2026-12-25 本地冒烟实测 LX 通道对《七里香》返回 76766 B / 299s 片段）。
+ */
 async function wrapVerified(raw, meta, signal) {
     if (!raw || !raw.url) return { ok: false, reason: raw?.reason || 'no-url' };
     if (raw.preview || raw.isFragment) return { ok: false, reason: 'preview' };
-    // 前端时长已知时，若接口显式给了 clipEnd 时长小于整曲 85% 则判试听
-    const okProbe = await probeAudio(raw.url, { timeoutMs: 3500, signal });
-    if (!okProbe) return { ok: false, reason: 'probe-failed' };
+    const info = await probeAudioInfo(raw.url, { timeoutMs: 3500, signal });
+    if (!info.ok) return { ok: false, reason: 'probe-failed' };
+    const durationMs = toInt(meta.durationMs);
+    if (durationMs >= 90000 && info.totalBytes > 0) {
+        const kbps = estimateBitrateKbps(info.totalBytes, durationMs);
+        if (kbps > 0 && kbps < 24) return { ok: false, reason: 'preview-fragment' };
+    }
     return {
         ok: true,
         url: raw.url,
@@ -350,8 +358,8 @@ export async function resolveAudio({ song, creds, quality = 'standard', signal }
             run: async (sig) => {
                 const raw = await fn(sig);
                 if (!raw || raw.ok === false || !raw.url) return { ok: false, reason: raw?.reason || 'no-url' };
-                // wrapVerified 里做真实 HTTP Range 探活，只有通过才参与胜出
-                return wrapVerified(raw, { platform: metaPlatform, tier, branch: name, mediaId: metaPlatform === 'anonymous' ? '' : mediaId, ...extra }, sig);
+                // wrapVerified 里做真实 HTTP Range 探活 + 码率下限校验，只有通过才参与胜出
+                return wrapVerified(raw, { platform: metaPlatform, tier, branch: name, mediaId: metaPlatform === 'anonymous' ? '' : mediaId, durationMs: song.durationMs || 0, ...extra }, sig);
             },
         });
     };
@@ -406,7 +414,7 @@ export async function resolveAudio({ song, creds, quality = 'standard', signal }
                     else if (other === 'kugou') r = await kugouAccountAudio(mapped.mediaId, mapped.albumId, mapped.albumAudioId, cleanCreds.kugou, kgDevice, sig);
                     else r = await bodianAccountAudio(mapped.mediaId, cleanCreds.bodian, cleanCreds.bodianClient, cleanCreds.bodianDevice, sig);
                     if (!r || !r.url || r.ok === false) return { ok: false, reason: r?.reason || 'no-url' };
-                    return wrapVerified(r, { platform: other, tier: 'account', branch: `map:${other}`, mediaId: mapped.mediaId, albumId: mapped.albumId || '' }, sig);
+                    return wrapVerified(r, { platform: other, tier: 'account', branch: `map:${other}`, mediaId: mapped.mediaId, albumId: mapped.albumId || '', durationMs: song.durationMs || 0 }, sig);
                 },
             });
         }
@@ -463,7 +471,7 @@ export async function resolveAudio({ song, creds, quality = 'standard', signal }
     // ④ 全部失败：如实区分「需会员/付费」与「暂无版权/无可用地址」
     const reasons = failures.map((f) => f.reason);
     const anyLogged = Object.values(logged).some(Boolean);
-    const sawSubscription = Boolean(hintRestricted) || (reasons.includes('subscription') || reasons.includes('preview'));
+    const sawSubscription = Boolean(hintRestricted) || (reasons.includes('subscription') || reasons.includes('preview') || reasons.includes('preview-fragment'));
     const sawOnlyNetwork = reasons.length > 0 && reasons.every((r) => r === 'network' || r === 'probe-failed' || r === 'aborted');
 
     if (hintRestricted || sawSubscription) {
