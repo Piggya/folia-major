@@ -2,14 +2,14 @@
 
 - 许可协议：GNU Affero General Public License v3.0（AGPL-3.0，与上游 Folia 相同）。
 - 上游仓库：`https://github.com/chthollyphile/folia-major`（提交 `69dc5296`）。
-- 本地源码基线快照提交：`ec8b699`（仅包含自部署调整基线），新壳与后续修正提交序列：`ec8b699` → `09daae3` → `73b0799` → `25bd8ae` → `837163a` → `4dafad9` → `c35299d` → `ef5153a`（第二轮用户反馈 15 条修正）。
+- 本地源码基线快照提交：`ec8b699`（仅包含自部署调整基线），新壳与后续修正提交序列：`ec8b699` → `09daae3` → `73b0799` → `25bd8ae` → `837163a` → `4dafad9` → `c35299d` → `ef5153a` → `95ef603` → `8047ffb`（第二轮用户反馈 15 条修正 + backdrop-filter 声明顺序修复）。
 - 对应源码获取地址：`https://music.xyspace.asia/source/`（本目录 `BUILD_AND_DEPLOY.md` 同步放入各源码包）。
 
 ## 1. 包含内容
 
 | 文件 | 内容说明 |
 |---|---|
-| `frontend-source.tar.gz` | 完整对应源码（`git archive` 自分支 `feat/pickup-shell` 提交 `ef5153a`，含第二轮用户反馈 15 条修正）：拾音新壳 `src/components/pickup/*`、`src/components/visualizer/classic/{Visualizer.tsx,tuning.ts}` 与 `settingsPanels.tsx`（classic 歌词对齐档位）、`index.html`（首屏液态玻璃封面）、`public/{icon.svg,favicon.ico,favicon-16x16.png,favicon-32x32.png,favicon-48x48.png,apple-touch-icon.png,icon-192.png,icon-512.png,icon-maskable-512.png}`、`vite.config.ts`、`dev/build/pickupPrecachePlugin.mjs`、`deploy/docker/backend/`（含 `/api/pickup/*` 后端：VIP/受限曲走聚合+洛雪、音质探测接口、封面高清归一）、`LICENSE`、`public/licenses/` 等；不含 `node_modules` 与 `dist` |
+| `frontend-source.tar.gz` | 完整对应源码（`git archive` 自分支 `feat/pickup-shell` 提交 `8047ffb`，含第二轮用户反馈 15 条修正）：拾音新壳 `src/components/pickup/*`、`src/components/visualizer/classic/{Visualizer.tsx,tuning.ts}` 与 `settingsPanels.tsx`（classic 歌词对齐档位）、`index.html`（首屏液态玻璃封面）、`public/{icon.svg,favicon.ico,favicon-16x16.png,favicon-32x32.png,favicon-48x48.png,apple-touch-icon.png,icon-192.png,icon-512.png,icon-maskable-512.png}`、`vite.config.ts`、`dev/build/pickupPrecachePlugin.mjs`、`deploy/docker/backend/`（含 `/api/pickup/*` 后端：VIP/受限曲走聚合+洛雪、音质探测接口、封面高清归一）、`LICENSE`、`public/licenses/` 等；不含 `node_modules` 与 `dist` |
 | `frontend-changes.patch` | 相对本地基线提交 `ec8b699`（上游 `69dc5296` + 自部署最小基线）的统一 diff，逐个文件列出全部修改与新增（可用 `git apply` 或 `patch -p1` 应用） |
 | `backend-pickup-source.tar.gz` | **线上实际运行**的后端目录 `/opt/folia/pickup-backend/`（`server.mjs` + `pickup/*.mjs`）与 `/opt/folia/pickup-sanitize/pickup-log-sanitize.mjs`，与线上 bind mount 逐字节一致 |
 | `sidecar-bodian.tar.gz` | **线上实际运行**的波点 sidecar 目录 `/opt/folia/sidecar-bodian/`（无状态按浏览器凭据转发版 `server.mjs`、`web.mjs`、`lib/core.mjs`、`Dockerfile`、`package.json`、`package-lock.json`、`LICENSE`、`NOTICE`） |
