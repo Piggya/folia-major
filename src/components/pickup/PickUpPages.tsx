@@ -86,18 +86,18 @@ export const HomePage: React.FC = () => {
                 </div>
                 <div className="pk-hero-cover-side">
                     <div className="pk-hero-cover-tag">{isLogged && profName ? profName.homeTag : '好歌正在路上'}</div>
-                    <div className="pk-hero-cover-actions">
-                        <button
-                            type="button"
-                            className="pk-btn-outline pk-hero-btn"
-                            onClick={() => {
-                                if (hotSongs.length) playSongs(hotSongs, true);
-                                else pushToast('正在为你准备今日好歌，请稍候');
-                            }}
-                        >
-                            <Ic id="shuffle" size={15} />随便听听
-                        </button>
-                    </div>
+                </div>
+                <div className="pk-hero-cover-actions">
+                    <button
+                        type="button"
+                        className="pk-btn-outline pk-hero-btn"
+                        onClick={() => {
+                            if (hotSongs.length) playSongs(hotSongs, true);
+                            else pushToast('正在为你准备今日好歌，请稍候');
+                        }}
+                    >
+                        <Ic id="shuffle" size={15} />随便听听
+                    </button>
                 </div>
             </div>
 

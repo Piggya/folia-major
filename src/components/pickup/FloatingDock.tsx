@@ -49,20 +49,29 @@ export const FloatingDock: React.FC = () => {
     const qWrapRef = useRef<HTMLDivElement>(null);
     const qBtnRef = useRef<HTMLButtonElement>(null);
     useEffect(() => { if (!hasQualityChoice && qMenuOpen) setQMenuOpen(false); }, [hasQualityChoice, qMenuOpen]);
+    // 打开菜单时只设一次初始焦点；按键处理用 ref 读取最新档位列表，避免每次 focus 变化重跑 effect 把焦点重置回当前档
+    const levelsRef = useRef(qualityLevels);
+    levelsRef.current = qualityLevels;
+    const focusRef = useRef(0);
     useEffect(() => {
         if (!qMenuOpen) return;
-        setQFocus(Math.max(0, qualityLevels.findIndex(l => l.label === quality)));
+        const init = Math.max(0, qualityLevels.findIndex(l => l.label === quality));
+        focusRef.current = init;
+        setQFocus(init);
         const onKey = (e: KeyboardEvent) => {
+            const list = levelsRef.current;
+            if (!list.length) return;
             if (e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); setQMenuOpen(false); qBtnRef.current?.focus(); }
-            else if (e.key === 'ArrowDown') { e.preventDefault(); e.stopImmediatePropagation(); setQFocus(i => (i + 1) % qualityLevels.length); }
-            else if (e.key === 'ArrowUp') { e.preventDefault(); e.stopImmediatePropagation(); setQFocus(i => (i - 1 + qualityLevels.length) % qualityLevels.length); }
-            else if (e.key === 'Enter') { e.preventDefault(); e.stopImmediatePropagation(); const lv = qualityLevels[qFocus]; if (lv) { setQMenuOpen(false); void selectQuality(lv.id); } }
+            else if (e.key === 'ArrowDown') { e.preventDefault(); e.stopImmediatePropagation(); focusRef.current = (focusRef.current + 1) % list.length; setQFocus(focusRef.current); }
+            else if (e.key === 'ArrowUp') { e.preventDefault(); e.stopImmediatePropagation(); focusRef.current = (focusRef.current - 1 + list.length) % list.length; setQFocus(focusRef.current); }
+            else if (e.key === 'Enter') { e.preventDefault(); e.stopImmediatePropagation(); const lv = list[focusRef.current]; if (lv) { setQMenuOpen(false); void selectQuality(lv.id); } }
         };
         const onDown = (e: PointerEvent) => { const t = e.target as Node | null; if (t && (qWrapRef.current?.contains(t) || qBtnRef.current?.contains(t))) return; setQMenuOpen(false); };
         window.addEventListener('keydown', onKey, true);
         window.addEventListener('pointerdown', onDown, true);
         return () => { window.removeEventListener('keydown', onKey, true); window.removeEventListener('pointerdown', onDown, true); };
-    }, [qMenuOpen, qualityLevels, qFocus, quality, selectQuality]);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [qMenuOpen]);
 
     const handleBarClick = (e: React.MouseEvent<HTMLElement>) => {
         const target = e.target as HTMLElement;

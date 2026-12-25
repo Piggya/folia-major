@@ -538,7 +538,7 @@
 .pk-hero-en { margin-top: 8px; font-size: clamp(13px, 1.25vw, 17px); font-weight: 500; letter-spacing: clamp(6px, .8vw, 11px); padding-left: clamp(6px, .8vw, 11px); color: var(--text-2); }
 .pk-hero-rule { width: 44px; height: 1px; margin: 11px 0 9px; background: linear-gradient(90deg, transparent, var(--glass-rim-hover), transparent); }
 .pk-hero-slogan { font-size: clamp(14px, 1.35vw, 19px); font-weight: 500; letter-spacing: clamp(7px, .95vw, 14px); padding-left: clamp(7px, .95vw, 14px); color: var(--text-1); opacity: .88; }
-.pk-hero-cover-side { position: absolute; left: 22px; bottom: 18px; z-index: 2; display: flex; align-items: center; gap: 10px; }
+.pk-hero-cover-side { position: absolute; left: 22px; bottom: 18px; z-index: 2; display: flex; align-items: center; gap: 10px; }\n.pk-hero-cover { padding-bottom: 56px; }
 .pk-hero-cover-tag { font-size: var(--fs-xs); color: var(--text-2); letter-spacing: .6px; padding: 4px 11px; border-radius: var(--r-pill); background: var(--glass-panel-bg); border: 1px solid var(--glass-rim-subtle); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); }
 .pk-hero-cover-actions { position: absolute; right: 20px; top: 18px; z-index: 2; }
 .pk-hero-btn { padding: 8px 15px !important; font-size: 12px !important; }
@@ -1105,7 +1105,7 @@
     color: var(--text-1);
 }
 @keyframes pkMenuUp { from { opacity: 0; transform: translate(-50%, 8px) scale(.96); } to { opacity: 1; transform: translate(-50%, 0) scale(1); } }
-.pk-quality-menu-dock { left: 50%; }
+.pk-quality-menu-dock { left: 50%; bottom: calc(100% + 40px); }
 .pk-quality-menu-head { font-size: 10px; letter-spacing: 1.6px; color: var(--text-3); padding: 5px 10px 4px; }
 .pk-quality-opt {
     width: 100%;

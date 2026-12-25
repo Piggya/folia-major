@@ -67,24 +67,33 @@ export const StandardPlayerPage: React.FC<Props> = ({ lines, activeLineIndex }) 
     useEffect(() => {
         if (!hasQualityChoice && qualityMenuOpen) setQualityMenuOpen(false);
     }, [hasQualityChoice, qualityMenuOpen]);
+    // 打开菜单时只设一次初始焦点；按键处理用 ref 读取最新档位列表，避免每次 focus 变化重跑 effect 把焦点重置回当前档
+    const levelsRef = useRef(qualityLevels);
+    levelsRef.current = qualityLevels;
+    const focusRef = useRef(0);
     useEffect(() => {
         if (!qualityMenuOpen) return;
-        const idx = Math.max(0, qualityLevels.findIndex(l => l.label === quality));
-        setQualityFocusIdx(idx);
+        const init = Math.max(0, qualityLevels.findIndex(l => l.label === quality));
+        focusRef.current = init;
+        setQualityFocusIdx(init);
         const onKey = (e: KeyboardEvent) => {
+            const list = levelsRef.current;
+            if (!list.length) return;
             if (e.key === 'Escape') {
                 e.preventDefault(); e.stopImmediatePropagation();
                 setQualityMenuOpen(false);
                 qualityBtnRef.current?.focus();
             } else if (e.key === 'ArrowDown') {
                 e.preventDefault(); e.stopImmediatePropagation();
-                setQualityFocusIdx(i => (i + 1) % qualityLevels.length);
+                focusRef.current = (focusRef.current + 1) % list.length;
+                setQualityFocusIdx(focusRef.current);
             } else if (e.key === 'ArrowUp') {
                 e.preventDefault(); e.stopImmediatePropagation();
-                setQualityFocusIdx(i => (i - 1 + qualityLevels.length) % qualityLevels.length);
+                focusRef.current = (focusRef.current - 1 + list.length) % list.length;
+                setQualityFocusIdx(focusRef.current);
             } else if (e.key === 'Enter') {
                 e.preventDefault(); e.stopImmediatePropagation();
-                const lv = qualityLevels[qualityFocusIdx];
+                const lv = list[focusRef.current];
                 if (lv) { setQualityMenuOpen(false); void selectQuality(lv.id); }
             }
         };
@@ -99,7 +108,8 @@ export const StandardPlayerPage: React.FC<Props> = ({ lines, activeLineIndex }) 
             window.removeEventListener('keydown', onKey, true);
             window.removeEventListener('pointerdown', onDown, true);
         };
-    }, [qualityMenuOpen, qualityLevels, qualityFocusIdx, quality, selectQuality]);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [qualityMenuOpen]);
     const userUntilRef = useRef<number>(0);
     const [showBackCurrent, setShowBackCurrent] = useState(false);
 
