@@ -1,70 +1,61 @@
 // src/components/pickup/LoginModal.tsx
-// PickUp 首次进入平台扫码登录弹层（规范 §7.5 / D13 / D27）：
-// - 四个平台（网易云音乐 / QQ音乐 / 酷狗音乐 / 波点音乐）或「暂不登录，直接听歌」；
-// - 平台字母方块与卡片全部使用中性液态玻璃（无品牌色块），辨识度由字符与平台全名承担；
-// - 隐私说明框明确「令牌与 Cookie 只存浏览器 localStorage，服务端内存转发即转即丢，不落盘/不共享」。
-// 第一段说明：第二步二维码为界面占位预览（不请求真实扫码接口、不写真实平台 Cookie），真实扫码状态机在第二段接入。
+// PickUp 平台扫码登录弹层（第二段：真实扫码状态机，规范 §7.5 / §12.2 / D13 / D27）：
+// - 四平台扫码：二维码经 backend /api/pickup/auth/qr/start|check 在服务端内存转发上游；
+// - 只有 confirmed 拿到真实 cookie/token 后才写入本浏览器 localStorage（§12.2 键名），服务端不落盘、不共享；
+// - 已登录平台显示昵称与「退出登录」，可切换首页内容归属到任一已登录平台。
 
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 import { usePickUpStore } from './pickupStore';
 import { PLATFORMS, PLATFORM_ORDER } from './pickupMockData';
 import type { PlatformId } from './pickupTypes';
 import { Ic } from './PickUpIcons';
 
-// 本地确定性矢量二维码占位图（纯前端生成矩阵图案，零网络请求；正式扫码码由第二段接口返回）
-const PlaceholderQr: React.FC<{ seed: string }> = ({ seed }) => {
-    const n = 25;
-    let h = 0;
-    for (let i = 0; i < seed.length; i++) h = (h * 31 + seed.charCodeAt(i)) >>> 0;
-    const cells: boolean[][] = [];
-    const finder = (r: number, c: number) => (
-        (r >= 1 && r <= 7 && c >= 1 && c <= 7) ||
-        (r >= 1 && r <= 7 && c >= n - 8 && c <= n - 2) ||
-        (r >= n - 8 && r <= n - 2 && c >= 1 && c <= 7)
-    );
-    const inFinderBox = (r: number, c: number, ox: number, oy: number) => {
-        const rr = r - oy, cc = c - ox;
-        if (rr < 0 || rr > 6 || cc < 0 || cc > 6) return false;
-        if (rr === 0 || rr === 6 || cc === 0 || cc === 6) return true;
-        return rr >= 2 && rr <= 4 && cc >= 2 && cc <= 4;
-    };
-    for (let r = 0; r < n; r++) {
-        const row: boolean[] = [];
-        for (let c = 0; c < n; c++) {
-            if (finder(r, c) && (inFinderBox(r, c, 1, 1) || inFinderBox(r, c, n - 8, 1) || inFinderBox(r, c, 1, n - 8))) {
-                row.push(true);
-            } else if ((r <= 8 && c <= 8) || (r <= 8 && c >= n - 9) || (r >= n - 9 && c <= 8)) {
-                row.push(false);
-            } else {
-                h = (h * 1664525 + 1013904223 + r * 31 + c) >>> 0;
-                row.push((h & 7) < 3 || (r % 6 === 0 && c % 2 === 0));
-            }
-        }
-        cells.push(row);
-    }
-    const rects: React.ReactNode[] = [];
-    for (let r = 0; r < n; r++) {
-        for (let c = 0; c < n; c++) {
-            if (cells[r][c]) rects.push(<rect key={`${r}-${c}`} x={c * 8} y={r * 8} width={8} height={8} fill="#191b21" />);
-        }
-    }
-    return <svg viewBox="0 0 200 200" shapeRendering="crispEdges" role="img" aria-label="扫码登录二维码预览">{rects}</svg>;
-};
-
 export const LoginModal: React.FC = () => {
     const open = usePickUpStore(s => s.loginOpen);
     const step = usePickUpStore(s => s.loginStep);
     const preferred = usePickUpStore(s => s.loginPreferred);
+    const qrSession = usePickUpStore(s => s.qrSession);
+    const verifiedPlatforms = usePickUpStore(s => s.verifiedPlatforms);
+    const profiles = usePickUpStore(s => s.profiles);
+    const platform = usePickUpStore(s => s.platform);
+
     const closeLogin = usePickUpStore(s => s.closeLogin);
     const choosePlatformForQr = usePickUpStore(s => s.choosePlatformForQr);
     const backToPlatSelect = usePickUpStore(s => s.backToPlatSelect);
     const skipLogin = usePickUpStore(s => s.skipLogin);
-    const confirmPreviewLogin = usePickUpStore(s => s.confirmPreviewLogin);
+    const previewPlatformContent = usePickUpStore(s => s.previewPlatformContent);
+    const logoutOnePlatform = usePickUpStore(s => s.logoutOnePlatform);
+
+    const lastAutoKey = useRef<string>('');
+    useEffect(() => {
+        if (!open || step !== 2 || !preferred) {
+            lastAutoKey.current = '';
+            return;
+        }
+        const k = `${open}:${preferred}`;
+        if (lastAutoKey.current !== k) {
+            lastAutoKey.current = k;
+            choosePlatformForQr(preferred);
+        }
+    }, [open, step, preferred, choosePlatformForQr]);
 
     if (!open) return null;
 
     const qrPlatform: PlatformId = preferred || 'netease';
     const qrInfo = PLATFORMS[qrPlatform];
+    const curQr = qrSession && qrSession.platform === qrPlatform ? qrSession : null;
+    const status = curQr?.status || 'loading';
+
+    const statusLabel = (() => {
+        switch (status) {
+            case 'loading': return '正在生成二维码…';
+            case 'scanned': return '已扫码，请在手机上确认登录';
+            case 'expired': return '二维码已过期';
+            case 'error': return '二维码获取失败';
+            case 'confirmed': return '登录成功，正在同步…';
+            default: return `请使用${qrInfo.name} App 扫码`;
+        }
+    })();
 
     return (
         <div
@@ -79,7 +70,7 @@ export const LoginModal: React.FC = () => {
         >
             <div className="pk-modal">
                 <div className="pk-modal-hero-glow" />
-                <button type="button" className="pk-modal-close" onClick={() => closeLogin(true)} title="暂不登录，直接听歌（Esc）" aria-label="关闭登录弹层">
+                <button type="button" className="pk-modal-close" onClick={() => closeLogin(true)} title="关闭登录弹层（Esc）" aria-label="关闭登录弹层">
                     <Ic id="x" size={17} />
                 </button>
 
@@ -92,6 +83,8 @@ export const LoginModal: React.FC = () => {
                         <div className="pk-plat-grid" data-pk-plat-grid="neutral-glass">
                             {PLATFORM_ORDER.map(id => {
                                 const p = PLATFORMS[id];
+                                const isLogged = verifiedPlatforms.includes(id);
+                                const nick = profiles[id]?.nickname;
                                 return (
                                     <button
                                         key={id}
@@ -103,13 +96,33 @@ export const LoginModal: React.FC = () => {
                                         <div className="pk-plat-mark">{p.mark}</div>
                                         <div style={{ minWidth: 0, flex: 1 }}>
                                             <div className="pk-plat-name">{p.name}</div>
-                                            <div className="pk-plat-benefit">{p.benefit}</div>
+                                            <div className="pk-plat-benefit">{isLogged && nick ? `已登录：${nick}` : p.benefit}</div>
                                         </div>
                                         <Ic id="chev-r" size={16} />
                                     </button>
                                 );
                             })}
                         </div>
+
+                        {verifiedPlatforms.length > 0 && (
+                            <div className="pk-logged-manage" style={{ marginTop: 14, display: 'flex', flexDirection: 'column', gap: 8 }}>
+                                <div style={{ fontSize: 12, color: 'var(--text-3)' }}>本浏览器已登录平台（点击切换首页内容归属）</div>
+                                {verifiedPlatforms.map((id) => (
+                                    <div key={id} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, padding: '9px 12px', borderRadius: 12, background: 'var(--glass-panel-bg)', border: '1px solid var(--glass-rim-subtle)' }}>
+                                        <span style={{ fontSize: 13, fontWeight: 600 }}>
+                                            {PLATFORMS[id].name} · {profiles[id]?.nickname || PLATFORMS[id].user}
+                                            {platform === id && <em style={{ fontStyle: 'normal', marginLeft: 8, fontSize: 11, color: 'var(--text-3)' }}>当前首页</em>}
+                                        </span>
+                                        <div style={{ display: 'flex', gap: 6 }}>
+                                            {platform !== id && (
+                                                <button type="button" className="pk-chip-btn" onClick={() => { previewPlatformContent(id); closeLogin(true); }}>切为首页</button>
+                                            )}
+                                            <button type="button" className="pk-chip-btn" onClick={() => void logoutOnePlatform(id)}>退出</button>
+                                        </div>
+                                    </div>
+                                ))}
+                            </div>
+                        )}
 
                         <div className="pk-privacy-box">
                             <Ic id="shield" size={18} />
@@ -134,17 +147,43 @@ export const LoginModal: React.FC = () => {
                             </div>
                         </div>
                         <div className="pk-qr-view">
-                            <div className="pk-qr-frame">
-                                <PlaceholderQr seed={`pickup-preview-qr:${qrPlatform}`} />
-                                <div className="pk-qr-scanline" />
+                            <div className="pk-qr-frame" data-pk-qr-status={status}>
+                                {curQr?.qrImg ? (
+                                    <img
+                                        src={curQr.qrImg}
+                                        alt={`${qrInfo.name} 登录二维码`}
+                                        style={{ width: '100%', height: '100%', display: 'block', objectFit: 'contain' }}
+                                    />
+                                ) : (
+                                    <div style={{ width: '100%', height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#555', fontSize: 13, padding: 16, textAlign: 'center' }}>
+                                        {status === 'error' ? '二维码加载失败' : '正在加载二维码…'}
+                                    </div>
+                                )}
+                                {(status === 'scanned' || status === 'confirmed') && (
+                                    <div style={{ position: 'absolute', inset: 0, background: 'rgba(255,255,255,.88)', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 8, color: '#1d7a4f', fontWeight: 700 }}>
+                                        <Ic id="check" size={32} />
+                                        <span>{status === 'confirmed' ? '登录成功' : '已扫码，请在手机确认'}</span>
+                                    </div>
+                                )}
+                                {status === 'expired' && (
+                                    <div style={{ position: 'absolute', inset: 0, background: 'rgba(255,255,255,.92)', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 10, color: '#8a4b08', fontWeight: 600, fontSize: 13 }}>
+                                        <span>二维码已过期</span>
+                                        <button type="button" className="pk-btn-primary" style={{ padding: '6px 16px', fontSize: 12 }} onClick={() => choosePlatformForQr(qrPlatform)}>刷新二维码</button>
+                                    </div>
+                                )}
+                                {status === 'loading' && <div className="pk-qr-scanline" />}
                             </div>
-                            <div className="pk-qr-status"><span className="pk-status-dot" /><span>请使用{qrInfo.name} App 扫码</span></div>
-                            <div className="pk-modal-foot-note" style={{ marginTop: 6, fontSize: 13 }}>{qrInfo.qrAppHint}</div>
-                            <div style={{ display: 'flex', gap: 12, marginTop: 22, flexWrap: 'wrap', justifyContent: 'center' }}>
+                            <div className="pk-qr-status" data-pk-qr-label={statusLabel}>
+                                <span className="pk-status-dot" />
+                                <span>{statusLabel}</span>
+                            </div>
+                            {status === 'error' && curQr?.error && (
+                                <div style={{ marginTop: 8, fontSize: 12, color: 'var(--text-2)' }}>{curQr.error}</div>
+                            )}
+                            <div className="pk-modal-foot-note" style={{ marginTop: 6, fontSize: 13 }}>{curQr?.appHint || qrInfo.qrAppHint}</div>
+                            <div style={{ display: 'flex', gap: 12, marginTop: 20, flexWrap: 'wrap', justifyContent: 'center' }}>
                                 <button type="button" className="pk-btn-outline" onClick={backToPlatSelect}>换个平台</button>
-                                <button type="button" className="pk-btn-primary" onClick={() => confirmPreviewLogin(qrPlatform)} title="第一段界面预览按钮；第二段接入真实扫码状态回调">
-                                    <Ic id="check" size={16} />模拟扫码成功（预览）
-                                </button>
+                                <button type="button" className="pk-btn-outline" onClick={() => choosePlatformForQr(qrPlatform)}>刷新二维码</button>
                             </div>
                             <div className="pk-privacy-box" style={{ marginTop: 20, textAlign: 'left', width: '100%' }}>
                                 <Ic id="shield" size={18} />

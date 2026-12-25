@@ -97,6 +97,7 @@ import { withoutCredentials } from './rawResponse';
 import { resolveSongCatalogRefSet } from './catalogRefs';
 import { ARTIST_SONGS_CAP, readAlignedPages } from './alignedPages';
 import type { AccountReadOutcome, AccountReadReason } from './account/accountRead';
+import { isPickupShellEnabled } from '../../utils/pickupShellFlag';
 
 // src/services/onlineMusic/omni.ts
 // Online Music Network Interface (Omni) - a unified interface for interacting with multiple online music providers.
@@ -942,6 +943,10 @@ export const omni = {
     // A source that is not shown (used only for matching, plan §5.3) counts as signed out: it is not asked, and
     // what it kept stays as it is for when it is enabled again.
     readAccount(providerId: OmniProviderId, reason: AccountReadReason): Promise<AccountReadOutcome> {
+        // [PickUp 第二段] 新壳下账号只经 /api/pickup/* 自定义请求头转发；阻断 Folia 旧 transport 把 cookie 拼进 ?cookie= URL（PK-P12）
+        if (isPickupShellEnabled) {
+            return Promise.resolve('not asked');
+        }
         if (!isSourceShown(providerId)) {
             console.info(`[Omni] the account of ${providerId} is not read (${reason}): the source is not enabled`);
             return Promise.resolve('not asked');
@@ -959,6 +964,7 @@ export const omni = {
     // when the home screen is entered, and keeps them with the account. Rejects where they could
     // not be read.
     refreshProviderPlaylists(providerId: OmniProviderId): Promise<OmniCollection[]> {
+        if (isPickupShellEnabled) return Promise.resolve([]);
         return accountReads.readPlaylists(providerId);
     },
 
@@ -1780,6 +1786,9 @@ export const omni = {
     // is decided in account/readMoments.ts. Answers how the read of the playlists ended, 'not
     // asked' where none was made. Never throws or rejects.
     accountMoment(moment: AccountMoment): Promise<AccountReadOutcome> {
+        if (isPickupShellEnabled) {
+            return Promise.resolve('not asked');
+        }
         const providerId = activeProviderId();
         const playlists = moment === 'home-entered' ? accountReads.readAtHome(providerId) : Promise.resolve<AccountReadOutcome>('not asked');
         void accountMoments(moment, providerId);

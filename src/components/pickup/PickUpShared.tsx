@@ -10,38 +10,52 @@ import { Ic } from './PickUpIcons';
 const escapeXml = (s: string) =>
     String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' } as Record<string, string>)[c]!);
 
-export const CoverArt: React.FC<{ ci: number; label: string; pure?: boolean }> = ({ ci, label, pure = false }) => {
+export const CoverArt: React.FC<{ ci: number; label: string; pure?: boolean; srcUrl?: string }> = ({ ci, label, pure = false, srcUrl }) => {
+    const [failedUrl, setFailedUrl] = React.useState<string>('');
     const p = COVER_PALETTES[((ci % 12) + 12) % 12];
-    const safeId = `pkcg-${Math.abs((ci * 97 + label.length * 13 + label.charCodeAt(0) * 7) % 99991)}-${Math.abs(ci * 31 + label.length)}`;
+    const safeId = `pkcg-${Math.abs((ci * 97 + label.length * 13 + (label.charCodeAt(0) || 65) * 7) % 99991)}-${Math.abs(ci * 31 + label.length)}`;
     const w = shortCoverLabel(label);
+    const showImg = Boolean(srcUrl && srcUrl !== failedUrl);
     return (
-        <svg viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg" role="img" aria-label={`${label}封面`} preserveAspectRatio="xMidYMid slice">
-            <defs>
-                <linearGradient id={safeId} x1="0" y1="0" x2="1" y2="1">
-                    <stop offset="0%" stopColor={p[0]} />
-                    <stop offset="55%" stopColor={p[1]} />
-                    <stop offset="100%" stopColor={p[2]} />
-                </linearGradient>
-                <radialGradient id={`${safeId}r`} cx=".28" cy=".24" r=".8">
-                    <stop offset="0%" stopColor="#fff" stopOpacity=".34" />
-                    <stop offset="100%" stopColor="#fff" stopOpacity="0" />
-                </radialGradient>
-            </defs>
-            <rect width="200" height="200" fill={`url(#${safeId})`} />
-            <rect width="200" height="200" fill={`url(#${safeId}r)`} />
-            <circle cx="152" cy="46" r="52" fill="none" stroke="rgba(255,255,255,.22)" strokeWidth="1.2" />
-            <circle cx="152" cy="46" r="36" fill="rgba(255,255,255,.08)" />
-            <path d="M0 156 Q56 118 104 142 T200 122 V200 H0 Z" fill="rgba(8,8,20,.2)" />
-            <path d="M0 176 Q64 146 124 166 T200 152 V200 H0 Z" fill="rgba(8,8,20,.28)" />
-            <circle cx="150" cy="148" r="19" fill="rgba(255,255,255,.14)" stroke="rgba(255,255,255,.32)" strokeWidth="1" />
-            <circle cx="150" cy="148" r="5" fill="rgba(10,10,20,.5)" />
-            {!pure && (
-                <>
-                    <text x="15" y="40" fill="#ffffff" fontFamily="'PingFang SC','Microsoft YaHei',sans-serif" fontSize={w.length <= 2 ? 34 : 28} fontWeight="800" letterSpacing={w.length <= 2 ? 3 : 2}>{escapeXml(w)}</text>
-                    <text x="16" y="58" fill="rgba(255,255,255,.78)" fontFamily="system-ui,sans-serif" fontSize="8" fontWeight="600" letterSpacing="2">{ci % 2 === 0 ? 'PICKUP SELECT' : 'VINYL ARCHIVE'}</text>
-                </>
+        <div style={{ position: 'relative', width: '100%', height: '100%', overflow: 'hidden' }}>
+            <svg viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg" role="img" aria-label={`${label}封面`} preserveAspectRatio="xMidYMid slice" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', display: 'block' }}>
+                <defs>
+                    <linearGradient id={safeId} x1="0" y1="0" x2="1" y2="1">
+                        <stop offset="0%" stopColor={p[0]} />
+                        <stop offset="55%" stopColor={p[1]} />
+                        <stop offset="100%" stopColor={p[2]} />
+                    </linearGradient>
+                    <radialGradient id={`${safeId}r`} cx=".28" cy=".24" r=".8">
+                        <stop offset="0%" stopColor="#fff" stopOpacity=".34" />
+                        <stop offset="100%" stopColor="#fff" stopOpacity="0" />
+                    </radialGradient>
+                </defs>
+                <rect width="200" height="200" fill={`url(#${safeId})`} />
+                <rect width="200" height="200" fill={`url(#${safeId}r)`} />
+                <circle cx="152" cy="46" r="52" fill="none" stroke="rgba(255,255,255,.22)" strokeWidth="1.2" />
+                <circle cx="152" cy="46" r="36" fill="rgba(255,255,255,.08)" />
+                <path d="M0 156 Q56 118 104 142 T200 122 V200 H0 Z" fill="rgba(8,8,20,.2)" />
+                <path d="M0 176 Q64 146 124 166 T200 152 V200 H0 Z" fill="rgba(8,8,20,.28)" />
+                <circle cx="150" cy="148" r="19" fill="rgba(255,255,255,.14)" stroke="rgba(255,255,255,.32)" strokeWidth="1" />
+                <circle cx="150" cy="148" r="5" fill="rgba(10,10,20,.5)" />
+                {!pure && (
+                    <>
+                        <text x="15" y="40" fill="#ffffff" fontFamily="'PingFang SC','Microsoft YaHei',sans-serif" fontSize={w.length <= 2 ? 34 : 28} fontWeight="800" letterSpacing={w.length <= 2 ? 3 : 2}>{escapeXml(w)}</text>
+                        <text x="16" y="58" fill="rgba(255,255,255,.78)" fontFamily="system-ui,sans-serif" fontSize="8" fontWeight="600" letterSpacing="2">{ci % 2 === 0 ? 'PICKUP SELECT' : 'VINYL ARCHIVE'}</text>
+                    </>
+                )}
+            </svg>
+            {showImg && (
+                <img
+                    src={srcUrl}
+                    alt={`${label}封面`}
+                    loading="lazy"
+                    referrerPolicy="no-referrer"
+                    onError={() => setFailedUrl(srcUrl || '')}
+                    style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
+                />
             )}
-        </svg>
+        </div>
     );
 };
 
@@ -98,14 +112,15 @@ export const PlaylistCard: React.FC<{ pl: PickUpPlaylist; ciOverride?: number; s
             aria-label={pl.name}
         >
             <div className="pk-pl-cover-wrap">
+                {pl.plays ? null : null}
                 <div className="pk-pl-cover">
-                    <CoverArt ci={ci} label={pl.name.replace(/[｜·].*/, '')} />
+                    <CoverArt ci={ci} label={pl.name.replace(/[｜·].*/, '')} srcUrl={pl.coverUrl} />
                     <div className="pk-pl-cover-shade" />
                 </div>
-                <span className="pk-play-count">
+                {pl.plays && <span className="pk-play-count">
                     <svg style={{ display: 'inline', width: 9, height: 9, verticalAlign: -1, marginRight: 3 }} viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 4l14 8-14 8z" /></svg>
                     {pl.plays}
-                </span>
+                </span>}
                 <span
                     className="pk-pl-play-fab"
                     role="button"
@@ -140,10 +155,10 @@ export const ChartCard: React.FC<{ def: PickUpPlaylist & { sub?: string }; name:
                 onClick={() => openPlaylist(def.id)}
                 onKeyDown={(e) => { if (e.key === 'Enter') openPlaylist(def.id); }}
             >
-                <div className="pk-chart-art"><CoverArt ci={def.cover} label={name} /></div>
+                <div className="pk-chart-art"><CoverArt ci={def.cover} label={name} srcUrl={def.coverUrl} /></div>
                 <div style={{ minWidth: 0, flex: 1 }}>
                     <div className="pk-chart-title pk-ellipsis">{name}</div>
-                    <div className="pk-chart-upd"><span style={{ width: 6, height: 6, borderRadius: '50%', background: 'var(--ok-color)', display: 'inline-block' }} />{def.sub || '每日更新'} · 热度飙升中</div>
+                    <div className="pk-chart-upd"><span style={{ width: 6, height: 6, borderRadius: '50%', background: 'var(--ok-color)', display: 'inline-block' }} />{def.updateFrequency || def.sub || '每日更新'}</div>
                 </div>
                 <button
                     type="button"
@@ -171,7 +186,7 @@ export const ChartCard: React.FC<{ def: PickUpPlaylist & { sub?: string }; name:
                 ))}
             </div>
             <div className="pk-chart-foot">
-                <span>最高单曲热度 {(98.4 - ci * 2.1).toFixed(1)}</span>
+                <span>{def.count || `${allSongs.length} 首精选`}</span>
                 <button type="button" className="pk-section-more" style={{ padding: '2px 4px' }} onClick={() => openPlaylist(def.id)}>查看全部 ›</button>
             </div>
         </div>
@@ -208,7 +223,7 @@ export const TrackTable: React.FC<{ songs: PickUpSong[]; showOrig?: boolean; pla
                 <div />
             </div>
             {songs.map((s, i) => {
-                const playing = currentSong.id === s.id;
+                const playing = currentSong.uid !== '' && currentSong.uid === s.uid;
                 const effSrc = s.playSrc || s.originSrc;
                 return (
                     <div
@@ -227,7 +242,7 @@ export const TrackTable: React.FC<{ songs: PickUpSong[]; showOrig?: boolean; pla
                             <span className="pk-row-play-ic"><Ic id="play" size={15} /></span>
                         </div>
                         <div className="pk-st-song">
-                            <div className="pk-st-thumb"><CoverArt ci={s.cover} label={s.title} /></div>
+                            <div className="pk-st-thumb"><CoverArt ci={s.cover} label={s.title} srcUrl={s.coverUrl} /></div>
                             <div style={{ minWidth: 0, flex: 1 }}>
                                 <div className="pk-st-song-name">
                                     <span className="pk-st-txt">{s.title}</span>
@@ -263,7 +278,7 @@ export const MiniSongRow: React.FC<{ s: PickUpSong; list: PickUpSong[] }> = ({ s
             onClick={() => playSongAt(s, list, false, '新歌与热歌')}
             onKeyDown={(e) => { if (e.key === 'Enter') playSongAt(s, list, false, '新歌与热歌'); }}
         >
-            <div className="pk-mini-thumb"><CoverArt ci={s.cover} label={s.title} /></div>
+            <div className="pk-mini-thumb"><CoverArt ci={s.cover} label={s.title} srcUrl={s.coverUrl} /></div>
             <div className="pk-mini-info">
                 <div className="pk-mini-title"><span className="pk-ellipsis">{s.title}</span><TagBadge tag={s.tag} /></div>
                 <div className="pk-mini-sub">
@@ -297,32 +312,33 @@ export const FeedbackLayer: React.FC = () => {
     const openLogin = usePickUpStore(s => s.openLogin);
     const shotMode = usePickUpStore(s => s.shotMode);
 
-    if (shotMode) return null;
-
     return (
-        <div className="pk-toast-stack" aria-live="polite">
+        <div className="pk-toast-stack" aria-live="polite" data-pk-vip-visible={vipNotice ? '1' : '0'}>
             {vipNotice && (
-                <div className="pk-vip-toast" role="status">
+                <div className="pk-vip-toast" role="status" data-testid="pickup-vip-toast">
                     <div className="pk-vip-toast-ic"><Ic id="star" size={19} /></div>
                     <div style={{ flex: 1 }}>
-                        <div className="pk-vip-toast-title">VIP 会员曲 · 当前暂无完整播放权益</div>
+                        <div className="pk-vip-toast-title">{vipNotice.title || 'VIP 会员曲 · 当前暂无完整播放权益'}</div>
                         <div className="pk-vip-toast-desc">
-                            《{vipNotice.song.title}》完整版需{PLATFORMS[vipNotice.platform].name}会员或版权授权。不会自动换成翻唱或其他版本。
+                            《{vipNotice.song.title}》— {vipNotice.song.artist}：{vipNotice.message}
                         </div>
+                        {vipNotice.detail && (
+                            <div className="pk-vip-toast-desc" style={{ marginTop: 2, opacity: 0.85, fontSize: 11 }}>{vipNotice.detail}</div>
+                        )}
                         <div className="pk-vip-toast-btns">
                             <button
                                 type="button"
                                 className="pk-vip-btn-login"
                                 onClick={() => { const p = vipNotice.platform; dismissVipNotice(); openLogin(p); }}
                             >
-                                登录 {PLATFORMS[vipNotice.platform].name}听完整版
+                                登录 {PLATFORMS[vipNotice.platform]?.name || '音乐平台'}听完整版
                             </button>
-                            <button type="button" className="pk-vip-btn-plain" onClick={dismissVipNotice}>知道了</button>
+                            <button type="button" className="pk-vip-btn-plain" onClick={dismissVipNotice} data-pk-action="dismiss-vip">知道了</button>
                         </div>
                     </div>
                 </div>
             )}
-            {toasts.map(t => (
+            {!shotMode && toasts.map(t => (
                 <div key={t.id} className="pk-toast" onClick={() => dismissToast(t.id)}>
                     <Ic id="check" size={15} />
                     <span>{t.text}</span>

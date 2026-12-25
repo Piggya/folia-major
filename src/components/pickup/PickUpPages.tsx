@@ -1,50 +1,81 @@
 // src/components/pickup/PickUpPages.tsx
-// PickUp 新壳主内容页面：首页、歌单广场、排行榜、歌单详情、我的、搜索结果。
+// PickUp 新壳主内容页面（第二段：全部接真实数据）：首页、歌单广场、排行榜、歌单详情、我的、搜索结果。
+// 不出现「公共聚合 / 匿名兜底 / gksm」等内部技术源字样；不展示第一段「骨架屏/空态/错误态」演示开关。
 
 import React, { useMemo, useState } from 'react';
 import { usePickUpStore } from './pickupStore';
-import {
-    BASE_PLAYLISTS,
-    CHART_DEFS,
-    EXPLORE_CATS,
-    PLATFORMS,
-    PLATFORM_ORDER,
-    SONG_POOL,
-    buildMockSearchSongs,
-    getContentProfile,
-    getPlaylistMeta,
-    getPlaylistSongs,
-} from './pickupMockData';
-import type { PickUpPlaylist, SearchTab } from './pickupTypes';
+import { EXPLORE_CATS, PLATFORMS, PLATFORM_ORDER } from './pickupMockData';
+import type { PickUpPlaylist, PickUpSong, SearchTab } from './pickupTypes';
 import { ChartCard, CoverArt, MiniSongRow, PlaylistCard, StateBox, TrackTable } from './PickUpShared';
 import { Ic } from './PickUpIcons';
+
+const PlaylistGridSkeleton: React.FC<{ n?: number }> = ({ n = 6 }) => (
+    <div className="pk-pl-grid">
+        {Array.from({ length: n }).map((_, i) => (
+            <div key={i} style={{ padding: 10 }}>
+                <div className="pk-skeleton" style={{ width: '100%', aspectRatio: '1 / 1', borderRadius: 14 }} />
+                <div className="pk-skeleton" style={{ width: '80%', height: 14, borderRadius: 6, marginTop: 10 }} />
+                <div className="pk-skeleton" style={{ width: '55%', height: 11, borderRadius: 6, marginTop: 8 }} />
+            </div>
+        ))}
+    </div>
+);
+
+const TableSkeleton: React.FC<{ n?: number }> = ({ n = 6 }) => (
+    <div className="pk-song-table">
+        {Array.from({ length: n }).map((_, i) => (
+            <div key={i} style={{ display: 'flex', gap: 12, alignItems: 'center', height: 58, padding: '0 12px' }}>
+                <div className="pk-skeleton" style={{ width: 26, height: 13 }} />
+                <div className="pk-skeleton" style={{ width: 40, height: 40, borderRadius: 8 }} />
+                <div className="pk-skeleton" style={{ flex: 1, height: 13, borderRadius: 6 }} />
+                <div className="pk-skeleton" style={{ width: '14%', height: 13, borderRadius: 6 }} />
+            </div>
+        ))}
+    </div>
+);
 
 export const HomePage: React.FC = () => {
     const platform = usePickUpStore(s => s.platform);
     const likedIds = usePickUpStore(s => s.likedIds);
     const navigate = usePickUpStore(s => s.navigate);
-    const openPlaylist = usePickUpStore(s => s.openPlaylist);
     const openLibraryLiked = usePickUpStore(s => s.openLibraryLiked);
     const playSongs = usePickUpStore(s => s.playSongs);
     const pushToast = usePickUpStore(s => s.pushToast);
+    const openLogin = usePickUpStore(s => s.openLogin);
+    const homeData = usePickUpStore(s => s.homeData);
+    const homeLoading = usePickUpStore(s => s.homeLoading);
+    const homeError = usePickUpStore(s => s.homeError);
+    const loadHome = usePickUpStore(s => s.loadHome);
 
-    const prof = getContentProfile(platform);
-    const homeChartSongs = useMemo(() => CHART_DEFS.slice(0, 3).map((_, ci) => SONG_POOL.slice(ci, ci + 3)), []);
+    const isLogged = Boolean(platform) && Boolean(homeData) && homeData?.source === platform;
+    const profName = platform ? PLATFORMS[platform] : null;
+    const dailySongs = (homeData?.daily && homeData.daily.length ? homeData.daily : homeData?.hotSongs || []) as PickUpSong[];
+    const hotSongs = (homeData?.hotSongs?.length ? homeData.hotSongs : dailySongs) as PickUpSong[];
+    const newSongs = (homeData?.newSongs || []) as PickUpSong[];
+    const charts = homeData?.charts || [];
+    const chartTracks = homeData?.chartTracks || [];
+    const recommend = homeData?.recommend || [];
+
+    const hotChart = charts[0];
+    const secondChart = charts[1];
+    const topHot = useMemo(() => hotChart ? { ...hotChart, previewTracks: chartTracks[0] || [] } : null, [hotChart, chartTracks]);
+    const topSecond = useMemo(() => secondChart ? { ...secondChart, previewTracks: chartTracks[1] || [] } : null, [secondChart, chartTracks]);
 
     return (
-        <section className="pk-page" aria-label="首页" data-pk-page="home">
+        <section className="pk-page" aria-label="首页" data-pk-page="home" data-pk-home-source={homeData?.source || 'loading'}>
             <div className="pk-hero-row">
                 <div>
-                    <div className="pk-eyebrow"><Ic id="sparkle" size={13} /><span>{prof.tag}</span></div>
-                    <h1 className="pk-hero-title">{prof.greet}</h1>
-                    {/* D26：未登录时副文案为空且不渲染 hidden 占位文案，仅保留留白 */}
-                    {prof.sub ? <p className="pk-hero-sub">{prof.sub}</p> : null}
+                    <div className="pk-eyebrow"><Ic id="sparkle" size={13} /><span>{isLogged && profName ? profName.homeTag : '今日精选'}</span></div>
+                    <h1 className="pk-hero-title">静听此刻，好歌正在路上</h1>
                 </div>
                 <button
                     type="button"
                     className="pk-btn-outline"
                     style={{ padding: '8px 15px', fontSize: 12 }}
-                    onClick={() => playSongs(prof.hotSongs, true)}
+                    onClick={() => {
+                        if (hotSongs.length) playSongs(hotSongs, true);
+                        else pushToast('正在为你准备今日好歌，请稍候');
+                    }}
                 >
                     <Ic id="shuffle" size={15} />随便听听
                 </button>
@@ -54,29 +85,42 @@ export const HomePage: React.FC = () => {
                 <button
                     type="button"
                     className="pk-quick-card"
-                    onClick={() => playSongs(prof.hotSongs)}
+                    onClick={() => {
+                        if (dailySongs.length) playSongs(dailySongs);
+                        else if (isLogged && platform) openLogin(platform);
+                        else pushToast('正在加载今日热门');
+                    }}
                 >
                     <div className="pk-quick-art">
-                        <CoverArt ci={prof.artCi} label={prof.artLabel} pure />
-                        <span className="pk-qa-label">{prof.artLabel.slice(0, 3)}</span>
+                        <CoverArt ci={0} label={dailySongs[0]?.title || (isLogged ? '每日推荐' : '今日热门')} srcUrl={dailySongs[0]?.coverUrl} pure />
+                        <span className="pk-qa-label">{(isLogged ? (profName?.dailyTitle || '每日推荐') : '今日热门').slice(0, 4)}</span>
                     </div>
                     <div style={{ minWidth: 0, position: 'relative' }}>
-                        <div className="pk-quick-title">{prof.dailyTitle}</div>
-                        <div className="pk-quick-desc">{prof.dailySub}</div>
+                        <div className="pk-quick-title">{isLogged ? (profName?.dailyTitle || '每日推荐') : '今日热门'}</div>
+                        <div className="pk-quick-desc">{isLogged ? (profName?.dailySub || '你的专属日推') : '公开热歌与热门精选，点开即听'}</div>
                     </div>
                 </button>
                 <button
                     type="button"
                     className="pk-quick-card"
-                    onClick={() => { playSongs(SONG_POOL.slice(4, 10), true); pushToast('已开始播放私人 FM 精选'); }}
+                    onClick={() => {
+                        if (topHot && topHot.previewTracks.length) {
+                            playSongs(topHot.previewTracks, true);
+                            pushToast(`已开始播放：${topHot.name}`);
+                        } else if (hotSongs.length) {
+                            playSongs(hotSongs, true);
+                        } else {
+                            pushToast('歌单加载中，请稍候');
+                        }
+                    }}
                 >
                     <div className="pk-quick-art">
-                        <CoverArt ci={1} label="FM 电台" pure />
-                        <span className="pk-qa-label">FM</span>
+                        <CoverArt ci={1} label={topHot?.name || '热门榜单'} srcUrl={topHot?.coverUrl || hotSongs[0]?.coverUrl} pure />
+                        <span className="pk-qa-label">热榜</span>
                     </div>
                     <div style={{ minWidth: 0, position: 'relative' }}>
-                        <div className="pk-quick-title">私人 FM</div>
-                        <div className="pk-quick-desc">贴合口味的惊喜单曲，一点马上听</div>
+                        <div className="pk-quick-title">热榜电台</div>
+                        <div className="pk-quick-desc">贴合热度的惊喜单曲，一点马上听</div>
                     </div>
                 </button>
                 <button
@@ -95,50 +139,60 @@ export const HomePage: React.FC = () => {
                 </button>
             </div>
 
-            <div className="pk-section-head">
-                <h2 className="pk-section-title">推荐歌单 <small>FOR YOU</small></h2>
-                <button type="button" className="pk-section-more" onClick={() => navigate({ name: 'explore' })}>查看更多 <Ic id="chev-r" size={14} /></button>
-            </div>
-            <div className="pk-pl-grid" data-pk-section="recommend-playlists">
-                {prof.rec.map((p, i) => <PlaylistCard key={p.id} pl={p} ciOverride={(p.cover + i) % 12} songs={getPlaylistSongs(p.id)} />)}
-            </div>
-
-            <div className="pk-section-head">
-                <h2 className="pk-section-title">排行榜 <small>TOP CHARTS</small></h2>
-                <button type="button" className="pk-section-more" onClick={() => navigate({ name: 'charts' })}>全部榜单 <Ic id="chev-r" size={14} /></button>
-            </div>
-            <div className="pk-charts-grid" data-pk-section="charts">
-                {CHART_DEFS.slice(0, 3).map((c, ci) => (
-                    <ChartCard
-                        key={c.id}
-                        def={c as PickUpPlaylist & { sub?: string }}
-                        name={prof.chartNames[ci] || c.name}
-                        previewSongs={homeChartSongs[ci]}
-                        allSongs={getPlaylistSongs(c.id)}
-                        ci={ci}
-                    />
-                ))}
-            </div>
-
-            <div className="pk-section-head">
-                <h2 className="pk-section-title">新歌首发与热歌</h2>
-            </div>
-            <div className="pk-new-split">
-                <div className="pk-panel-card">
-                    <div style={{ fontWeight: 700, fontSize: 15, marginBottom: 8, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                        新歌首发
-                        <button type="button" className="pk-section-more" onClick={() => openPlaylist('c-new')}>查看全部 ›</button>
+            {homeError && !homeData ? (
+                <StateBox type="error" title="首页内容暂时加载失败" desc={homeError} btnText="重新加载" onClick={() => void loadHome(true)} />
+            ) : (
+                <>
+                    <div className="pk-section-head">
+                        <h2 className="pk-section-title">推荐歌单 <small>FOR YOU</small></h2>
+                        <button type="button" className="pk-section-more" onClick={() => navigate({ name: 'explore' })}>查看更多 <Ic id="chev-r" size={14} /></button>
                     </div>
-                    {prof.newSongs.map(s => <MiniSongRow key={s.id} s={s} list={prof.newSongs} />)}
-                </div>
-                <div className="pk-panel-card">
-                    <div style={{ fontWeight: 700, fontSize: 15, marginBottom: 8, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                        热歌速递
-                        <button type="button" className="pk-section-more" onClick={() => openPlaylist('c-hot')}>查看全部 ›</button>
+                    {homeLoading && !recommend.length ? <PlaylistGridSkeleton n={6} /> : (
+                        <div className="pk-pl-grid" data-pk-section="recommend-playlists">
+                            {recommend.map((p, i) => <PlaylistCard key={p.id} pl={p} ciOverride={(p.cover + i) % 12} songs={p.previewTracks} />)}
+                        </div>
+                    )}
+
+                    <div className="pk-section-head">
+                        <h2 className="pk-section-title">排行榜 <small>TOP CHARTS</small></h2>
+                        <button type="button" className="pk-section-more" onClick={() => navigate({ name: 'charts' })}>全部榜单 <Ic id="chev-r" size={14} /></button>
                     </div>
-                    {prof.hotSongs.map(s => <MiniSongRow key={s.id} s={s} list={prof.hotSongs} />)}
-                </div>
-            </div>
+                    <div className="pk-charts-grid" data-pk-section="charts">
+                        {charts.slice(0, 3).map((c, ci) => (
+                            <ChartCard
+                                key={c.id}
+                                def={c}
+                                name={c.name}
+                                previewSongs={chartTracks[ci] || c.previewTracks || []}
+                                allSongs={chartTracks[ci] || c.previewTracks || []}
+                                ci={ci}
+                            />
+                        ))}
+                    </div>
+
+                    <div className="pk-section-head">
+                        <h2 className="pk-section-title">新歌首发与热歌</h2>
+                    </div>
+                    <div className="pk-new-split">
+                        <div className="pk-panel-card">
+                            <div style={{ fontWeight: 700, fontSize: 15, marginBottom: 8, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                                新歌首发
+                                {newSongs.length > 0 && <span style={{ fontSize: 12, color: 'var(--text-3)', fontWeight: 400 }}>{newSongs.length} 首新歌</span>}
+                            </div>
+                            {homeLoading && !newSongs.length
+                                ? <div style={{ padding: '8px 0' }}><div className="pk-skeleton" style={{ height: 44, marginBottom: 8, borderRadius: 8 }} /><div className="pk-skeleton" style={{ height: 44, borderRadius: 8 }} /></div>
+                                : newSongs.map(s => <MiniSongRow key={s.uid} s={s} list={newSongs} />)}
+                        </div>
+                        <div className="pk-panel-card">
+                            <div style={{ fontWeight: 700, fontSize: 15, marginBottom: 8, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                                热歌速递
+                                {topSecond && <span style={{ fontSize: 12, color: 'var(--text-3)', fontWeight: 400 }}>{topSecond.name}</span>}
+                            </div>
+                            {(topSecond?.previewTracks?.length ? topSecond.previewTracks : hotSongs).map(s => <MiniSongRow key={s.uid} s={s} list={topSecond?.previewTracks?.length ? topSecond.previewTracks : hotSongs} />)}
+                        </div>
+                    </div>
+                </>
+            )}
         </section>
     );
 };
@@ -146,19 +200,8 @@ export const HomePage: React.FC = () => {
 export const ExplorePage: React.FC = () => {
     const exploreCat = usePickUpStore(s => s.exploreCat);
     const setExploreCat = usePickUpStore(s => s.setExploreCat);
-    const extras = useMemo(() => {
-        const out: PickUpPlaylist[] = [];
-        for (let i = 0; i < 12; i++) {
-            const b = BASE_PLAYLISTS[i % 6];
-            out.push({
-                ...b,
-                id: `ex-${exploreCat}-${i}`,
-                cover: (i * 2 + exploreCat.length) % 12,
-                name: `${exploreCat} · ${b.name.split('｜')[0]} Vol.${i + 1}`,
-            });
-        }
-        return out;
-    }, [exploreCat]);
+    const exploreData = usePickUpStore(s => s.exploreData);
+    const exploreLoading = usePickUpStore(s => s.exploreLoading);
 
     return (
         <section className="pk-page" aria-label="歌单广场" data-pk-page="explore">
@@ -170,38 +213,50 @@ export const ExplorePage: React.FC = () => {
                     <button key={c} type="button" className={`pk-tag-cat ${exploreCat === c ? 'active' : ''}`} onClick={() => setExploreCat(c)}>{c}</button>
                 ))}
             </div>
-            <div className="pk-pl-grid">
-                {extras.map(p => <PlaylistCard key={p.id} pl={p} />)}
-            </div>
+            {exploreLoading && !exploreData.length ? (
+                <PlaylistGridSkeleton n={12} />
+            ) : exploreData.length ? (
+                <div className="pk-pl-grid">
+                    {exploreData.map(p => <PlaylistCard key={p.id} pl={p} />)}
+                </div>
+            ) : (
+                <StateBox type="empty" title="该分类暂时没有歌单" desc="换个分类看看，或回到「推荐」发现热门歌单。" btnText="查看推荐歌单" onClick={() => setExploreCat('推荐')} />
+            )}
         </section>
     );
 };
 
 export const ChartsPage: React.FC = () => {
     const platform = usePickUpStore(s => s.platform);
-    const prof = getContentProfile(platform);
-    const names = [...prof.chartNames, ...CHART_DEFS.slice(4).map(c => c.name)];
+    const chartsData = usePickUpStore(s => s.chartsData);
+    const chartsPreviews = usePickUpStore(s => s.chartsPreviews);
+    const chartsLoading = usePickUpStore(s => s.chartsLoading);
+
     return (
         <section className="pk-page" aria-label="排行榜" data-pk-page="charts">
             <div className="pk-hero-row">
                 <div>
                     <div className="pk-eyebrow">官方榜单 · 实时风向</div>
                     <h1 className="pk-hero-title">排行榜</h1>
-                    <p className="pk-hero-sub">来自{platform ? PLATFORMS[platform].name : '全站精选'}的热门榜单，点单曲直接播放</p>
+                    <p className="pk-hero-sub">来自{platform ? PLATFORMS[platform].name : '热门精选'}的榜单，点单曲直接播放</p>
                 </div>
             </div>
-            <div className="pk-charts-grid">
-                {CHART_DEFS.map((c, ci) => (
-                    <ChartCard
-                        key={c.id}
-                        def={c as PickUpPlaylist & { sub?: string }}
-                        name={names[ci] || c.name}
-                        previewSongs={SONG_POOL.slice(ci % SONG_POOL.length, (ci % SONG_POOL.length) + 3)}
-                        allSongs={getPlaylistSongs(c.id)}
-                        ci={ci}
-                    />
-                ))}
-            </div>
+            {chartsLoading && !chartsData.length ? (
+                <PlaylistGridSkeleton n={6} />
+            ) : (
+                <div className="pk-charts-grid">
+                    {chartsData.map((c, ci) => (
+                        <ChartCard
+                            key={c.id}
+                            def={c}
+                            name={c.name}
+                            previewSongs={chartsPreviews[ci] || c.previewTracks || []}
+                            allSongs={chartsPreviews[ci] || c.previewTracks || []}
+                            ci={ci}
+                        />
+                    ))}
+                </div>
+            )}
         </section>
     );
 };
@@ -210,70 +265,83 @@ export const PlaylistPage: React.FC<{ pid: string }> = ({ pid }) => {
     const playSongs = usePickUpStore(s => s.playSongs);
     const collected = usePickUpStore(s => !!s.collectedPlaylists[pid]);
     const toggleCollectPlaylist = usePickUpStore(s => s.toggleCollectPlaylist);
-    const pushToast = usePickUpStore(s => s.pushToast);
+    const playlistCache = usePickUpStore(s => s.playlistCache);
+    const playlistLoading = usePickUpStore(s => s.playlistLoading);
+    const playlistError = usePickUpStore(s => s.playlistError);
+    const loadPlaylistDetail = usePickUpStore(s => s.loadPlaylistDetail);
     const [filter, setFilter] = useState('');
 
-    const meta = getPlaylistMeta(pid);
-    const songs = useMemo(() => getPlaylistSongs(pid), [pid]);
+    const detail = playlistCache[pid];
+    const meta: PickUpPlaylist | undefined = detail?.meta;
+    const songs = useMemo(() => detail?.tracks || [], [detail]);
     const kw = filter.trim().toLowerCase();
     const filtered = kw ? songs.filter(s => (s.title + s.artist + s.album).toLowerCase().includes(kw)) : songs;
 
     return (
-        <section className="pk-page" aria-label="歌单详情" data-pk-page="playlist">
-            <div className="pk-detail-hero-wrap">
-                <div className="pk-detail-ambience">
-                    <div
-                        className="pk-detail-ambience-inner"
-                        style={{ background: `linear-gradient(135deg, #e0315b, #ff8a56)` }}
-                    />
-                </div>
-                <div className="pk-pl-detail-hero">
-                    <div className="pk-pl-detail-cover"><CoverArt ci={meta.cover} label={meta.name.replace(/[｜·].*/, '')} /></div>
-                    <div style={{ flex: 1, minWidth: 0 }}>
-                        <div style={{ display: 'flex', gap: 7, flexWrap: 'wrap' }}>
-                            {(meta.tags || []).map(t => <span key={t} className="pk-tag-cat" style={{ cursor: 'default', fontSize: 11, padding: '4px 11px' }}>{t}</span>)}
-                        </div>
-                        <h1 className="pk-pl-detail-title">{meta.name}</h1>
-                        <div className="pk-pl-author">
-                            <div className="pk-author-dot">声</div>
-                            <span>{meta.author}</span>
-                            <span style={{ color: 'var(--text-3)' }}>·</span>
-                            <span className="pk-num">{meta.count} · 播放 {meta.plays} 次</span>
-                        </div>
-                        <p className="pk-pl-desc">{meta.desc}</p>
-                        <div className="pk-pl-actions">
-                            <button type="button" className="pk-btn-primary" onClick={() => playSongs(songs)}>
-                                <Ic id="play" size={17} />播放全部
-                            </button>
-                            <button type="button" className="pk-btn-outline" onClick={() => playSongs(songs, true)}>
-                                <Ic id="shuffle" size={16} />随机播放
-                            </button>
-                            <button
-                                type="button"
-                                className={`pk-btn-outline ${collected ? 'active' : ''}`}
-                                onClick={() => toggleCollectPlaylist(pid)}
-                            >
-                                <Ic id="star" size={16} style={collected ? { fill: 'currentColor' } : undefined} />
-                                {collected ? '已收藏歌单' : '收藏歌单'}
-                            </button>
+        <section className="pk-page" aria-label="歌单详情" data-pk-page="playlist" data-pk-playlist-id={pid}>
+            {meta ? (
+                <div className="pk-detail-hero-wrap">
+                    <div className="pk-detail-ambience">
+                        <div className="pk-detail-ambience-inner" style={{ background: meta.coverUrl ? `url("${meta.coverUrl}") center / cover no-repeat` : 'linear-gradient(135deg, #e0315b, #ff8a56)' }} />
+                    </div>
+                    <div className="pk-pl-detail-hero">
+                        <div className="pk-pl-detail-cover"><CoverArt ci={meta.cover} label={meta.name} srcUrl={meta.coverUrl} /></div>
+                        <div style={{ flex: 1, minWidth: 0 }}>
+                            <div style={{ display: 'flex', gap: 7, flexWrap: 'wrap' }}>
+                                {(meta.tags || []).slice(0, 4).map(t => <span key={t} className="pk-tag-cat" style={{ cursor: 'default', fontSize: 11, padding: '4px 11px' }}>{t}</span>)}
+                            </div>
+                            <h1 className="pk-pl-detail-title">{meta.name}</h1>
+                            <div className="pk-pl-author">
+                                <div className="pk-author-dot">声</div>
+                                <span>{meta.author}</span>
+                                <span style={{ color: 'var(--text-3)' }}>·</span>
+                                <span className="pk-num">{meta.count}{meta.plays ? ` · 播放 ${meta.plays}` : ''}</span>
+                            </div>
+                            {meta.desc && <p className="pk-pl-desc">{meta.desc.slice(0, 220)}{meta.desc.length > 220 ? '…' : ''}</p>}
+                            <div className="pk-pl-actions">
+                                <button type="button" className="pk-btn-primary" onClick={() => playSongs(songs)}>
+                                    <Ic id="play" size={17} />播放全部
+                                </button>
+                                <button type="button" className="pk-btn-outline" onClick={() => playSongs(songs, true)}>
+                                    <Ic id="shuffle" size={16} />随机播放
+                                </button>
+                                <button
+                                    type="button"
+                                    className={`pk-btn-outline ${collected ? 'active' : ''}`}
+                                    onClick={() => toggleCollectPlaylist(pid)}
+                                >
+                                    <Ic id="star" size={16} style={collected ? { fill: 'currentColor' } : undefined} />
+                                    {collected ? '已收藏歌单' : '收藏歌单'}
+                                </button>
+                            </div>
                         </div>
                     </div>
                 </div>
-            </div>
+            ) : playlistError ? (
+                <StateBox type="error" title="歌单加载失败" desc={playlistError} btnText="重新加载" onClick={() => void loadPlaylistDetail(pid, true)} />
+            ) : (
+                <PlaylistGridSkeleton n={4} />
+            )}
 
-            <div className="pk-tabs">
-                <button type="button" className="pk-tab-btn active">歌曲 <span className="pk-num" style={{ color: 'var(--text-3)', fontWeight: 400, fontSize: 12 }}>({songs.length})</span></button>
-                <button type="button" className="pk-tab-btn" onClick={() => pushToast('评论功能将在接入对应平台接口后开放（当前为界面预览）')}>评论</button>
-                <button type="button" className="pk-tab-btn" onClick={() => pushToast('收藏者列表将在第二段接入后展示')}>收藏者</button>
-            </div>
-            <div className="pk-table-tools">
-                <span>{kw ? `筛选出 ${filtered.length} 首匹配曲目` : `共 ${songs.length} 首 · 单击播放 · 双击打开播放页`}</span>
-                <label className="pk-inline-filter">
-                    <Ic id="search" size={13} />
-                    <input value={filter} onChange={e => setFilter(e.target.value)} placeholder="筛选本歌单" aria-label="筛选本歌单" />
-                </label>
-            </div>
-            <TrackTable songs={filtered} playlistName={meta.name} emptyKeyword={kw} />
+            {meta && (
+                <>
+                    <div className="pk-tabs">
+                        <button type="button" className="pk-tab-btn active">歌曲 <span className="pk-num" style={{ color: 'var(--text-3)', fontWeight: 400, fontSize: 12 }}>({songs.length})</span></button>
+                    </div>
+                    <div className="pk-table-tools">
+                        <span>{kw ? `筛选出 ${filtered.length} 首匹配曲目` : `共 ${songs.length} 首 · 单击播放 · 双击打开播放页`}</span>
+                        <label className="pk-inline-filter">
+                            <Ic id="search" size={13} />
+                            <input value={filter} onChange={e => setFilter(e.target.value)} placeholder="筛选本歌单" aria-label="筛选本歌单" />
+                        </label>
+                    </div>
+                    {playlistLoading && !songs.length ? <TableSkeleton /> : (
+                        <TrackTable songs={filtered} playlistName={meta.name} emptyKeyword={kw} />
+                    )}
+                </>
+            )}
+            {meta && playlistLoading && <div style={{ padding: '12px 0', color: 'var(--text-3)', fontSize: 12 }}>正在同步曲目…</div>}
+            {meta && playlistLoading && !filtered.length && <TableSkeleton />}
         </section>
     );
 };
@@ -281,13 +349,25 @@ export const PlaylistPage: React.FC<{ pid: string }> = ({ pid }) => {
 export const LibraryPage: React.FC = () => {
     const platform = usePickUpStore(s => s.platform);
     const likedIds = usePickUpStore(s => s.likedIds);
+    const likedSongsLocal = usePickUpStore(s => s.likedSongs);
     const openLogin = usePickUpStore(s => s.openLogin);
     const clearLocalAuthData = usePickUpStore(s => s.clearLocalAuthData);
     const previewPlatformContent = usePickUpStore(s => s.previewPlatformContent);
+    const logoutOnePlatform = usePickUpStore(s => s.logoutOnePlatform);
     const playSongs = usePickUpStore(s => s.playSongs);
-    const pushToast = usePickUpStore(s => s.pushToast);
+    const libraryData = usePickUpStore(s => s.libraryData);
+    const libraryLoading = usePickUpStore(s => s.libraryLoading);
+    const loadLibrary = usePickUpStore(s => s.loadLibrary);
+    const collectedItems = usePickUpStore(s => s.collectedItems);
+    const verifiedPlatforms = usePickUpStore(s => s.verifiedPlatforms);
+    const profiles = usePickUpStore(s => s.profiles);
 
-    const liked = SONG_POOL.filter(s => likedIds.includes(s.id));
+    const isPlatformLogged = Boolean(platform && verifiedPlatforms.includes(platform));
+    const likedSongs: PickUpSong[] = isPlatformLogged && libraryData?.likedSongs?.length
+        ? libraryData.likedSongs
+        : likedSongsLocal.filter(s => likedIds.includes(s.id));
+
+    const localCollected = Object.values(collectedItems);
 
     return (
         <section className="pk-page" aria-label="我的" data-pk-page="library">
@@ -295,7 +375,7 @@ export const LibraryPage: React.FC = () => {
                 <div>
                     <div className="pk-eyebrow">我的音乐</div>
                     <h1 className="pk-hero-title">我的歌单与喜欢</h1>
-                    <p className="pk-hero-sub">{platform ? `当前登录：${PLATFORMS[platform].name} · 该登录态仅在当前浏览器生效` : '未登录时喜欢与收藏只保存在这台设备的浏览器里'}</p>
+                    <p className="pk-hero-sub">{platform ? `当前归属：${PLATFORMS[platform].name} · 登录态仅在当前浏览器生效` : '未登录时喜欢与收藏只保存在这台设备的浏览器里'}</p>
                 </div>
             </div>
 
@@ -303,25 +383,40 @@ export const LibraryPage: React.FC = () => {
                 <div className="pk-login-banner">
                     <div>
                         <div style={{ fontSize: 19, fontWeight: 700 }}>登录平台账号，同步你的歌单与会员权益</div>
-                        <div style={{ fontSize: 13, color: 'var(--text-2)', marginTop: 8 }}>支持网易云音乐、QQ音乐、酷狗音乐、波点音乐扫码登录；登录信息仅保存在本机浏览器，不上传服务器</div>
+                        <div style={{ fontSize: 13, color: 'var(--text-2)', marginTop: 8 }}>支持网易云音乐、QQ音乐、酷狗音乐、波点音乐扫码登录；登录信息仅保存在本机浏览器</div>
                     </div>
                     <button type="button" className="pk-btn-primary" onClick={() => openLogin(null)}>扫码登录</button>
                 </div>
             ) : (
                 <div className="pk-login-banner" style={{ padding: '22px 28px' }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
-                        <div className="pk-plat-mark" style={{ width: 62, height: 62, fontSize: 24, borderRadius: 50 }}>{PLATFORMS[platform].mark}</div>
+                        {profiles[platform]?.avatarUrl ? (
+                            <img src={profiles[platform].avatarUrl} alt="头像" style={{ width: 62, height: 62, borderRadius: '50%', objectFit: 'cover' }} referrerPolicy="no-referrer" />
+                        ) : (
+                            <div className="pk-plat-mark" style={{ width: 62, height: 62, fontSize: 24, borderRadius: '50%' }}>{PLATFORMS[platform].mark}</div>
+                        )}
                         <div>
-                            <div style={{ fontSize: 20, fontWeight: 700 }}>{PLATFORMS[platform].user}</div>
+                            <div style={{ fontSize: 20, fontWeight: 700 }}>{profiles[platform]?.nickname || PLATFORMS[platform].user}</div>
                             <div style={{ fontSize: 13, color: 'var(--text-2)', marginTop: 6 }}>
-                                <span className="pk-tag-cat" style={{ padding: '3px 10px', fontSize: 12 }}>{PLATFORMS[platform].name} 已登录</span> 令牌存于本机 localStorage
+                                <span className="pk-tag-cat" style={{ padding: '3px 10px', fontSize: 12 }}>{PLATFORMS[platform].name}</span> 令牌只存于本机浏览器
                             </div>
                         </div>
                     </div>
                     <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
                         <button type="button" className="pk-btn-outline" onClick={() => openLogin(platform)}>切换平台</button>
-                        <button type="button" className="pk-btn-outline" onClick={() => previewPlatformContent('')}>退出当前账号</button>
+                        <button type="button" className="pk-btn-outline" onClick={() => previewPlatformContent('')}>切换未登录首页</button>
+                        <button type="button" className="pk-btn-outline" onClick={() => void logoutOnePlatform(platform)}>退出当前账号</button>
                     </div>
+                </div>
+            )}
+
+            {verifiedPlatforms.length > 1 && (
+                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 12 }}>
+                    {verifiedPlatforms.map((id) => (
+                        <button key={id} type="button" className={`pk-chip-btn ${platform === id ? 'active' : ''}`} onClick={() => previewPlatformContent(id)}>
+                            {PLATFORMS[id].name}{platform === id ? '（当前）' : ''}
+                        </button>
+                    ))}
                 </div>
             )}
 
@@ -350,38 +445,73 @@ export const LibraryPage: React.FC = () => {
                 </div>
             </div>
 
-            <div className="pk-section-head">
-                <div className="pk-section-title">我喜欢的音乐 <small className="pk-num">{liked.length}</small></div>
-                <button type="button" className="pk-btn-primary" style={{ padding: '8px 18px', fontSize: 13 }} onClick={() => playSongs(liked)}>
-                    <Ic id="play" size={15} />播放全部
-                </button>
-            </div>
-            {liked.length > 0
-                ? <TrackTable songs={liked} playlistName="我喜欢的音乐" />
-                : <StateBox type="empty" title="还没有喜欢的歌曲" desc="在任意曲目行点击心形，即可加入「我喜欢的音乐」（仅保存在本机浏览器）。" btnText="去首页发现好歌" onClick={() => pushToast('点击左侧「首页」或下方导航即可返回发现页')} />}
+            {platform && isPlatformLogged && (
+                <div style={{ marginTop: 24 }}>
+                    <div className="pk-section-head">
+                        <div className="pk-section-title">{PLATFORMS[platform].short}歌单 <small className="pk-num">{libraryData?.playlists?.length || 0}</small></div>
+                        <button type="button" className="pk-section-more" onClick={() => void loadLibrary()}>{libraryLoading ? '同步中…' : '刷新'}</button>
+                    </div>
+                    {libraryData?.playlists?.length ? (
+                        <div className="pk-pl-grid">
+                            {libraryData.playlists.map((p: PickUpPlaylist) => <PlaylistCard key={p.id} pl={p} />)}
+                        </div>
+                    ) : (
+                        <div style={{ fontSize: 13, color: 'var(--text-3)', padding: '8px 0' }}>{libraryLoading ? '正在同步该平台歌单…' : '暂未读取到该平台歌单，可点击刷新重试。'}</div>
+                    )}
+                    {libraryData?.dailySongs?.length ? (
+                        <div style={{ marginTop: 20 }}>
+                            <div className="pk-section-head"><div className="pk-section-title">该平台日推 / FM</div></div>
+                            {libraryData.dailySongs.slice(0, 8).map(s => <MiniSongRow key={s.uid} s={s} list={libraryData.dailySongs || []} />)}
+                        </div>
+                    ) : null}
+                </div>
+            )}
 
             <div className="pk-section-head">
-                <div className="pk-section-title">{platform ? '我在该平台收藏的歌单' : '我收藏的歌单（本机）'}</div>
+                <div className="pk-section-title">我喜欢的音乐 <small className="pk-num">{likedSongs.length}</small></div>
+                {likedSongs.length > 0 && (
+                    <button type="button" className="pk-btn-primary" style={{ padding: '8px 18px', fontSize: 13 }} onClick={() => playSongs(likedSongs)}>
+                        <Ic id="play" size={15} />播放全部
+                    </button>
+                )}
             </div>
-            <div className="pk-pl-grid">
-                {BASE_PLAYLISTS.slice(0, 5).map(p => <PlaylistCard key={p.id} pl={p} />)}
-            </div>
+            {likedSongs.length > 0
+                ? <TrackTable songs={likedSongs} playlistName="我喜欢的音乐" />
+                : <StateBox type="empty" title="还没有喜欢的歌曲" desc="在任意曲目行点击心形，即可加入「我喜欢的音乐」（仅保存在本机浏览器）。" btnText="去首页发现好歌" onClick={() => usePickUpStore.getState().navigate({ name: 'home' })} />}
+
+            {localCollected.length > 0 && (
+                <>
+                    <div className="pk-section-head">
+                        <div className="pk-section-title">我收藏的歌单（本机）</div>
+                    </div>
+                    <div className="pk-pl-grid">
+                        {localCollected.map(p => <PlaylistCard key={p.id} pl={p} />)}
+                    </div>
+                </>
+            )}
         </section>
     );
 };
 
 export const SearchPage: React.FC<{ kw: string; tab: SearchTab }> = ({ kw, tab }) => {
-    const platform = usePickUpStore(s => s.platform);
     const doSearch = usePickUpStore(s => s.doSearch);
-    const pushToast = usePickUpStore(s => s.pushToast);
-    const [viewState, setViewState] = useState<'ok' | 'loading' | 'empty' | 'error'>('ok');
+    const searchResult = usePickUpStore(s => s.searchResult);
+    const searchLoading = usePickUpStore(s => s.searchLoading);
+    const searchError = usePickUpStore(s => s.searchError);
 
-    const songs = useMemo(() => buildMockSearchSongs(kw, platform), [kw, platform]);
+    const matched = searchResult && searchResult.kw === kw && searchResult.tab === tab ? searchResult : null;
+    const songs = matched?.songs || [];
+    const playlists = matched?.playlists || [];
+    const albums = matched?.albums || [];
+
     const tabs: Array<{ id: SearchTab; label: string }> = [
         { id: 'song', label: '单曲' },
         { id: 'playlist', label: '歌单' },
         { id: 'album', label: '专辑' },
     ];
+
+    const hitPlatforms = matched?.platforms?.length ? matched.platforms : PLATFORM_ORDER;
+    const showInitialLoading = searchLoading || (!matched && !searchError);
 
     return (
         <section className="pk-page" aria-label="搜索结果" data-pk-page="search">
@@ -390,12 +520,6 @@ export const SearchPage: React.FC<{ kw: string; tab: SearchTab }> = ({ kw, tab }
                     <div className="pk-eyebrow">全站搜索</div>
                     <h1 className="pk-hero-title" style={{ fontSize: 28 }}>搜索「{kw}」</h1>
                     <p className="pk-hero-sub">支持搜单曲、歌手，也支持直接搜歌单</p>
-                </div>
-                <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }} data-testid="pickup-search-state-switch">
-                    <button type="button" className={`pk-chip-btn ${viewState === 'loading' ? 'active' : ''}`} onClick={() => setViewState('loading')}>骨架屏</button>
-                    <button type="button" className={`pk-chip-btn ${viewState === 'empty' ? 'active' : ''}`} onClick={() => setViewState('empty')}>空态</button>
-                    <button type="button" className={`pk-chip-btn ${viewState === 'error' ? 'active' : ''}`} onClick={() => setViewState('error')}>错误态</button>
-                    <button type="button" className={`pk-chip-btn ${viewState === 'ok' ? 'active' : ''}`} onClick={() => setViewState('ok')}>正常</button>
                 </div>
             </div>
 
@@ -412,72 +536,55 @@ export const SearchPage: React.FC<{ kw: string; tab: SearchTab }> = ({ kw, tab }
                 ))}
             </div>
 
-            {viewState === 'loading' ? (
-                <div className="pk-song-table">
-                    {Array.from({ length: 6 }).map((_, i) => (
-                        <div key={i} style={{ display: 'flex', gap: 12, alignItems: 'center', height: 56, padding: '0 12px' }}>
-                            <div className="pk-skeleton" style={{ width: 26, height: 13 }} />
-                            <div className="pk-skeleton" style={{ width: 40, height: 40, borderRadius: 8 }} />
-                            <div className="pk-skeleton" style={{ flex: 1, height: 13, borderRadius: 6 }} />
-                            <div className="pk-skeleton" style={{ width: '14%', height: 13, borderRadius: 6 }} />
-                        </div>
-                    ))}
-                </div>
-            ) : viewState === 'empty' ? (
-                <StateBox type="empty" title={`没有找到与「${kw}」相关的结果`} desc="试试缩短关键词、检查错别字，或直接搜索歌手名。" btnText="搜索热门「周杰伦」" onClick={() => { setViewState('ok'); doSearch('周杰伦'); }} />
-            ) : viewState === 'error' ? (
-                <StateBox type="error" title="搜索服务暂时繁忙" desc="部分平台搜索超时，与 VIP/无版权提示分开处理。点击重试恢复。" btnText="重新搜索" onClick={() => setViewState('ok')} />
+            {searchError ? (
+                <StateBox type="error" title="搜索服务暂时繁忙" desc={searchError} btnText="重新搜索" onClick={() => usePickUpStore.getState().runSearch(kw, tab)} />
+            ) : showInitialLoading ? (
+                <TableSkeleton n={6} />
             ) : tab === 'song' ? (
-                <>
-                    <div className="pk-search-meta">
-                        <div style={{ lineHeight: 1.6 }}>
-                            <b style={{ color: 'var(--text-1)' }}>全站搜歌</b> · 已汇总 {platform ? '你已登录的平台与' : ''}网易云音乐、QQ音乐、酷狗音乐、波点音乐的相关结果
-                            <br />
-                            <span style={{ color: 'var(--text-3)', fontSize: 11 }}>同名同歌手（时长相差 ≤2 秒）自动合并 · 现场版等不同版本完整保留、原唱优先{platform ? ' · 已登录平台会员曲优先呈现' : ''}</span>
+                songs.length ? (
+                    <>
+                        <div className="pk-search-meta">
+                            <div style={{ lineHeight: 1.6 }}>
+                                <b style={{ color: 'var(--text-1)' }}>全站搜歌</b> · 已汇总网易云音乐、QQ音乐、酷狗音乐、波点音乐的相关结果（含你已登录的平台）
+                                <br />
+                                <span style={{ color: 'var(--text-3)', fontSize: 11 }}>同名同歌手（时长相差 ≤2 秒）自动合并 · 现场版等不同版本完整保留、原唱优先</span>
+                            </div>
+                            <div className="pk-search-meta-chips">
+                                {hitPlatforms.map(k => <span key={k} className="pk-search-meta-chip" data-pk-hit-platform={k}><i className="pk-src-dot" />{PLATFORMS[k]?.short || k}</span>)}
+                            </div>
                         </div>
-                        <div className="pk-search-meta-chips">
-                            {PLATFORM_ORDER.map(k => <span key={k} className="pk-search-meta-chip"><i className="pk-src-dot" />{PLATFORMS[k].short}</span>)}
+                        <div data-pk-search-song-count={songs.length}>
+                            <TrackTable songs={songs} showOrig playlistName={`搜索「${kw}」`} />
                         </div>
-                    </div>
-                    <TrackTable songs={songs} showOrig playlistName={`搜索「${kw}」`} />
-                </>
+                    </>
+                ) : (
+                    <StateBox type="empty" title={`没有找到与「${kw}」相关的歌曲`} desc="试试缩短关键词、检查错别字，或直接搜索歌手名。" btnText="搜索热门「周杰伦」" onClick={() => doSearch('周杰伦', 'song')} />
+                )
             ) : tab === 'playlist' ? (
                 <>
                     <div className="pk-search-meta">
-                        <div><b style={{ color: 'var(--text-1)' }}>搜歌单</b> · 精选各大平台热门歌单（来源：网易云音乐 · QQ音乐）</div>
+                        <div><b style={{ color: 'var(--text-1)' }}>搜歌单</b> · 来源：网易云音乐 · QQ音乐</div>
                         <div className="pk-search-meta-chips">
                             <span className="pk-search-meta-chip"><i className="pk-src-dot" />网易云</span>
                             <span className="pk-search-meta-chip"><i className="pk-src-dot" />QQ音乐</span>
                         </div>
                     </div>
-                    <div className="pk-pl-grid" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(160px, 1fr))' }}>
-                        {BASE_PLAYLISTS.map((p, i) => {
-                            const suffix = ['热门精选歌单', '经典完整收录', '高音质无损典藏', '乐迷私藏曲库', '年度循环精选', '现场版合集'][i];
-                            const srcShort = PLATFORMS[i % 2 === 0 ? 'netease' : 'qq'].short;
-                            return (
-                                <PlaylistCard
-                                    key={p.id}
-                                    pl={{ ...p, id: `search-${encodeURIComponent(kw)}`, name: `${kw} · ${suffix}`, author: `${srcShort}歌单` }}
-                                    ciOverride={(p.cover + i) % 12}
-                                />
-                            );
-                        })}
-                    </div>
+                    {playlists.length ? (
+                        <div className="pk-pl-grid" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(160px, 1fr))' }}>
+                            {playlists.map(p => <PlaylistCard key={p.id} pl={p} />)}
+                        </div>
+                    ) : (
+                        <StateBox type="empty" title="没有找到相关歌单" desc="换个关键词试试。" btnText="搜索「周杰伦」" onClick={() => doSearch('周杰伦', 'playlist')} />
+                    )}
                 </>
             ) : (
-                <div className="pk-pl-grid" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(160px, 1fr))' }}>
-                    {BASE_PLAYLISTS.map((p, i) => {
-                        const suffix = ['同名专辑', '精选集', '现场专辑', '概念EP'][i % 4];
-                        const artist = ['周杰伦', '告五人', '郭顶', '毛不易'][i % 4];
-                        return (
-                            <PlaylistCard
-                                key={p.id}
-                                pl={{ ...p, name: `${kw} · ${suffix}（${2020 + i}）`, author: artist }}
-                                ciOverride={(p.cover + 5) % 12}
-                            />
-                        );
-                    })}
-                </div>
+                albums.length ? (
+                    <div className="pk-pl-grid" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(160px, 1fr))' }}>
+                        {albums.map(p => <PlaylistCard key={p.id} pl={p} />)}
+                    </div>
+                ) : (
+                    <StateBox type="empty" title="没有找到相关专辑" desc="换个关键词试试。" btnText="搜索「周杰伦」" onClick={() => doSearch('周杰伦', 'album')} />
+                )
             )}
         </section>
     );

@@ -4,14 +4,14 @@
 // - 时间信号使用 Folia motionSignals.lyricCurrentTime，lines 来自 parserCore，seed 使用歌曲 id；
 // - 背景使用 Folia 内置 common（封面柔光 + 无 3D/重型依赖），并覆盖顶部品牌角标为「拾音」（无 FOLIA·CLASSIC）。
 
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { motionValue } from 'framer-motion';
 import VisualizerRenderer from '../visualizer/VisualizerRenderer';
 import { useVisualizerSettingsStore } from '../../stores/useVisualizerSettingsStore';
-import { audioBands, audioPower, lyricCurrentTime } from '../../stores/motionSignals';
 import type { Theme } from '../../types';
 import { COVER_PALETTES, fmtTime } from './pickupMockData';
 import { selectCurrentSong, usePickUpStore } from './pickupStore';
+import { getPickupAudioEngine } from './pickupAudioEngine';
 import { Ic } from './PickUpIcons';
 import type { Line } from '../../types';
 
@@ -58,7 +58,11 @@ export const ImmersiveClassicPage: React.FC<Props> = ({ lines, activeLineIndex }
     const [isFullscreen, setIsFullscreen] = useState(Boolean(document.fullscreenElement));
     const [idle, setIdle] = useState(false);
 
-    const coverDataUri = useMemo(() => buildCoverDataUri(song.cover, song.title), [song.cover, song.title]);
+    const fallbackCoverDataUri = buildCoverDataUri(song.cover, song.title);
+    const engine = getPickupAudioEngine();
+    const audioBands = engine.audioBands;
+    const audioPower = engine.audioPower;
+    const lyricCurrentTime = engine.lyricTime;
     const ratio = durationSec > 0 ? Math.min(1, Math.max(0, positionSec / durationSec)) : 0;
 
     const handleSeekLyric = useCallback((lyricTimeSec: number) => {
@@ -133,7 +137,7 @@ export const ImmersiveClassicPage: React.FC<Props> = ({ lines, activeLineIndex }
                         songTitle={song.title}
                         songArtist={song.artist}
                         songAlbum={song.album}
-                        coverUrl={coverDataUri}
+                        coverUrl={song.coverUrl || fallbackCoverDataUri}
                         seed={`pickup-${song.id}`}
                         paused={!isPlaying}
                         lyricsFontScale={lyricsFontLarge ? 1.22 : 1}

@@ -28,11 +28,12 @@ export const QueueDrawer: React.FC = () => {
                 className={`pk-queue-drawer ${open && !immersiveOpen ? 'open' : ''}`}
                 aria-label="播放队列"
                 data-pk-drawer="queue"
+                {...(open && !immersiveOpen ? { 'data-folia-sheet': 'true', 'data-folia-keyboard-window': 'true' } : {})}
             >
                 <div className="pk-qd-head">
                     <div className="pk-qd-title">播放队列 <span className="pk-num" style={{ fontSize: 12, color: 'var(--text-3)', fontWeight: 400 }}>{queue.length}</span></div>
                     <div style={{ display: 'flex', gap: 6 }}>
-                        <button type="button" className="pk-icon-btn" onClick={() => { shuffleQueue(); pushToast('已按随机顺序打乱当前队列'); }} title="随机打乱队列" aria-label="随机打乱队列">
+                        <button type="button" className="pk-icon-btn" onClick={() => { shuffleQueue(); if (queue.length > 1) pushToast('已按随机顺序打乱当前队列'); }} title="随机打乱队列" aria-label="随机打乱队列">
                             <Ic id="shuffle" size={16} />
                         </button>
                         <button type="button" className="pk-icon-btn" onClick={() => setQueueOpen(false)} aria-label="关闭队列">
@@ -51,7 +52,7 @@ export const QueueDrawer: React.FC = () => {
                                 {i === currentIdx ? '▶' : i + 1}
                             </span>
                             <div style={{ width: 36, height: 36, borderRadius: 8, overflow: 'hidden', flexShrink: 0 }}>
-                                <CoverArt ci={s.cover} label={s.title} />
+                                <CoverArt ci={s.cover} label={s.title} srcUrl={s.coverUrl} />
                             </div>
                             <div style={{ minWidth: 0, flex: 1 }}>
                                 <div className="pk-ellipsis" style={{ fontWeight: i === currentIdx ? 700 : 500 }}>{s.title}</div>

@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import i18n from '../i18n/config';
+import { isPickupShellEnabled } from '../utils/pickupShellFlag';
 import { omni } from '../services/onlineMusic/omni';
 import { useAppViewStore } from '../stores/useAppViewStore';
 import { useCollectionNavigationStore } from '../stores/useCollectionNavigationStore';
@@ -31,6 +32,7 @@ export const useAccountReads = () => {
     const atHome = isHome && !hasCollection;
 
     useEffect(() => {
+        if (isPickupShellEnabled) return undefined;
         // A platform that registers after the app started (a source that loads late) has its account read then,
         // once, as the ones there at the start had theirs. One taken away and registered again in the same run is
         // not read again here. The list is of the shown sources (omni.getProviderSummaries): a source used only for
@@ -49,7 +51,7 @@ export const useAccountReads = () => {
     }, []);
 
     useEffect(() => {
-        if (!atHome) return;
+        if (isPickupShellEnabled || !atHome) return;
         // The platform shown when the home screen is entered: the one whose playlists are asked for.
         const providerId = omni.getActiveProviderSummary()?.providerId;
         void omni.accountMoment('home-entered').then(playlists => {
@@ -60,6 +62,7 @@ export const useAccountReads = () => {
     }, [atHome]);
 
     useEffect(() => {
+        if (isPickupShellEnabled) return undefined;
         const returned = () => {
             if (document.visibilityState === 'visible') void omni.accountMoment('window-returned');
         };
@@ -72,6 +75,7 @@ export const useAccountReads = () => {
     }, []);
 
     useEffect(() => {
+        if (isPickupShellEnabled) return undefined;
         const tell = ({ currentSong, playQueue }: { currentSong: SongResult | null; playQueue: SongResult[] }) => (
             omni.songsInPlay(currentSong ? [currentSong, ...playQueue] : playQueue)
         );

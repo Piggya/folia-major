@@ -2,15 +2,21 @@
 // PickUp 普通播放页（规范 D10 / D11）：左大封面 + 唱片侧露 + 操作组，右逐词扫高歌词列表，底部限宽播放控制条。
 // 歌词解析来自 Folia parserCore（见 pickupBridge.ts），此处只负责常规列表展示与点击跳转。
 
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
+import { useMotionValueEvent } from 'framer-motion';
 import { usePickUpStore, selectCurrentSong } from './pickupStore';
-import { COVER_PALETTES, fmtTime } from './pickupMockData';
+import { COVER_PALETTES, PLATFORMS, fmtTime } from './pickupMockData';
 import { HeartButton, TagBadge } from './PickUpShared';
 import { Ic } from './PickUpIcons';
+import { getPickupAudioEngine } from './pickupAudioEngine';
 import type { Line } from '../../types';
 
 const isHanEnd = (s: string) => /[一-鿿]$/.test(s.trim());
 const isHanStart = (s: string) => /^[一-鿿]/.test(s.trim());
+const lineWordStart = (l: Line, wi: number): number => {
+    const span = Math.max(0.1, l.endTime - l.startTime);
+    return l.startTime + (span * wi) / Math.max(1, l.words.length);
+};
 
 interface Props {
     lines: Line[];
@@ -25,6 +31,8 @@ export const StandardPlayerPage: React.FC<Props> = ({ lines, activeLineIndex }) 
     const isPlaying = usePickUpStore(s => s.isPlaying);
     const loopMode = usePickUpStore(s => s.loopMode);
     const quality = usePickUpStore(s => s.quality);
+    const lyricStatus = usePickUpStore(s => s.lyricStatus);
+    const isLoadingTrack = usePickUpStore(s => s.isLoadingTrack);
     const queue = usePickUpStore(s => s.queue);
     const currentPlaylistName = usePickUpStore(s => s.currentPlaylistName);
 
@@ -37,7 +45,12 @@ export const StandardPlayerPage: React.FC<Props> = ({ lines, activeLineIndex }) 
     const cycleQuality = usePickUpStore(s => s.cycleQuality);
     const openImmersive = usePickUpStore(s => s.openImmersive);
     const setQueueOpen = usePickUpStore(s => s.setQueueOpen);
-    const pushToast = usePickUpStore(s => s.pushToast);
+    const lyricTimeMotion = getPickupAudioEngine().lyricTime;
+    // 逐词高亮进度直接读真实 <audio> MotionValue（避免 React 200ms 粒度跳变）
+    const [lyricNow, setLyricNow] = useState(() => lyricTimeMotion.get());
+    useMotionValueEvent(lyricTimeMotion, 'change', (v) => {
+        if (Math.abs(v - lyricNow) > 0.04) setLyricNow(v);
+    });
 
     const trackRef = useRef<HTMLDivElement>(null);
     const viewportRef = useRef<HTMLDivElement>(null);
@@ -102,13 +115,6 @@ export const StandardPlayerPage: React.FC<Props> = ({ lines, activeLineIndex }) 
         else if (document.documentElement.requestFullscreen) void document.documentElement.requestFullscreen().catch(() => {});
     };
 
-    const currentLyricProg = useMemo(() => {
-        const line = lines[activeLineIndex];
-        if (!line) return 0;
-        // lines 的时间戳已按曲长放大为歌曲秒数，直接与 positionSec 比较。
-        return Math.min(1, Math.max(0, (positionSec - line.startTime) / Math.max(0.5, line.endTime - line.startTime)));
-    }, [lines, activeLineIndex, positionSec]);
-
     return (
         <section
             className={`pk-overlay-page ${open ? 'active' : ''}`}
@@ -150,40 +156,32 @@ export const StandardPlayerPage: React.FC<Props> = ({ lines, activeLineIndex }) 
                     <div className="pk-big-cover-wrap">
                         <div className="pk-vinyl-peek" />
                         <div className="pk-big-cover">
-                            <svg viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg" role="img" aria-label={`${song.title}封面`} preserveAspectRatio="xMidYMid slice">
-                                <defs>
-                                    <linearGradient id="pkBigCoverGrad" x1="0" y1="0" x2="1" y2="1">
-                                        <stop offset="0%" stopColor={pal[0]} /><stop offset="55%" stopColor={pal[1]} /><stop offset="100%" stopColor={pal[2]} />
-                                    </linearGradient>
-                                    <radialGradient id="pkBigCoverGlow" cx=".28" cy=".24" r=".8">
-                                        <stop offset="0%" stopColor="#fff" stopOpacity=".34" /><stop offset="100%" stopColor="#fff" stopOpacity="0" />
-                                    </radialGradient>
-                                </defs>
-                                <rect width="200" height="200" fill="url(#pkBigCoverGrad)" />
-                                <rect width="200" height="200" fill="url(#pkBigCoverGlow)" />
-                                <circle cx="152" cy="46" r="52" fill="none" stroke="rgba(255,255,255,.22)" strokeWidth="1.2" />
-                                <circle cx="152" cy="46" r="36" fill="rgba(255,255,255,.08)" />
-                                <path d="M0 156 Q56 118 104 142 T200 122 V200 H0 Z" fill="rgba(8,8,20,.2)" />
-                                <path d="M0 176 Q64 146 124 166 T200 152 V200 H0 Z" fill="rgba(8,8,20,.28)" />
-                                <circle cx="150" cy="148" r="19" fill="rgba(255,255,255,.14)" stroke="rgba(255,255,255,.32)" strokeWidth="1" />
-                                <circle cx="150" cy="148" r="5" fill="rgba(10,10,20,.5)" />
-                                <text x="15" y="40" fill="#ffffff" fontFamily="'PingFang SC','Microsoft YaHei',sans-serif" fontSize="34" fontWeight="800" letterSpacing="3">{song.title.slice(0, 2)}</text>
-                                <text x="16" y="58" fill="rgba(255,255,255,.78)" fontFamily="system-ui,sans-serif" fontSize="8" fontWeight="600" letterSpacing="2">PICKUP SELECT</text>
-                            </svg>
+                            {song.coverUrl ? (
+                                <img src={song.coverUrl} alt={`${song.title}封面`} referrerPolicy="no-referrer" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
+                            ) : (
+                                <svg viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg" role="img" aria-label={`${song.title}封面`} preserveAspectRatio="xMidYMid slice">
+                                    <defs>
+                                        <linearGradient id="pkBigCoverGrad" x1="0" y1="0" x2="1" y2="1">
+                                            <stop offset="0%" stopColor={pal[0]} /><stop offset="55%" stopColor={pal[1]} /><stop offset="100%" stopColor={pal[2]} />
+                                        </linearGradient>
+                                    </defs>
+                                    <rect width="200" height="200" fill="url(#pkBigCoverGrad)" />
+                                    <text x="15" y="40" fill="#ffffff" fontFamily="'PingFang SC','Microsoft YaHei',sans-serif" fontSize="34" fontWeight="800">{song.title.slice(0, 2)}</text>
+                                </svg>
+                            )}
                         </div>
                     </div>
                     <div className="pk-p-song-title">{song.title}</div>
-                    <div className="pk-p-song-sub">{song.artist} · {song.album} <TagBadge tag={song.tag} /></div>
-                    {song.playSrc && song.playSrc !== song.originSrc && (
-                        <div className="pk-p-src-note"><i className="pk-src-dot" />已切换来源：{song.playSrc} · 歌词已跟随当前音源</div>
+                    <div className="pk-p-song-sub">{song.artist}{song.album ? ` · ${song.album}` : ''} <TagBadge tag={song.tag} /></div>
+                    {song.playSrc && song.playSrc !== song.originSrc ? (
+                        <div className="pk-p-src-note"><i className="pk-src-dot" />已切换来源：{PLATFORMS[song.playSrc]?.name || song.playSrc} · 歌词已跟随当前音源</div>
+                    ) : (isLoadingTrack || !song.uid.startsWith('empty:')) && (
+                        <div className="pk-p-src-note"><i className="pk-src-dot" />{isLoadingTrack ? '正在解析音源与歌词…' : `播放来源：${PLATFORMS[song.playSrc || song.originSrc]?.name || ''}`}</div>
                     )}
                     <div className="pk-p-action-row">
-                        <HeartButton id={song.id} size={20} />
-                        <button type="button" className="pk-pill-btn" onClick={() => pushToast(`已收藏专辑《${song.album}》（界面预览）`)}>
-                            <Ic id="star" size={15} />收藏专辑
-                        </button>
+                        {song.id > 0 && <HeartButton id={song.id} size={20} />}
                         <button type="button" className="pk-pill-btn" onClick={cycleQuality} title="音质">
-                            {quality}{quality !== '标准' ? ' 无损' : ''}
+                            {quality}{quality !== '标准' ? ' 高清' : ''}
                         </button>
                     </div>
                     <div className="pk-p-hint">点击歌词跳转 · 滚轮浏览后可一键回到当前行</div>
@@ -195,7 +193,12 @@ export const StandardPlayerPage: React.FC<Props> = ({ lines, activeLineIndex }) 
                     onWheel={handleWheel}
                     data-pk-lyrics-viewport="true"
                 >
-                    <div ref={trackRef} className="pk-p-lyrics-track">
+                    <div ref={trackRef} className="pk-p-lyrics-track" data-pk-lyric-status={lyricStatus}>
+                        {!lines.length && (
+                            <div style={{ padding: '40px 12px', textAlign: 'center', color: 'var(--lyric-mid)', fontSize: 15, lineHeight: 1.9 }}>
+                                {lyricStatus === 'loading' || isLoadingTrack ? '正在加载歌词…' : (lyricStatus === 'empty' || lyricStatus === 'error') ? (song.uid.startsWith('empty:') ? '点击歌单或搜索结果中的歌曲开始播放' : '这首歌暂无歌词，静听音乐本身') : '点击任意歌曲，开启此刻好音乐'}
+                            </div>
+                        )}
                         {lines.map((l, i) => {
                             const active = i === activeLineIndex;
                             const near = Math.abs(i - activeLineIndex) === 1;
@@ -215,7 +218,9 @@ export const StandardPlayerPage: React.FC<Props> = ({ lines, activeLineIndex }) 
                                         if (!active) {
                                             return <React.Fragment key={wi}>{space}{w.text}</React.Fragment>;
                                         }
-                                        const wp = Math.min(100, Math.max(0, (currentLyricProg * l.words.length - wi) * 100));
+                                        const wStart = Number.isFinite(w.startTime) ? w.startTime : lineWordStart(l, wi);
+                                        const wEnd = Math.max(wStart + 0.08, Number.isFinite(w.endTime) ? w.endTime : wStart + 0.25);
+                                        const wp = Math.min(100, Math.max(0, ((lyricNow - wStart) / (wEnd - wStart)) * 100));
                                         const sung = wp >= 99.5;
                                         return (
                                             <React.Fragment key={wi}>

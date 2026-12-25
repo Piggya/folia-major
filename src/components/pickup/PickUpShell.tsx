@@ -1,14 +1,12 @@
 // src/components/pickup/PickUpShell.tsx
-// PickUp「拾音」新壳主入口（第一段：界面还原 + classic 沉浸歌词层复用）。
-// 集成边界：
-// - 挂在 Folia AppShell 内（保留 Folia <audio> decks、播放桥、音源注册与设置内核）；
-// - 不在侧栏内放登录卡片或 AGPL 条目；右上角唯一登录胶囊；AGPL 备注为 .pk-stage 直属子元素（规范 D23 / D25）；
-// - 界面不出现「公共聚合 / 匿名兜底 / gksm」等技术音源名，也不出现「未登录也能…」宣传句（D26）。
+// PickUp「拾音」新壳主入口（第二段：真实数据、真实快捷键边界）。
+// - 侧栏「最近收听」在未登录时展示首页推荐前 3 张歌单，登录后展示该平台歌单前 3 张（只读自本浏览器请求）；
+// - 快捷键统一收口在 window capture 阶段：弹层/抽屉打开、文本输入、滑杆 focus 时让路，防 e.repeat 连发与双触发。
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import './pickupTheme.css';
 import { usePickUpStore } from './pickupStore';
-import { BASE_PLAYLISTS, PLATFORMS } from './pickupMockData';
+import { PLATFORMS } from './pickupMockData';
 import { Ic, PICKUP_LOGO_SVG, PickUpIconSprite } from './PickUpIcons';
 import { CoverArt } from './PickUpShared';
 import { ChartsPage, ExplorePage, HomePage, LibraryPage, PlaylistPage, SearchPage } from './PickUpPages';
@@ -19,18 +17,29 @@ import { LoginModal } from './LoginModal';
 import { QueueDrawer } from './QueueDrawer';
 import { FeedbackLayer } from './PickUpShared';
 import { usePickupPlaybackBridge } from './pickupBridge';
+import { getPickupAudioEngine } from './pickupAudioEngine';
 import i18n from '../../i18n/config';
+
+const isTypingEl = (t: EventTarget | null): boolean => {
+    const el = t as HTMLElement | null;
+    if (!el) return false;
+    if (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable) return true;
+    return Boolean(el.closest('[role="combobox"], [role="menu"], [data-folia-key-capture="true"]'));
+};
 
 export const PickUpShell: React.FC = () => {
     const theme = usePickUpStore(s => s.theme);
     const route = usePickUpStore(s => s.route);
     const likedIds = usePickUpStore(s => s.likedIds);
     const platform = usePickUpStore(s => s.platform);
+    const profiles = usePickUpStore(s => s.profiles);
     const searchInput = usePickUpStore(s => s.searchInput);
     const playerOpen = usePickUpStore(s => s.playerOpen);
     const immersiveOpen = usePickUpStore(s => s.immersiveOpen);
     const queueOpen = usePickUpStore(s => s.queueOpen);
     const loginOpen = usePickUpStore(s => s.loginOpen);
+    const homeData = usePickUpStore(s => s.homeData);
+    const libraryData = usePickUpStore(s => s.libraryData);
 
     const navigate = usePickUpStore(s => s.navigate);
     const goBack = usePickUpStore(s => s.goBack);
@@ -48,93 +57,118 @@ export const PickUpShell: React.FC = () => {
     const searchInputRef = useRef<HTMLInputElement>(null);
     const contentRef = useRef<HTMLElement>(null);
 
-    // 保持 Folia i18n 为中文（zh-CN），使 classic 内部「暂无歌词」等文案为中文
     useEffect(() => {
         if (i18n.language !== 'zh-CN' && i18n.hasResourceBundle('zh-CN', 'translation')) {
             void i18n.changeLanguage('zh-CN');
         }
         document.title = '拾音 PickUp · 静听此刻';
         document.documentElement.lang = 'zh-CN';
+        // 预热引擎并绑定事件（不自动播放，避免违反自动播放策略）
+        getPickupAudioEngine().setVolumePercent(usePickUpStore.getState().volume);
+        const st = usePickUpStore.getState();
+        st.__bindAudioEngine();
+
+        // 冷启动：校验本机凭据（通过则归属该平台，否则保持未登录网易云公共归属），加载真实首页
+        if (st.loggedPlatforms.length > 0) {
+            void st.refreshLoginVerification();
+        } else {
+            void st.loadHome(true);
+        }
+
+        // 若是 URL 直达 search/playlist 等子路由，加载对应数据
+        const cur = usePickUpStore.getState().route;
+        if (cur.name === 'search') void st.runSearch(cur.kw, cur.tab || 'song');
+        else if (cur.name === 'playlist' && cur.pid) void st.loadPlaylistDetail(cur.pid);
+        else if (cur.name === 'explore') void st.loadExplore();
+        else if (cur.name === 'charts') void st.loadCharts();
     }, []);
 
-    // 同步深浅色到 <html data-theme>，保证 portal 或 html 级选择器不冲突
     useEffect(() => {
         document.documentElement.dataset.pickupTheme = theme;
     }, [theme]);
 
-    // 快捷键：/ 聚焦搜索；Space 播放/暂停（非输入态）；I 进入/退出沉浸；Esc 关闭弹层/沉浸/播放页；F 全屏；Q 队列
+    // 统一键盘快捷键（capture 阶段；处理成功一律 stopImmediatePropagation，杜绝与 Folia 原桥或其他监听双触发）
     useEffect(() => {
         const onKeyDown = (e: KeyboardEvent) => {
-            const target = e.target as HTMLElement | null;
-            const isTyping = !!target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable);
             if (e.ctrlKey || e.metaKey || e.altKey) return;
+            const st = usePickUpStore.getState();
+            const typing = isTypingEl(e.target);
+            const target = e.target as HTMLElement | null;
+            const onSlider = Boolean(target?.closest?.('[role="slider"]'));
 
-            if (e.key === '/' && !isTyping) {
+            if (e.key === 'Escape') {
+                if (st.queueOpen) { e.preventDefault(); e.stopImmediatePropagation(); st.setQueueOpen(false); return; }
+                if (st.loginOpen) { e.preventDefault(); e.stopImmediatePropagation(); st.closeLogin(true); return; }
+                if (st.immersiveOpen) { e.preventDefault(); e.stopImmediatePropagation(); st.closeImmersive(); return; }
+                if (st.playerOpen) { e.preventDefault(); e.stopImmediatePropagation(); st.closePlayer(); return; }
+                return;
+            }
+            if (typing) {
+                return;
+            }
+            if (e.key === '/') {
                 e.preventDefault();
+                e.stopImmediatePropagation();
                 searchInputRef.current?.focus();
                 return;
             }
-            if (isTyping) {
-                if (e.key === 'Escape') (target as HTMLElement)?.blur();
-                return;
-            }
-
-            if (e.key === 'Escape') {
-                e.stopImmediatePropagation();
-                if (queueOpen) { setQueueOpen(false); return; }
-                if (loginOpen) { usePickUpStore.getState().closeLogin(true); return; }
-                if (immersiveOpen) { usePickUpStore.getState().closeImmersive(); return; }
-                if (playerOpen) { usePickUpStore.getState().closePlayer(); return; }
-                return;
-            }
-
-            // 弹窗打开期间其余快捷键不触发播放
-            if (loginOpen) return;
+            // 登录弹层打开期间其余快捷键全部让路
+            if (st.loginOpen) return;
+            if (e.repeat || e.defaultPrevented) return;
 
             if (e.code === 'Space') {
-                // 若焦点在 button 上，原生按钮 click 已处理，不重复切播放
-                if (target?.tagName === 'BUTTON') return;
+                if (target?.tagName === 'BUTTON' || onSlider) return;
                 e.preventDefault();
-                usePickUpStore.getState().togglePlay();
-            } else if (e.code === 'KeyI') {
+                e.stopImmediatePropagation();
+                st.togglePlay();
+            } else if (e.code === 'KeyI' && !st.queueOpen) {
                 e.preventDefault();
-                if (usePickUpStore.getState().immersiveOpen) usePickUpStore.getState().closeImmersive();
-                else usePickUpStore.getState().openImmersive();
-            } else if (e.code === 'KeyQ') {
+                e.stopImmediatePropagation();
+                if (st.immersiveOpen) st.closeImmersive();
+                else st.openImmersive();
+            } else if (e.code === 'KeyQ' && !st.immersiveOpen) {
                 e.preventDefault();
-                setQueueOpen(!usePickUpStore.getState().queueOpen);
+                e.stopImmediatePropagation();
+                st.setQueueOpen(!st.queueOpen);
+            } else if (e.code === 'ArrowRight' && st.playerOpen) {
+                e.preventDefault();
+                e.stopImmediatePropagation();
+                st.seekTo(engineSafePos() + 5);
+            } else if (e.code === 'ArrowLeft' && st.playerOpen) {
+                e.preventDefault();
+                e.stopImmediatePropagation();
+                st.seekTo(engineSafePos() - 5);
             } else if (e.code === 'KeyF') {
-                if (playerOpen || immersiveOpen) {
+                if (st.playerOpen || st.immersiveOpen) {
                     e.preventDefault();
+                    e.stopImmediatePropagation();
                     if (document.fullscreenElement) void document.exitFullscreen().catch(() => {});
                     else if (document.documentElement.requestFullscreen) void document.documentElement.requestFullscreen().catch(() => {});
                 }
             }
         };
-        // capture 阶段先于 Folia bridge 注册，处理完调用 stopImmediatePropagation 避免旧逻辑抢按键
         window.addEventListener('keydown', onKeyDown, true);
         return () => window.removeEventListener('keydown', onKeyDown, true);
-    }, [queueOpen, loginOpen, immersiveOpen, playerOpen, setQueueOpen]);
+    }, [setQueueOpen]);
 
     const onContentScroll = useCallback(() => {
         setScrolled((contentRef.current?.scrollTop ?? 0) > 8);
     }, []);
 
-    const navActive = (name: string) => {
-        if (name === 'home') return route.name === 'home';
-        if (name === 'explore') return route.name === 'explore';
-        if (name === 'charts') return route.name === 'charts';
-        if (name === 'library') return route.name === 'library';
-        return false;
-    };
+    const navActive = (name: string) => route.name === name;
 
     const topPlat = platform ? PLATFORMS[platform] : null;
+    const topNick = platform ? (profiles[platform]?.nickname || topPlat?.user) : '';
+
+    // 侧栏「最近收听/账号歌单」：登录后优先用账号真实歌单前 3，未登录用首页推荐前 3
+    const sideLists = (platform && libraryData?.platform === platform && libraryData.playlists.length
+        ? libraryData.playlists.slice(0, 3)
+        : (homeData?.recommend || []).slice(0, 3));
 
     return (
-        <div className="pk-root pk-stage" data-theme={theme} id="pickupStage" data-testid="pickup-shell">
+        <div className="pk-root pk-stage" data-theme={theme} id="pickupStage" data-testid="pickup-shell" data-pk-platform={platform || 'guest'}>
             <PickUpIconSprite />
 
-            {/* 画布弥散光晕（附 A.3） */}
             <div className="pk-ambient" aria-hidden="true">
                 <div className="pk-ambient-set pk-ambient-dark">
                     <div className="pk-glow-orb pk-orb-1" /><div className="pk-glow-orb pk-orb-2" /><div className="pk-glow-orb pk-orb-3" /><div className="pk-glow-orb pk-orb-4" />
@@ -172,17 +206,16 @@ export const PickUpShell: React.FC = () => {
                         <Ic id="heart" /><span>我喜欢的音乐</span><em className="pk-badge-mini pk-num" data-pk-liked-count="true">{likedIds.length}</em>
                     </button>
 
-                    <div className="pk-nav-group-label">最近收听</div>
+                    <div className="pk-nav-group-label">{platform && sideLists.length ? '我的歌单' : '精选歌单'}</div>
                     <div className="pk-side-playlists">
-                        {BASE_PLAYLISTS.slice(0, 3).map(p => (
+                        {sideLists.map(p => (
                             <button key={p.id} type="button" className="pk-side-pl" onClick={() => openPlaylist(p.id)}>
-                                <span className="pk-side-pl-thumb"><CoverArt ci={p.cover} label={p.name.replace(/[｜·].*/, '')} /></span>
+                                <span className="pk-side-pl-thumb"><CoverArt ci={p.cover} label={p.name.replace(/[｜·].*/, '')} srcUrl={p.coverUrl} /></span>
                                 <span className="pk-ellipsis">{p.name.split('｜')[0]}</span>
                             </button>
                         ))}
-                        <div className="pk-side-note">登录后展示该平台歌单<br />（不同浏览器互不影响）</div>
+                        <div className="pk-side-note">{platform ? '歌单数据来自当前平台\n仅存本机浏览器缓存' : '登录后展示你的平台歌单\n（不同浏览器互不影响）'}</div>
                     </div>
-                    {/* D23：侧栏内不放登录卡片、不放 AGPL 条目 */}
                 </aside>
 
                 <div className="pk-main">
@@ -212,9 +245,9 @@ export const PickUpShell: React.FC = () => {
                             <button type="button" className="pk-icon-btn pk-bordered" onClick={cycleTheme} title={`主题：${theme === 'dark' ? '深色' : '浅色'}（点击切换）`} aria-label="切换深浅主题" data-pk-action="toggle-theme">
                                 <Ic id={theme === 'dark' ? 'moon' : 'sun'} size={16} />
                             </button>
-                            <button type="button" className="pk-platform-pill" onClick={() => openLogin(platform || null)} title={topPlat ? `已选：${topPlat.name}（点击切换/登录）` : '登录或切换平台'} data-pk-action="top-login">
+                            <button type="button" className="pk-platform-pill" onClick={() => openLogin(platform || null)} title={topPlat ? `当前：${topPlat.name}（点击切换/登录）` : '登录或切换平台'} data-pk-action="top-login">
                                 <span className="pk-avatar-sm">{topPlat ? topPlat.mark : '游'}</span>
-                                <span className="pk-plat-pill-txt">{topPlat ? topPlat.user : '登录同步歌单'}</span>
+                                <span className="pk-plat-pill-txt">{topPlat ? topNick : '登录同步歌单'}</span>
                             </button>
                         </div>
                     </header>
@@ -230,17 +263,12 @@ export const PickUpShell: React.FC = () => {
                 </div>
             </div>
 
-            {/* D25：AGPL 备注是页面容器 .pk-stage 的直属子元素，不在 aside.pk-sidebar 内，绝对定位于左下角 */}
             <a
                 className="pk-agpl-line"
                 id="agplSourceLink"
                 href="/source/"
                 title="获取基于 Folia（AGPL-3.0）二次开发的修改版源码（AGPL §13）"
                 data-testid="pickup-agpl-link"
-                onClick={(e) => {
-                    // 预览环境若 /source/ 未静态托管，允许浏览器正常跳转同源 /source/（部署段负责挂静态源码页）
-                    void e;
-                }}
             >
                 基于 Folia（AGPL-3.0）二次开发
             </a>
@@ -254,5 +282,9 @@ export const PickUpShell: React.FC = () => {
         </div>
     );
 };
+
+function engineSafePos(): number {
+    return getPickupAudioEngine().getCurrentTime();
+}
 
 export default PickUpShell;

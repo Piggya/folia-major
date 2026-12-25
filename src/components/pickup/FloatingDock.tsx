@@ -72,7 +72,7 @@ export const FloatingDock: React.FC = () => {
                 data-pk-dock="floating"
             >
                 <div className="pk-bb-left">
-                    <div className="pk-bb-cover-btn"><CoverArt ci={song.cover} label={song.title} /></div>
+                    <div className="pk-bb-cover-btn"><CoverArt ci={song.cover} label={song.title} srcUrl={song.coverUrl} /></div>
                     <div className="pk-bb-meta">
                         <div className="pk-bb-title">
                             <span className="pk-ellipsis">{song.title}</span>

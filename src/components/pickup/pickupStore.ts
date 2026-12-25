@@ -1,13 +1,38 @@
 // src/components/pickup/pickupStore.ts
-// PickUp 新壳的界面状态与本机偏好存储。
-// 存储边界遵循规范 §12：
-// - localStorage 只保存主题、首访弹窗记忆、本机喜欢/收藏歌单、当前预览归属平台；
-// - 账号令牌键名预留为 online_provider:<id>:cookie 等（§12.2），第二段扫码确认后只写浏览器 localStorage；
-// - 不在前端或服务端做任何落盘以外的持久化；不写 demo 专用前缀污染正式键名（正式键：folia_login_prompt_seen、active_online_provider_id、pickup_liked_song_ids、pickup_collected_playlists、pickup_theme_mode）。
+// PickUp 新壳真实状态与播放/登录控制器（第二段：全量替换第一段演示态）。
+//
+// 硬约束：
+// 1. 凭据只写本浏览器 localStorage 的规范 §12.2 键名（由 pickupDataService.persistCredential 完成）；
+//    歌单/收藏快照缓存写 IndexedDB（按 providerId+userId 命名空间）；本地喜欢与收藏歌单存 localStorage（浏览器本地）；
+// 2. 播放时钟唯一来自 getPickupAudioEngine().el.currentTime，由 pickupBridge 读取并同步到 MotionValue 与 activeLineIndex；
+//    store 里的 positionSec 仅为低频 UI 显示（约 4Hz）与点击跳转反馈；
+// 3. 取流只调 pickupDataService.resolvePlayback（服务端四段并发竞速）；VIP/无版权拿不到流时弹 vipNotice 琥珀金卡并停止播放，绝不静默换歌；
+// 4. 内容归属：platform 为空（未登录）走网易云公共；登录并经 verifyAllLocalLogins 验证后 platform 为对应平台，切该平台原生接口；
+//    active_online_provider_id 直接写 localStorage（不调 Folia store setter，避免触发 Folia 旧账户切换清理）。
 
 import { create } from 'zustand';
-import type { PickUpRoute, PickUpSong, PlatformId, SearchTab } from './pickupTypes';
-import { getPlaylistSongs, SONG_POOL } from './pickupMockData';
+import { PlayerState } from '../../types';
+import type { LyricData } from '../../types';
+import { usePlaybackStore } from '../../stores/usePlaybackStore';
+import { useAudioSettingsStore } from '../../stores/useAudioSettingsStore';
+import { useOnlineProviderAccountStore } from '../../stores/useOnlineProviderAccountStore';
+import type {
+    PickUpHomeData,
+    PickUpLibraryData,
+    PickUpPlaylist,
+    PickUpRoute,
+    PickUpSong,
+    PlatformId,
+    QrSessionState,
+    SearchTab,
+    VipNoticeData,
+} from './pickupTypes';
+import {
+    PLATFORMS,
+    fallbackPlaylistMeta,
+} from './pickupMockData';
+import { pickupDataService, getLocalLoggedPlatforms, type ProfileInfo } from './pickupDataService';
+import { getPickupAudioEngine } from './pickupAudioEngine';
 
 export type PickupThemeMode = 'dark' | 'light';
 
@@ -16,54 +41,94 @@ export const STORAGE_KEYS = {
     loginPromptSeen: 'folia_login_prompt_seen',
     activeProvider: 'active_online_provider_id',
     likedIds: 'pickup_liked_song_ids',
+    likedSongs: 'pickup_liked_songs',
     collectedPlaylists: 'pickup_collected_playlists',
-    previewSessionPrefix: 'pickup_local_preview_session:',
+    collectedItems: 'pickup_collected_playlist_items',
 } as const;
 
 const safeGet = (key: string): string | null => {
     try { return localStorage.getItem(key); } catch { return null; }
 };
 const safeSet = (key: string, value: string): void => {
-    try { localStorage.setItem(key, value); } catch { /* private mode: memory only */ }
+    try { localStorage.setItem(key, value); } catch { /* ignore */ }
 };
 const safeRemove = (key: string): void => {
     try { localStorage.removeItem(key); } catch { /* ignore */ }
 };
+const readJson = <T,>(key: string, fallback: T): T => {
+    try {
+        const raw = safeGet(key);
+        return raw ? (JSON.parse(raw) as T) : fallback;
+    } catch {
+        return fallback;
+    }
+};
 
 const readInitialTheme = (): PickupThemeMode => {
-    const params = new URLSearchParams(window.location.search);
-    const q = params.get('theme');
+    const q = new URLSearchParams(window.location.search).get('theme');
     if (q === 'light' || q === 'dark') return q;
     const saved = safeGet(STORAGE_KEYS.theme);
-    if (saved === 'light' || saved === 'dark') return saved;
-    return 'dark';
+    return saved === 'light' ? 'light' : 'dark';
 };
 
 const readInitialPlatform = (): PlatformId | '' => {
     const params = new URLSearchParams(window.location.search);
     const q = params.get('plat');
     if (q === 'netease' || q === 'qq' || q === 'kugou' || q === 'bodian') return q;
-    const saved = safeGet(STORAGE_KEYS.activeProvider);
-    if (saved === 'netease' || saved === 'qq' || saved === 'kugou' || saved === 'bodian') return saved;
+    if (params.get('loggedOut') === '1') return '';
+    const saved = safeGet(STORAGE_KEYS.activeProvider) as PlatformId | '';
+    if (saved === 'netease' || saved === 'qq' || saved === 'kugou' || saved === 'bodian') {
+        return getLocalLoggedPlatforms().includes(saved) ? saved : '';
+    }
     return '';
 };
 
-const readJson = <T,>(key: string, fallback: T): T => {
+const writeActiveProviderLocal = (p: PlatformId | '') => {
+    if (p) safeSet(STORAGE_KEYS.activeProvider, p);
+    else safeRemove(STORAGE_KEYS.activeProvider);
+    // 让 Folia 内存里的 activeProviderId 与本地一致但不触发 commitSwitch（用其 store 纯 setter 会写 localStorage 而已）
     try {
-        const raw = safeGet(key);
-        return raw ? JSON.parse(raw) as T : fallback;
-    } catch {
-        return fallback;
-    }
+        const st = useOnlineProviderAccountStore.getState();
+        if (p && st.activeProviderId !== p) st.setActiveProviderId(p);
+    } catch { /* ignore */ }
+};
+
+const initialRoute = (): PickUpRoute => {
+    const params = new URLSearchParams(window.location.search);
+    const page = params.get('page');
+    if (page === 'playlist') return { name: 'playlist', pid: params.get('pid') || '' };
+    if (page === 'search') return { name: 'search', kw: params.get('kw') || '周杰伦', tab: 'song' };
+    if (page === 'explore') return { name: 'explore', cat: params.get('cat') || '推荐' };
+    if (page === 'charts') return { name: 'charts' };
+    if (page === 'library') return { name: 'library' };
+    return { name: 'home' };
 };
 
 const shouldAutoOpenLogin = (): boolean => {
     const params = new URLSearchParams(window.location.search);
     if (params.get('shot') === '1' || params.get('page') || params.get('overlay')) return false;
-    if (params.get('login') === '1') return true;
-    if (params.get('fresh') === '1') return true;
+    if (params.get('login') === '1' || params.get('fresh') === '1') return true;
     return safeGet(STORAGE_KEYS.loginPromptSeen) !== '1';
 };
+
+const mapQualityToBackend = (q: string): string => {
+    if (q === 'Hi-Res') return 'high';
+    return 'standard';
+};
+
+const defaultEmptySong = (): PickUpSong => ({
+    id: 0,
+    uid: 'empty:0',
+    title: '点击任意歌曲开始播放',
+    artist: '静听此刻',
+    album: '',
+    dur: '--:--',
+    sec: 0,
+    tag: '',
+    cover: 0,
+    originSrc: 'netease',
+    playSrc: '',
+});
 
 export interface PickUpStoreState {
     theme: PickupThemeMode;
@@ -72,9 +137,16 @@ export interface PickUpStoreState {
     searchInput: string;
     exploreCat: string;
     platform: PlatformId | '';
+    /** 本地存有凭据的平台 */
     loggedPlatforms: PlatformId[];
+    /** 经服务端 auth/status 实测仍有效的平台（内容归属依据） */
+    verifiedPlatforms: PlatformId[];
+    profiles: Partial<Record<PlatformId, ProfileInfo>>;
+
     likedIds: number[];
+    likedSongs: PickUpSong[];
     collectedPlaylists: Record<string, boolean>;
+    collectedItems: Record<string, PickUpPlaylist>;
 
     playerOpen: boolean;
     immersiveOpen: boolean;
@@ -83,13 +155,17 @@ export interface PickUpStoreState {
     loginStep: 1 | 2;
     loginPreferred: PlatformId | null;
     qrStatus: 'waiting' | 'scanned';
+    qrSession: QrSessionState | null;
+    qrChecking: boolean;
     shotMode: boolean;
 
     queue: PickUpSong[];
     currentSongId: number;
     currentQueueIndex: number;
     currentPlaylistName: string;
+    currentUid: string;
     isPlaying: boolean;
+    isLoadingTrack: boolean;
     positionSec: number;
     durationSec: number;
     quality: string;
@@ -97,8 +173,37 @@ export interface PickUpStoreState {
     volume: number;
     lyricsFontLarge: boolean;
 
+    lyricData: LyricData | null;
+    activeLineIndex: number;
+    lyricStatus: 'idle' | 'loading' | 'ready' | 'empty' | 'error';
+
+    homeData: PickUpHomeData | null;
+    homeLoading: boolean;
+    homeError: string;
+    exploreData: PickUpPlaylist[];
+    exploreLoading: boolean;
+    chartsData: PickUpPlaylist[];
+    chartsPreviews: PickUpSong[][];
+    chartsLoading: boolean;
+    playlistCache: Record<string, { meta: PickUpPlaylist; tracks: PickUpSong[] }>;
+    playlistLoading: boolean;
+    playlistError: string;
+    libraryData: (PickUpLibraryData & { profile: ProfileInfo | null }) | null;
+    libraryLoading: boolean;
+
+    searchResult: {
+        kw: string;
+        tab: SearchTab;
+        songs: PickUpSong[];
+        playlists: PickUpPlaylist[];
+        albums: PickUpPlaylist[];
+        platforms: PlatformId[];
+    } | null;
+    searchLoading: boolean;
+    searchError: string;
+
     toasts: Array<{ id: number; text: string; icon?: string }>;
-    vipNotice: { song: PickUpSong; platform: PlatformId } | null;
+    vipNotice: VipNoticeData | null;
 
     setTheme: (t: PickupThemeMode, opts?: { silent?: boolean }) => void;
     cycleTheme: () => void;
@@ -115,13 +220,22 @@ export interface PickUpStoreState {
     choosePlatformForQr: (p: PlatformId) => void;
     backToPlatSelect: () => void;
     skipLogin: () => void;
-    /** 仅第一段界面预览用：第二段替换为真实扫码状态机回调（成功时写 §12.2 凭据键）。 */
     confirmPreviewLogin: (p: PlatformId) => void;
     previewPlatformContent: (p: PlatformId | '') => void;
     clearLocalAuthData: () => void;
+    logoutOnePlatform: (p: PlatformId) => Promise<void>;
+    refreshLoginVerification: (makeActive?: PlatformId | '') => Promise<void>;
 
     toggleLike: (id: number) => void;
     toggleCollectPlaylist: (pid: string) => void;
+    isLikedSong: (song: PickUpSong) => boolean;
+
+    loadHome: (force?: boolean) => Promise<void>;
+    loadExplore: () => Promise<void>;
+    loadCharts: () => Promise<void>;
+    loadPlaylistDetail: (pid: string, force?: boolean) => Promise<void>;
+    loadLibrary: () => Promise<void>;
+    runSearch: (kw: string, tab: SearchTab) => Promise<void>;
 
     playSongAt: (song: PickUpSong, list: PickUpSong[], openPage?: boolean, playlistName?: string) => void;
     playSongs: (list: PickUpSong[], shuffle?: boolean) => void;
@@ -147,86 +261,279 @@ export interface PickUpStoreState {
     pushToast: (text: string) => void;
     dismissToast: (id: number) => void;
     dismissVipNotice: () => void;
+
+    // 内部播放器回调绑定
+    __bindAudioEngine: () => void;
+    __setLyricsState: (data: LyricData | null, activeLineIndex: number, status: PickUpStoreState['lyricStatus']) => void;
+    __setActiveLineIndex: (idx: number) => void;
 }
 
 let toastSeq = 1;
+let playTokenSeq = 0;
+let searchTokenSeq = 0;
+let homeTokenSeq = 0;
+let engineBound = false;
+let qrTimer: number | null = null;
+let qrSessionSeq = 0;
 
-const initialRoute = (): PickUpRoute => {
-    const params = new URLSearchParams(window.location.search);
-    const page = params.get('page');
-    if (page === 'playlist') return { name: 'playlist', pid: params.get('pid') || 'p1' };
-    if (page === 'search') return { name: 'search', kw: params.get('kw') || '周杰伦', tab: 'song' };
-    if (page === 'explore') return { name: 'explore' };
-    if (page === 'charts') return { name: 'charts' };
-    if (page === 'library') return { name: 'library' };
-    return { name: 'home' };
+const clearQrTimer = () => {
+    if (qrTimer !== null) {
+        window.clearInterval(qrTimer);
+        window.clearTimeout(qrTimer);
+        qrTimer = null;
+    }
 };
 
-const initialOverlayFlags = () => {
-    const params = new URLSearchParams(window.location.search);
-    const overlay = params.get('overlay');
-    return {
-        playerOpen: overlay === 'player' || overlay === 'immersive',
-        immersiveOpen: overlay === 'immersive',
-        loginOpen: overlay === 'login' || overlay === 'loginStep2' || shouldAutoOpenLogin(),
-        loginStep: (overlay === 'loginStep2' ? 2 : 1) as 1 | 2,
-        loginPreferred: ((): PlatformId | null => {
-            const p = params.get('plat');
-            return p === 'netease' || p === 'qq' || p === 'kugou' || p === 'bodian' ? p : null;
-        })(),
-    };
+const localLikedSongs = (): PickUpSong[] => {
+    const arr = readJson<PickUpSong[]>(STORAGE_KEYS.likedSongs, []);
+    return Array.isArray(arr) ? arr : [];
+};
+const localLikedIds = (songs: PickUpSong[]): number[] => {
+    const saved = readJson<number[]>(STORAGE_KEYS.likedIds, []);
+    const fromSongs = songs.map((s) => s.id);
+    const merged = Array.from(new Set([...saved, ...fromSongs])).filter((n) => Number.isFinite(n) && n > 0);
+    return merged;
 };
 
-const initialLiked = (): number[] => {
-    const params = new URLSearchParams(window.location.search);
-    const saved = readJson<number[] | null>(STORAGE_KEYS.likedIds, null);
-    if (params.get('shot') === '1' && params.get('liked') === 'default') return [101, 102, 106, 107, 109];
-    return Array.isArray(saved) ? saved : [101, 102, 106, 107, 109];
+const syncFoliaPlayerState = (isPlaying: boolean) => {
+    try {
+        usePlaybackStore.getState().setPlayerState(isPlaying ? PlayerState.PLAYING : PlayerState.PAUSED);
+    } catch { /* ignore */ }
+};
+
+const syncFoliaVolume = (percent: number) => {
+    try {
+        const st = useAudioSettingsStore.getState() as unknown as { setVolume?: (v: number) => void; volume?: number };
+        if (st.setVolume) st.setVolume(percent / 100);
+    } catch { /* ignore */ }
+};
+
+const qualityLabelToNext = (q: string): string => {
+    const order = ['SQ', 'Hi-Res', '标准'];
+    return order[(order.indexOf(q) + 1) % order.length];
 };
 
 export const usePickUpStore = create<PickUpStoreState>((set, get) => {
-    const flags = initialOverlayFlags();
-    const initialSong = SONG_POOL[0];
+    const params = new URLSearchParams(window.location.search);
+    const overlay = params.get('overlay');
+    const initialSongs = localLikedSongs();
+    const initialPlat = readInitialPlatform();
+    const flagsLogin = overlay === 'login' || overlay === 'loginStep2' || shouldAutoOpenLogin();
+
+    const startQrPolling = (platform: PlatformId, key: string) => {
+        clearQrTimer();
+        const seq = ++qrSessionSeq;
+        let stopped = false;
+        const tick = async () => {
+            if (stopped || seq !== qrSessionSeq) return;
+            const cur = get();
+            if (!cur.loginOpen || cur.loginStep !== 2 || cur.loginPreferred !== platform) {
+                stopped = true;
+                clearQrTimer();
+                return;
+            }
+            const qr = cur.qrSession;
+            if (!qr || qr.platform !== platform || qr.key !== key) {
+                stopped = true;
+                clearQrTimer();
+                return;
+            }
+            if (qr.status === 'expired' || qr.status === 'confirmed') return;
+            try {
+                const r = await pickupDataService.checkQr(platform, key);
+                if (seq !== qrSessionSeq) return;
+                const state = String(r?.state || 'waiting');
+                if (state === 'scanned') {
+                    set((s) => ({
+                        qrStatus: 'scanned',
+                        qrSession: s.qrSession && s.qrSession.key === key ? { ...s.qrSession, status: 'scanned' } : s.qrSession,
+                    }));
+                } else if (state === 'expired') {
+                    set((s) => ({
+                        qrSession: s.qrSession && s.qrSession.key === key ? { ...s.qrSession, status: 'expired', error: '二维码已过期，请点击刷新' } : s.qrSession,
+                    }));
+                } else if (state === 'confirmed' && r.credential) {
+                    clearQrTimer();
+                    // 令牌只写本浏览器 localStorage（§12.2 键名）
+                    pickupDataService.persistCredential(platform, r.credential);
+                    if (r.profile) {
+                        const prev = pickupDataService.getStoredProfiles();
+                        prev[platform] = {
+                            id: String(r.profile.id || ''),
+                            nickname: String(r.profile.nickname || PLATFORMS[platform].name),
+                            avatarUrl: r.profile.avatarUrl || '',
+                            vipType: Number(r.profile.vipType || 0),
+                        };
+                        try { localStorage.setItem('pickup_local_profiles', JSON.stringify(prev)); } catch { /* ignore */ }
+                    }
+                    set((s) => ({
+                        qrSession: s.qrSession && s.qrSession.key === key ? { ...s.qrSession, status: 'confirmed' } : s.qrSession,
+                    }));
+                    safeSet(STORAGE_KEYS.loginPromptSeen, '1');
+                    await get().refreshLoginVerification(platform);
+                    if (seq === qrSessionSeq) {
+                        set({ loginOpen: false, loginStep: 1, loginPreferred: null, qrStatus: 'waiting' });
+                        get().pushToast(`已登录 ${PLATFORMS[platform].name}（凭据仅保存在本机浏览器）`);
+                    }
+                }
+            } catch {
+                // 单次轮询网络失败不中断状态机，等待下一轮
+            }
+        };
+        void tick();
+        qrTimer = window.setInterval(() => { void tick(); }, 2000);
+    };
+
+    const doResolveAndPlay = async (song: PickUpSong, token: number, startPosSec = 0) => {
+        set({ isLoadingTrack: true, lyricStatus: 'loading' });
+        let lyricData: LyricData | null = null;
+        try {
+            const result = await pickupDataService.resolvePlayback(song, mapQualityToBackend(get().quality));
+            // 用户已经切了别的歌，丢弃迟到结果
+            if (token !== playTokenSeq) return;
+            if (!result || !result.ok || !result.url) {
+                // ④ 拿不到完整流：明确提示需会员/无版权，绝不静默换歌
+                getPickupAudioEngine().stopAndClear();
+                syncFoliaPlayerState(false);
+                set({
+                    isPlaying: false,
+                    isLoadingTrack: false,
+                    positionSec: 0,
+                    lyricStatus: 'empty',
+                    vipNotice: {
+                        song,
+                        platform: song.originSrc,
+                        title: result?.vip ? 'VIP 会员曲 · 当前暂无完整播放权益' : '暂无版权 · 暂不可在线播放',
+                        message: result?.message || '这首歌暂未开放完整播放权益。',
+                        detail: result?.detail || '不会自动换成翻唱或其他版本。',
+                    },
+                });
+                return;
+            }
+
+            // 歌词解析：parserCore 解析胜出播放源的歌词；为空则用 crossSource 跨源兜底
+            const lyricMod = await import('./pickupLyrics');
+            lyricData = lyricMod.parseLyricPayload(result.lyric);
+            if (!lyricData) {
+                lyricData = await pickupDataService.resolveLyric(song, result.lyricRef).then((l) => lyricMod.parseLyricPayload(l)).catch(() => null);
+            }
+            if (!lyricData && token === playTokenSeq) {
+                lyricData = await lyricMod.fetchCrossSourceFallbackLyric(song);
+            }
+
+            if (token !== playTokenSeq) return;
+            const updatedSong: PickUpSong = {
+                ...song,
+                playSrc: result.playSrc || song.originSrc,
+                coverUrl: song.coverUrl || undefined,
+            };
+            const queue = get().queue.map((q) => (q.uid === song.uid ? updatedSong : q));
+            const curIdx = queue.findIndex((q) => q.uid === song.uid);
+            set({
+                queue,
+                currentUid: song.uid,
+                currentSongId: updatedSong.id,
+                currentQueueIndex: curIdx >= 0 ? curIdx : get().currentQueueIndex,
+                lyricData,
+                lyricStatus: lyricData ? 'ready' : 'empty',
+                isLoadingTrack: false,
+            });
+            if (result.switched && updatedSong.playSrc) {
+                get().pushToast(`已切换来源：${PLATFORMS[updatedSong.playSrc]?.name || updatedSong.playSrc}（歌词已跟随）`);
+            }
+
+            const engine = getPickupAudioEngine();
+            engine.setLoop(get().loopMode === 'one');
+            engine.loadSource(result.url, true);
+            if (startPosSec > 0) engine.seek(startPosSec);
+        } catch (err) {
+            if (token !== playTokenSeq) return;
+            getPickupAudioEngine().stopAndClear();
+            syncFoliaPlayerState(false);
+            set({
+                isPlaying: false,
+                isLoadingTrack: false,
+                lyricStatus: 'error',
+                vipNotice: {
+                    song,
+                    platform: song.originSrc,
+                    title: '取流请求异常',
+                    message: err instanceof Error ? err.message : '网络请求失败，请稍后重试',
+                    detail: '不会静默换歌或拿其他版本顶替。',
+                },
+            });
+        }
+    };
+
     return {
         theme: readInitialTheme(),
         route: initialRoute(),
         history: [],
         searchInput: initialRoute().name === 'search' ? (initialRoute() as { kw: string }).kw : '',
-        exploreCat: '推荐',
-        platform: readInitialPlatform(),
-        loggedPlatforms: (() => { const p = readInitialPlatform(); return p ? [p] : []; })(),
-        likedIds: initialLiked(),
+        exploreCat: params.get('cat') || '推荐',
+        platform: initialPlat,
+        loggedPlatforms: getLocalLoggedPlatforms(),
+        verifiedPlatforms: [],
+        profiles: pickupDataService.getStoredProfiles(),
+
+        likedIds: localLikedIds(initialSongs),
+        likedSongs: initialSongs,
         collectedPlaylists: readJson<Record<string, boolean>>(STORAGE_KEYS.collectedPlaylists, {}),
+        collectedItems: readJson<Record<string, PickUpPlaylist>>(STORAGE_KEYS.collectedItems, {}),
 
-        playerOpen: flags.playerOpen,
-        immersiveOpen: flags.immersiveOpen,
+        playerOpen: overlay === 'player' || overlay === 'immersive',
+        immersiveOpen: overlay === 'immersive',
         queueOpen: false,
-        loginOpen: flags.loginOpen,
-        loginStep: flags.loginStep,
-        loginPreferred: flags.loginPreferred,
+        loginOpen: flagsLogin,
+        loginStep: (overlay === 'loginStep2' ? 2 : 1) as 1 | 2,
+        loginPreferred: (['netease', 'qq', 'kugou', 'bodian'].includes(String(params.get('plat'))) ? params.get('plat') : null) as PlatformId | null,
         qrStatus: 'waiting',
-        shotMode: new URLSearchParams(window.location.search).get('shot') === '1',
+        qrSession: null,
+        qrChecking: false,
+        shotMode: params.get('shot') === '1',
 
-        queue: getPlaylistSongs('p1'),
-        currentSongId: initialSong.id,
-        currentQueueIndex: 0,
-        currentPlaylistName: '每日推荐',
-        isPlaying: true,
-        positionSec: 65,
-        durationSec: initialSong.sec,
+        queue: [],
+        currentSongId: 0,
+        currentQueueIndex: -1,
+        currentPlaylistName: '静听此刻',
+        currentUid: '',
+        isPlaying: false,
+        isLoadingTrack: false,
+        positionSec: 0,
+        durationSec: 0,
         quality: 'SQ',
         loopMode: 'all',
         volume: 72,
         lyricsFontLarge: false,
+
+        lyricData: null,
+        activeLineIndex: -1,
+        lyricStatus: 'idle',
+
+        homeData: null,
+        homeLoading: false,
+        homeError: '',
+        exploreData: [],
+        exploreLoading: false,
+        chartsData: [],
+        chartsPreviews: [],
+        chartsLoading: false,
+        playlistCache: {},
+        playlistLoading: false,
+        playlistError: '',
+        libraryData: null,
+        libraryLoading: false,
+
+        searchResult: null,
+        searchLoading: false,
+        searchError: '',
 
         toasts: [],
         vipNotice: null,
 
         setTheme: (t, opts) => {
             set({ theme: t });
-            if (opts?.silent) {
-                // URL theme= 参数按 §7.6 不覆盖本地偏好
-            } else {
+            if (!opts?.silent) {
                 safeSet(STORAGE_KEYS.theme, t);
                 if (!get().shotMode) get().pushToast(`已切换为${t === 'dark' ? '深色' : '浅色'}主题`);
             }
@@ -236,112 +543,345 @@ export const usePickUpStore = create<PickUpStoreState>((set, get) => {
         navigate: (r) => {
             const s = get();
             set({ route: r, history: [...s.history.slice(-19), s.route] });
-            if (r.name === 'search') set({ searchInput: r.kw });
+            if (r.name === 'search') {
+                set({ searchInput: r.kw });
+                void get().runSearch(r.kw, r.tab || 'song');
+            } else if (r.name === 'explore') {
+                set({ exploreCat: r.cat || '推荐' });
+                void get().loadExplore();
+            } else if (r.name === 'charts') {
+                void get().loadCharts();
+            } else if (r.name === 'playlist') {
+                void get().loadPlaylistDetail(r.pid);
+            } else if (r.name === 'library') {
+                void get().loadLibrary();
+            } else if (r.name === 'home') {
+                if (!s.homeData || s.homeData.source !== (s.platform || 'netease')) void get().loadHome();
+            }
         },
         goBack: () => {
             const h = get().history;
-            if (h.length === 0) { set({ route: { name: 'home' } }); return; }
+            if (!h.length) {
+                set({ route: { name: 'home' } });
+                return;
+            }
             const prev = h[h.length - 1];
             set({ route: prev, history: h.slice(0, -1) });
+            if (prev.name === 'playlist') void get().loadPlaylistDetail(prev.pid);
         },
         setSearchInput: (s) => set({ searchInput: s }),
-        setExploreCat: (cat) => set({ exploreCat: cat, route: { name: 'explore', cat } }),
-        doSearch: (kw, tab = 'song') => {
+        setExploreCat: (cat) => {
+            set({ exploreCat: cat, route: { name: 'explore', cat } });
+            void get().loadExplore();
+        },
+        doSearch: (kw, tab) => {
             const s = get();
-            const word = (typeof kw === 'string' ? kw : s.searchInput).trim() || '周杰伦';
-            set({ searchInput: word, route: { name: 'search', kw: word, tab } });
+            const word = (typeof kw === 'string' ? kw : s.searchInput).trim();
+            if (!word) return;
+            const effTab = tab || (s.route.name === 'search' ? (s.route.tab || 'song') : 'song');
+            set({ searchInput: word, route: { name: 'search', kw: word, tab: effTab } });
+            void get().runSearch(word, effTab);
         },
         openPlaylist: (pid) => get().navigate({ name: 'playlist', pid }),
-        openLibraryLiked: () => get().navigate({ name: 'library', focusLiked: true }),
-
-        openLogin: (prefer = null) => set({ loginOpen: true, loginStep: 1, loginPreferred: prefer, qrStatus: 'waiting' }),
-        closeLogin: (remember = true) => {
-            if (remember) safeSet(STORAGE_KEYS.loginPromptSeen, '1');
-            set({ loginOpen: false, loginStep: 1, loginPreferred: null });
+        openLibraryLiked: () => {
+            get().navigate({ name: 'library' });
+            set({ route: { name: 'library', focusLiked: true } });
         },
-        choosePlatformForQr: (p) => set({ loginStep: 2, loginPreferred: p, qrStatus: 'waiting' }),
-        backToPlatSelect: () => set({ loginStep: 1, qrStatus: 'waiting' }),
+
+        openLogin: (prefer = null) => {
+            clearQrTimer();
+            qrSessionSeq++;
+            set({ loginOpen: true, loginStep: 1, loginPreferred: prefer, qrStatus: 'waiting', qrSession: null });
+            if (prefer && params.get('overlay') === 'loginStep2') {
+                get().choosePlatformForQr(prefer);
+            }
+        },
+        closeLogin: (remember = true) => {
+            clearQrTimer();
+            qrSessionSeq++;
+            if (remember) safeSet(STORAGE_KEYS.loginPromptSeen, '1');
+            set({ loginOpen: false, loginStep: 1, loginPreferred: null, qrStatus: 'waiting', qrSession: null });
+        },
+        choosePlatformForQr: (p) => {
+            clearQrTimer();
+            const seq = ++qrSessionSeq;
+            set({ loginStep: 2, loginPreferred: p, qrStatus: 'waiting', qrSession: { platform: p, key: '', qrImg: '', appHint: PLATFORMS[p].qrAppHint, status: 'loading' } });
+            pickupDataService.startQr(p).then((r) => {
+                if (seq !== qrSessionSeq || get().loginPreferred !== p) return;
+                if (!r || !r.ok || !r.key || !r.qrImg) {
+                    set((s) => ({ qrSession: s.qrSession ? { ...s.qrSession, status: 'error', error: r?.message || '获取二维码失败，请点重试' } : s.qrSession }));
+                    return;
+                }
+                set((s) => ({ qrSession: s.qrSession && s.qrSession.platform === p ? { ...s.qrSession, key: r.key!, qrImg: r.qrImg!, status: 'waiting', appHint: r.appHint || PLATFORMS[p].qrAppHint } : s.qrSession }));
+                startQrPolling(p, r.key);
+            }).catch(() => {
+                if (seq === qrSessionSeq) {
+                    set((s) => ({ qrSession: s.qrSession ? { ...s.qrSession, status: 'error', error: '网络请求失败，请点击重试' } : s.qrSession }));
+                }
+            });
+        },
+        backToPlatSelect: () => {
+            clearQrTimer();
+            qrSessionSeq++;
+            set({ loginStep: 1, qrStatus: 'waiting', qrSession: null });
+        },
         skipLogin: () => {
+            clearQrTimer();
+            qrSessionSeq++;
             safeSet(STORAGE_KEYS.loginPromptSeen, '1');
-            set({ loginOpen: false, loginStep: 1, loginPreferred: null });
+            set({ loginOpen: false, loginStep: 1, loginPreferred: null, qrSession: null });
         },
         confirmPreviewLogin: (p) => {
-            const s = get();
-            safeSet(STORAGE_KEYS.loginPromptSeen, '1');
-            safeSet(STORAGE_KEYS.activeProvider, p);
-            // 预留 localStorage 凭据键位（§12.2），第一段不写真实平台 Cookie；真实凭据只进本浏览器。
-            if (!safeGet(`online_provider:${p}:preview_bound`)) safeSet(`online_provider:${p}:preview_bound`, String(Date.now()));
-            const logged = Array.from(new Set([...s.loggedPlatforms, p]));
-            set({
-                platform: p,
-                loggedPlatforms: logged,
-                loginOpen: false,
-                loginStep: 1,
-                loginPreferred: null,
-                qrStatus: 'waiting',
-            });
-            if (!s.shotMode) get().pushToast(`已登录 ${p === 'netease' ? '网易云音乐' : p === 'qq' ? 'QQ音乐' : p === 'kugou' ? '酷狗音乐' : '波点音乐'}（预览态，仅保存在本机浏览器）`);
+            // 第二段禁用假登录：入口转到真实扫码第二步
+            get().choosePlatformForQr(p);
         },
         previewPlatformContent: (p) => {
+            // 切换首页内容归属（只允许切到本浏览器已登录的平台；切 '' 回未登录公共归属）
             const s = get();
-            if (p) safeSet(STORAGE_KEYS.activeProvider, p);
-            else safeRemove(STORAGE_KEYS.activeProvider);
-            set({ platform: p, loggedPlatforms: p && !s.loggedPlatforms.includes(p) ? [...s.loggedPlatforms, p] : s.loggedPlatforms });
-            if (!s.shotMode) get().pushToast(p ? `首页内容归属已切换预览：${p}` : '已切换为未登录状态');
+            if (p && !s.verifiedPlatforms.includes(p) && !s.loggedPlatforms.includes(p)) {
+                get().pushToast(`请先扫码登录 ${PLATFORMS[p].name}`);
+                get().openLogin(p);
+                return;
+            }
+            writeActiveProviderLocal(p);
+            set({ platform: p });
+            void get().loadHome(true);
+            void get().loadLibrary();
+            get().pushToast(p ? `首页已切换为${PLATFORMS[p].name}` : '已切回未登录首页');
+        },
+        logoutOnePlatform: async (p) => {
+            await pickupDataService.logoutPlatform(p);
+            const localLogged = getLocalLoggedPlatforms();
+            const verified = get().verifiedPlatforms.filter((x) => x !== p);
+            const nextPlatform: PlatformId | '' = get().platform === p ? '' : get().platform;
+            if (get().platform === p) {
+                const otherVerified = verified[0] || '';
+                writeActiveProviderLocal(otherVerified);
+                set({ platform: otherVerified });
+            }
+            set({ loggedPlatforms: localLogged, verifiedPlatforms: verified, libraryData: null });
+            void get().loadHome(true);
+            get().pushToast(`已退出 ${PLATFORMS[p].name}（本机凭据已清除）`);
         },
         clearLocalAuthData: () => {
-            try {
-                Object.keys(localStorage).forEach(k => {
-                    if (k.startsWith('online_provider:') || k === STORAGE_KEYS.activeProvider || k === STORAGE_KEYS.loginPromptSeen || k === STORAGE_KEYS.likedIds || k === STORAGE_KEYS.collectedPlaylists || k.startsWith('pickup_local_preview_session:')) {
-                        localStorage.removeItem(k);
-                    }
-                });
-            } catch { /* ignore */ }
-            set({ platform: '', loggedPlatforms: [], likedIds: [], collectedPlaylists: {} });
-            if (!get().shotMode) get().pushToast('已清除本机浏览器中的令牌、Cookie、歌单缓存与收藏缓存');
+            clearQrTimer();
+            qrSessionSeq++;
+            void pickupDataService.clearAllLocalAuth();
+            writeActiveProviderLocal('');
+            set({
+                platform: '',
+                loggedPlatforms: [],
+                verifiedPlatforms: [],
+                profiles: {},
+                libraryData: null,
+                likedIds: [],
+                likedSongs: [],
+                collectedPlaylists: {},
+                collectedItems: {},
+                qrSession: null,
+            });
+            safeRemove(STORAGE_KEYS.likedIds);
+            safeRemove(STORAGE_KEYS.likedSongs);
+            safeRemove(STORAGE_KEYS.collectedPlaylists);
+            safeRemove(STORAGE_KEYS.collectedItems);
+            void get().loadHome(true);
+            get().pushToast('已清除本机浏览器中的登录凭据与账号缓存');
+        },
+        refreshLoginVerification: async (makeActive) => {
+            const localLogged = getLocalLoggedPlatforms();
+            set({ loggedPlatforms: localLogged });
+            if (!localLogged.length) {
+                writeActiveProviderLocal('');
+                set({ platform: '', verifiedPlatforms: [], profiles: {} });
+                void get().loadHome(true);
+                return;
+            }
+            const { verified, profiles } = await pickupDataService.verifyAllLocalLogins();
+            const currentPlatform = get().platform;
+            const nextActive: PlatformId | '' = makeActive !== undefined
+                ? makeActive
+                : (currentPlatform && verified.includes(currentPlatform) ? currentPlatform : (verified[0] || ''));
+            writeActiveProviderLocal(nextActive);
+            set({ verifiedPlatforms: verified, loggedPlatforms: localLogged, profiles: { ...get().profiles, ...profiles }, platform: nextActive });
+            void get().loadHome(true);
         },
 
         toggleLike: (id) => {
             const s = get();
             const has = s.likedIds.includes(id);
-            const next = has ? s.likedIds.filter(x => x !== id) : [...s.likedIds, id];
-            safeSet(STORAGE_KEYS.likedIds, JSON.stringify(next));
-            set({ likedIds: next });
-            if (!s.shotMode) get().pushToast(has ? '已取消喜欢' : '已加入「我喜欢的音乐」（保存于本机浏览器）');
+            let nextSongs = s.likedSongs;
+            if (!has) {
+                // 若收藏的是当前队列里的歌，把完整曲目对象存进本机喜欢列表
+                const found = s.queue.find((x) => x.id === id) || Object.values(s.playlistCache).flatMap((x) => x.tracks).find((x) => x.id === id);
+                if (found && !nextSongs.some((x) => x.id === id)) nextSongs = [found, ...nextSongs];
+            } else {
+                nextSongs = nextSongs.filter((x) => x.id !== id);
+            }
+            const nextIds = has ? s.likedIds.filter((x) => x !== id) : Array.from(new Set([...s.likedIds, id]));
+            safeSet(STORAGE_KEYS.likedIds, JSON.stringify(nextIds));
+            safeSet(STORAGE_KEYS.likedSongs, JSON.stringify(nextSongs));
+            set({ likedIds: nextIds, likedSongs: nextSongs });
+            if (!s.shotMode) get().pushToast(has ? '已取消喜欢（仅存本机浏览器）' : '已加入「我喜欢的音乐」（仅存本机浏览器）');
         },
         toggleCollectPlaylist: (pid) => {
             const s = get();
             const next = { ...s.collectedPlaylists, [pid]: !s.collectedPlaylists[pid] };
+            const items = { ...s.collectedItems };
+            const meta = s.playlistCache[pid]?.meta
+                || s.homeData?.recommend.find((p) => p.id === pid)
+                || s.exploreData.find((p) => p.id === pid)
+                || s.chartsData.find((p) => p.id === pid);
+            if (next[pid]) {
+                if (meta) items[pid] = meta;
+            } else {
+                delete items[pid];
+            }
             safeSet(STORAGE_KEYS.collectedPlaylists, JSON.stringify(next));
-            set({ collectedPlaylists: next });
+            safeSet(STORAGE_KEYS.collectedItems, JSON.stringify(items));
+            set({ collectedPlaylists: next, collectedItems: items });
             if (!s.shotMode) get().pushToast(next[pid] ? '已加入「我收藏的歌单」（存于本机浏览器）' : '已取消收藏歌单');
+        },
+        isLikedSong: (song) => get().likedIds.includes(song.id),
+
+        loadHome: async (force = false) => {
+            const seq = ++homeTokenSeq;
+            const s = get();
+            const plat = s.platform && s.verifiedPlatforms.includes(s.platform) ? s.platform : '';
+            set({ homeLoading: true, homeError: '' });
+            try {
+                const uid = (plat && s.profiles[plat]?.id) || '';
+                const { data } = await pickupDataService.getHome(plat, plat ? [plat] : [], uid, force);
+                if (seq !== homeTokenSeq) return;
+                set({ homeData: data, homeLoading: false });
+            } catch (e) {
+                if (seq !== homeTokenSeq) return;
+                // 有旧缓存先留着展示，否则如实报加载失败
+                set((st) => ({ homeLoading: false, homeError: st.homeData ? '' : (e instanceof Error ? e.message : '首页加载失败，请重试') }));
+            }
+        },
+        loadExplore: async () => {
+            const s = get();
+            const plat = s.platform && s.verifiedPlatforms.includes(s.platform) ? s.platform : '';
+            const cat = s.exploreCat || '推荐';
+            set({ exploreLoading: true });
+            try {
+                const list = await pickupDataService.getExplore(cat, plat, plat ? [plat] : []);
+                if (get().exploreCat === cat) set({ exploreData: list, exploreLoading: false });
+            } catch {
+                set({ exploreLoading: false });
+            }
+        },
+        loadCharts: async () => {
+            const s = get();
+            const plat = s.platform && s.verifiedPlatforms.includes(s.platform) ? s.platform : '';
+            set({ chartsLoading: true });
+            try {
+                const r = await pickupDataService.getCharts(plat, plat ? [plat] : []);
+                set({ chartsData: r.charts, chartsPreviews: r.previews, chartsLoading: false });
+            } catch {
+                set({ chartsLoading: false });
+            }
+        },
+        loadPlaylistDetail: async (pid, force = false) => {
+            if (!pid) return;
+            if (!force && get().playlistCache[pid]) {
+                set({ playlistLoading: false, playlistError: '' });
+                return;
+            }
+            set({ playlistLoading: true, playlistError: '' });
+            try {
+                const detail = await pickupDataService.getPlaylistDetail(pid);
+                set((s) => ({
+                    playlistCache: { ...s.playlistCache, [pid]: detail },
+                    playlistLoading: false,
+                }));
+            } catch (e) {
+                set({ playlistLoading: false, playlistError: e instanceof Error ? e.message : '歌单加载失败' });
+            }
+        },
+        loadLibrary: async () => {
+            const p = get().platform;
+            if (!p || (!get().verifiedPlatforms.includes(p) && !get().loggedPlatforms.includes(p))) {
+                set({ libraryData: null, libraryLoading: false });
+                return;
+            }
+            set({ libraryLoading: true });
+            try {
+                const d = await pickupDataService.getLibrary(p);
+                set({ libraryData: { ...d, profile: d.profile as ProfileInfo | null }, libraryLoading: false });
+                if (d.profile) {
+                    set((s) => ({ profiles: { ...s.profiles, [p]: d.profile as ProfileInfo } }));
+                }
+                if (d.expired) {
+                    // 凭据失效：只从 verified 移除，不直接弹窗骚扰
+                    set((s) => ({
+                        verifiedPlatforms: s.verifiedPlatforms.filter((x) => x !== p),
+                        platform: s.platform === p ? '' : s.platform,
+                    }));
+                    writeActiveProviderLocal(get().platform);
+                }
+            } catch {
+                set({ libraryLoading: false });
+            }
+        },
+        runSearch: async (kw, tab) => {
+            const word = String(kw || '').trim();
+            if (!word) return;
+            const seq = ++searchTokenSeq;
+            set({ searchLoading: true, searchError: '' });
+            try {
+                if (tab === 'song') {
+                    const r = await pickupDataService.searchSongs(word);
+                    if (seq !== searchTokenSeq) return;
+                    set({ searchResult: { kw: word, tab, songs: r.items, playlists: [], albums: [], platforms: r.platforms }, searchLoading: false });
+                } else if (tab === 'playlist') {
+                    const list = await pickupDataService.searchPlaylists(word);
+                    if (seq !== searchTokenSeq) return;
+                    set({ searchResult: { kw: word, tab, songs: [], playlists: list, albums: [], platforms: [] }, searchLoading: false });
+                } else {
+                    const list = await pickupDataService.searchAlbums(word);
+                    if (seq !== searchTokenSeq) return;
+                    set({ searchResult: { kw: word, tab, songs: [], playlists: [], albums: list, platforms: [] }, searchLoading: false });
+                }
+            } catch (e) {
+                if (seq !== searchTokenSeq) return;
+                set({ searchLoading: false, searchError: e instanceof Error ? e.message : '搜索失败' });
+            }
         },
 
         playSongAt: (song, list, openPage = false, playlistName) => {
+            if (!song || !song.title) return;
             const s = get();
-            const queue = list && list.length ? list : [song];
-            let idx = queue.findIndex(x => x.id === song.id);
-            if (idx < 0) { queue.unshift(song); idx = 0; }
-            // 第一段占位：VIP 未登录时弹琥珀金权益提示卡，同时播放 30s 试听预览演示（不触网）
-            if (song.tag === 'vip' && !s.platform) {
-                set({ vipNotice: { song, platform: song.originSrc } });
-            } else {
-                set({ vipNotice: null });
+            const queue = (list && list.length ? list : [song]).map((x) => ({ ...x }));
+            let idx = queue.findIndex((x) => x.uid === song.uid);
+            if (idx < 0) {
+                queue.unshift({ ...song });
+                idx = 0;
             }
+            const token = ++playTokenSeq;
             set({
+                vipNotice: null,
                 queue,
                 currentSongId: song.id,
+                currentUid: song.uid,
                 currentQueueIndex: idx,
                 currentPlaylistName: playlistName || s.currentPlaylistName || '正在播放',
-                durationSec: song.sec,
+                durationSec: song.sec || 0,
                 positionSec: 0,
                 isPlaying: true,
+                lyricData: null,
+                activeLineIndex: -1,
                 ...(openPage ? { playerOpen: true, immersiveOpen: false } : {}),
             });
+            syncFoliaPlayerState(true);
+            void doResolveAndPlay(song, token);
         },
         playSongs: (list, shuffle = false) => {
-            if (!list.length) return;
-            const arr = list.map(x => ({ ...x }));
+            if (!list || !list.length) {
+                get().pushToast('该歌单暂无曲目');
+                return;
+            }
+            const arr = list.map((x) => ({ ...x }));
             if (shuffle) {
                 for (let i = arr.length - 1; i > 0; i--) {
                     const j = Math.floor(Math.random() * (i + 1));
@@ -350,34 +890,70 @@ export const usePickUpStore = create<PickUpStoreState>((set, get) => {
             }
             get().playSongAt(arr[0], arr, false);
         },
-        togglePlay: () => set({ isPlaying: !get().isPlaying }),
+        togglePlay: () => {
+            const engine = getPickupAudioEngine();
+            if (!get().currentUid || !engine.el.getAttribute('src')) {
+                // 尚未播放任何歌：播放当前首页热歌第一首
+                const hot = get().homeData?.hotSongs || get().homeData?.newSongs || [];
+                if (hot.length) get().playSongs(hot);
+                else get().pushToast('请先点选一首歌曲');
+                return;
+            }
+            if (engine.el.paused || engine.el.ended) {
+                void engine.tryPlay().then((ok) => {
+                    if (!ok && get().isLoadingTrack === false) {
+                        const s = get();
+                        const cur = s.queue[s.currentQueueIndex];
+                        if (cur) void doResolveAndPlay(cur, ++playTokenSeq, engine.getCurrentTime());
+                    }
+                });
+            } else {
+                engine.pause();
+            }
+        },
         nextSong: () => {
             const s = get();
             if (!s.queue.length) return;
-            const nextIdx = s.loopMode === 'one' ? s.currentQueueIndex : (s.currentQueueIndex + 1) % s.queue.length;
+            let nextIdx: number;
+            if (s.loopMode === 'one') nextIdx = s.currentQueueIndex;
+            else if (s.loopMode === 'off') nextIdx = Math.floor(Math.random() * s.queue.length);
+            else nextIdx = (s.currentQueueIndex + 1) % s.queue.length;
             const next = s.queue[nextIdx];
-            set({ currentQueueIndex: nextIdx, currentSongId: next.id, durationSec: next.sec, positionSec: 0, isPlaying: true });
+            if (!next) return;
+            get().playSongAt(next, s.queue, false, s.currentPlaylistName);
         },
         prevSong: () => {
             const s = get();
             if (!s.queue.length) return;
-            if (s.positionSec > 3) { set({ positionSec: 0 }); return; }
-            const prevIdx = (s.currentQueueIndex - 1 + s.queue.length) % s.queue.length;
+            if (enginePos() > 3) {
+                get().seekTo(0);
+                return;
+            }
+            const prevIdx = s.loopMode === 'off' ? Math.floor(Math.random() * s.queue.length) : (s.currentQueueIndex - 1 + s.queue.length) % s.queue.length;
             const prev = s.queue[prevIdx];
-            set({ currentQueueIndex: prevIdx, currentSongId: prev.id, durationSec: prev.sec, positionSec: 0, isPlaying: true });
+            if (prev) get().playSongAt(prev, s.queue, false, s.currentPlaylistName);
         },
-        seekTo: (sec) => set({ positionSec: Math.max(0, Math.min(get().durationSec || 1, sec)) }),
-        setVolume: (v) => set({ volume: Math.max(0, Math.min(100, Math.round(v))) }),
-        toggleMute: () => set({ volume: get().volume === 0 ? 72 : 0 }),
+        seekTo: (sec) => {
+            const clamped = Math.max(0, Math.min(get().durationSec || sec || 0, sec));
+            getPickupAudioEngine().seek(clamped);
+            set({ positionSec: clamped });
+        },
+        setVolume: (v) => {
+            const val = Math.max(0, Math.min(100, Math.round(v)));
+            getPickupAudioEngine().setVolumePercent(val);
+            syncFoliaVolume(val);
+            set({ volume: val });
+        },
+        toggleMute: () => get().setVolume(get().volume === 0 ? 72 : 0),
         cycleQuality: () => {
-            const order = ['SQ', 'Hi-Res', '标准'];
-            const next = order[(order.indexOf(get().quality) + 1) % order.length];
+            const next = qualityLabelToNext(get().quality);
             set({ quality: next });
-            if (!get().shotMode) get().pushToast(`音质已切换为 ${next}`);
+            get().pushToast(`音质已切换为 ${next}${next !== '标准' ? '（按实际可用音质播放）' : ''}`);
         },
         cycleLoopMode: () => {
             const order: Array<'all' | 'one' | 'off'> = ['all', 'one', 'off'];
             const next = order[(order.indexOf(get().loopMode) + 1) % order.length];
+            getPickupAudioEngine().setLoop(next === 'one');
             set({ loopMode: next });
             const label = next === 'all' ? '列表循环' : next === 'one' ? '单曲循环' : '随机播放';
             if (!get().shotMode) get().pushToast(`播放模式：${label}`);
@@ -385,13 +961,12 @@ export const usePickUpStore = create<PickUpStoreState>((set, get) => {
 
         openPlayer: () => set({ playerOpen: true, immersiveOpen: false }),
         closePlayer: () => {
-            const fs = typeof document !== 'undefined' ? document.fullscreenElement : null;
-            if (fs && document.exitFullscreen) void document.exitFullscreen().catch(() => {});
+            if (typeof document !== 'undefined' && document.fullscreenElement && document.exitFullscreen) {
+                void document.exitFullscreen().catch(() => {});
+            }
             set({ playerOpen: false, immersiveOpen: false, queueOpen: false });
         },
-        openImmersive: () => {
-            set({ playerOpen: true, immersiveOpen: true, queueOpen: false });
-        },
+        openImmersive: () => set({ playerOpen: true, immersiveOpen: true, queueOpen: false }),
         closeImmersive: () => {
             if (typeof document !== 'undefined' && document.fullscreenElement && document.exitFullscreen) {
                 void document.exitFullscreen().catch(() => {});
@@ -402,19 +977,18 @@ export const usePickUpStore = create<PickUpStoreState>((set, get) => {
         playFromQueue: (index) => {
             const s = get();
             const song = s.queue[index];
-            if (!song) return;
-            set({ currentQueueIndex: index, currentSongId: song.id, durationSec: song.sec, positionSec: 0, isPlaying: true });
+            if (song) get().playSongAt(song, s.queue, false, s.currentPlaylistName);
         },
         shuffleQueue: () => {
             const s = get();
+            if (s.queue.length <= 1) return;
             const cur = s.queue[s.currentQueueIndex];
             const rest = s.queue.filter((_, i) => i !== s.currentQueueIndex);
             for (let i = rest.length - 1; i > 0; i--) {
                 const j = Math.floor(Math.random() * (i + 1));
                 [rest[i], rest[j]] = [rest[j], rest[i]];
             }
-            const next = cur ? [cur, ...rest] : rest;
-            set({ queue: next, currentQueueIndex: 0 });
+            set({ queue: cur ? [cur, ...rest] : rest, currentQueueIndex: cur ? 0 : -1 });
         },
         clearQueue: () => {
             const s = get();
@@ -424,15 +998,80 @@ export const usePickUpStore = create<PickUpStoreState>((set, get) => {
         toggleLyricFontSize: () => set({ lyricsFontLarge: !get().lyricsFontLarge }),
 
         pushToast: (text) => {
-            if (get().shotMode) return;
+            if (get().shotMode || !text) return;
             const id = toastSeq++;
-            set(s => ({ toasts: [...s.toasts.filter(t => t.text !== text).slice(-1), { id, text }] }));
-            window.setTimeout(() => get().dismissToast(id), 2600);
+            set((s) => ({ toasts: [...s.toasts.filter((t) => t.text !== text).slice(-2), { id, text }] }));
+            window.setTimeout(() => get().dismissToast(id), 2800);
         },
-        dismissToast: (id) => set(s => ({ toasts: s.toasts.filter(t => t.id !== id) })),
+        dismissToast: (id) => set((s) => ({ toasts: s.toasts.filter((t) => t.id !== id) })),
         dismissVipNotice: () => set({ vipNotice: null }),
+
+        __bindAudioEngine: () => {
+            if (engineBound) return;
+            engineBound = true;
+            const engine = getPickupAudioEngine();
+            engine.setHandlers({
+                onPlayStateChange: (playing) => {
+                    if (get().isPlaying !== playing) set({ isPlaying: playing });
+                    syncFoliaPlayerState(playing);
+                },
+                onLoadedMetadata: (dur) => {
+                    if (dur > 0) set({ durationSec: dur });
+                },
+                onTimeUpdate: (pos, dur) => {
+                    set((s) => ({
+                        positionSec: pos,
+                        durationSec: dur > 0 ? dur : s.durationSec,
+                    }));
+                },
+                onEnded: () => {
+                    const s = get();
+                    if (s.loopMode === 'one') {
+                        engine.seek(0);
+                        void engine.tryPlay();
+                        return;
+                    }
+                    if (s.queue.length > 1) {
+                        s.nextSong();
+                    } else {
+                        set({ isPlaying: false, positionSec: 0 });
+                        syncFoliaPlayerState(false);
+                    }
+                },
+                onError: () => {
+                    const s = get();
+                    // 播放流中途失败：如实告知，不切别的歌顶替
+                    const cur = s.queue[s.currentQueueIndex];
+                    if (cur && s.currentUid) {
+                        set({ isPlaying: false, isLoadingTrack: false });
+                        get().pushToast('当前音频流加载失败，可点击播放重试');
+                    }
+                },
+            });
+        },
+        __setLyricsState: (data, idx, status) => set({ lyricData: data, activeLineIndex: idx, lyricStatus: status }),
+        __setActiveLineIndex: (idx) => {
+            if (get().activeLineIndex !== idx) set({ activeLineIndex: idx });
+        },
     };
 });
 
-export const selectCurrentSong = (s: PickUpStoreState): PickUpSong =>
-    s.queue[s.currentQueueIndex] ?? s.queue.find(x => x.id === s.currentSongId) ?? SONG_POOL[0];
+function enginePos(): number {
+    return getPickupAudioEngine().getCurrentTime();
+}
+
+export const selectCurrentSong = (s: PickUpStoreState): PickUpSong => {
+    const idx = s.currentQueueIndex;
+    if (idx >= 0 && idx < s.queue.length) {
+        const inQueue = s.queue[idx];
+        if (inQueue) return inQueue;
+    }
+    if (s.currentUid) {
+        const byUid = s.queue.find((x) => x.uid === s.currentUid);
+        if (byUid) return byUid;
+    }
+    return defaultEmptySong();
+};
+
+export const getFallbackMeta = fallbackPlaylistMeta;
+export { PLATFORMS };

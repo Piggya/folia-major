@@ -1,5 +1,5 @@
 // src/components/pickup/pickupTypes.ts
-// PickUp 新壳的页面路由、平台、歌单与曲目视图模型。
+// PickUp 新壳的页面路由、平台、歌单与曲目视图模型（第二段：接真实数据）。
 
 export type PlatformId = 'netease' | 'qq' | 'kugou' | 'bodian';
 
@@ -15,8 +15,22 @@ export type SearchTab = 'song' | 'playlist' | 'album';
 
 export type SongTag = 'vip' | 'try' | '';
 
+/** 跨源候选信息（用于四段取流①②与歌词跟随实际播放源；不含任何凭据）。 */
+export interface PickUpSongSource {
+    platform: PlatformId;
+    originSrc?: PlatformId;
+    mediaId: string;
+    albumId?: string;
+    albumAudioId?: string;
+    account?: boolean;
+    restricted?: boolean;
+}
+
 export interface PickUpSong {
+    /** 数字稳定 id（用于 React key 与喜欢列表兼容展示），由 stableNumericId(key) 生成。 */
     id: number;
+    /** 稳定字符串键（形如 ne:123 / qq:abc / kg:HASH / bd:123 / 搜索结果去重键）。 */
+    uid: string;
     title: string;
     artist: string;
     album: string;
@@ -24,10 +38,18 @@ export interface PickUpSong {
     sec: number;
     tag: SongTag;
     cover: number;
+    coverUrl?: string;
     originSrc: PlatformId;
     playSrc?: PlatformId | '';
     pop?: boolean;
     baseTitle?: string;
+    mediaId?: string;
+    albumId?: string;
+    albumAudioId?: string;
+    restricted?: boolean;
+    preview?: boolean;
+    sources?: PickUpSongSource[];
+    lyricRef?: { platform: string; mediaId: string; lxId?: string; anonId?: string } | null;
 }
 
 export interface PickUpPlaylist {
@@ -39,7 +61,12 @@ export interface PickUpPlaylist {
     tags: string[];
     desc: string;
     cover: number;
+    coverUrl?: string;
     isChart?: boolean;
+    updateFrequency?: string;
+    platform?: PlatformId;
+    originSrc?: PlatformId;
+    previewTracks?: PickUpSong[];
 }
 
 export interface PlatformInfo {
@@ -60,7 +87,57 @@ export interface PlatformInfo {
 
 export interface PickUpAccountSession {
     providerId: PlatformId;
-    /** 仅浏览器本地预览占位标记；真实扫码 token 由第二段写入规范 §12.2 对应键。 */
+    /** 平台昵称（非凭据，仅用于顶栏展示）。 */
     previewLabel: string;
     loggedAt: number;
+    avatarUrl?: string;
+}
+
+export interface PickUpHomeData {
+    source: PlatformId | string;
+    recommend: PickUpPlaylist[];
+    charts: PickUpPlaylist[];
+    chartTracks: PickUpSong[][];
+    newSongs: PickUpSong[];
+    hotSongs: PickUpSong[];
+    daily?: PickUpSong[];
+    sectionSources?: Record<string, PlatformId>;
+}
+
+export interface PickUpLibraryData {
+    platform: PlatformId | '';
+    profile?: { id?: string; nickname?: string; avatarUrl?: string; likedCount?: number } | null;
+    vip?: boolean;
+    playlists: PickUpPlaylist[];
+    likedSongs: PickUpSong[];
+    dailySongs?: PickUpSong[];
+    expired?: boolean;
+}
+
+export interface QrSessionState {
+    platform: PlatformId;
+    key: string;
+    qrImg: string;
+    appHint: string;
+    status: 'loading' | 'waiting' | 'scanned' | 'expired' | 'error' | 'confirmed';
+    error?: string;
+}
+
+export interface VipNoticeData {
+    song: PickUpSong;
+    platform: PlatformId;
+    title: string;
+    message: string;
+    detail?: string;
+}
+
+export type LyricLoadStatus = 'idle' | 'loading' | 'ready' | 'empty' | 'error';
+
+export interface PickUpSearchState {
+    kw: string;
+    tab: SearchTab;
+    songs: PickUpSong[];
+    playlists: PickUpPlaylist[];
+    albums: PickUpPlaylist[];
+    platforms: PlatformId[];
 }

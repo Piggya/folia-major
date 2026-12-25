@@ -1,0 +1,269 @@
+// deploy/docker/backend/pickup/util.mjs
+// PickUp 拾音第二段服务端工具：统一超时 fetch、文本归一化、歌词格式转换。
+// 仅使用 Node 内置能力；不写任何文件、不打日志中的凭据。
+
+export const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36';
+
+/** 带超时与外部 AbortSignal 的 fetch；网络错误返回 { error }，不抛出。 */
+export async function httpJson(url, { timeoutMs = 7000, headers = {}, method = 'GET', body, signal, redirect = 'follow' } = {}) {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(new Error('timeout')), timeoutMs);
+    const onAbort = () => ctrl.abort(new Error('aborted'));
+    if (signal) {
+        if (signal.aborted) { clearTimeout(timer); return { error: 'aborted' }; }
+        signal.addEventListener('abort', onAbort, { once: true });
+    }
+    try {
+        const res = await fetch(url, {
+            method,
+            headers: { 'User-Agent': UA, Accept: 'application/json, text/plain, */*', ...headers },
+            body,
+            redirect,
+            signal: ctrl.signal,
+        });
+        const text = await res.text();
+        let data = null;
+        try { data = text ? JSON.parse(text) : null; } catch { data = null; }
+        return { status: res.status, ok: res.ok, data, text, headers: res.headers };
+    } catch (error) {
+        return { error: String(error?.name === 'AbortError' || error?.message === 'timeout' ? 'timeout' : (error?.message || error)) };
+    } finally {
+        clearTimeout(timer);
+        if (signal) signal.removeEventListener('abort', onAbort);
+    }
+}
+
+/** 轻量探活：只取前 1KB，确认直链可访问（200/206 且非 HTML）。 */
+export async function probeAudioUrl(url, { timeoutMs = 4000, signal } = {}) {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(new Error('timeout')), timeoutMs);
+    const onAbort = () => ctrl.abort(new Error('aborted'));
+    if (signal) {
+        if (signal.aborted) { clearTimeout(timer); return false; }
+        signal.addEventListener('abort', onAbort, { once: true });
+    }
+    try {
+        const res = await fetch(url, {
+            method: 'GET',
+            headers: { 'User-Agent': UA, Range: 'bytes=0-1023' },
+            redirect: 'follow',
+            signal: ctrl.signal,
+        });
+        const type = String(res.headers.get('content-type') || '').toLowerCase();
+        try { await res.body?.cancel(); } catch { /* ignore */ }
+        if (res.status !== 200 && res.status !== 206) return false;
+        if (type.includes('text/html') || type.includes('application/json')) return false;
+        return true;
+    } catch {
+        return false;
+    } finally {
+        clearTimeout(timer);
+        if (signal) signal.removeEventListener('abort', onAbort);
+    }
+}
+
+export const httpsUrl = (value) => {
+    const text = String(value ?? '').trim();
+    if (!text) return '';
+    if (text.startsWith('//')) return `https:${text}`;
+    if (text.startsWith('http://')) return `https://${text.slice(7)}`;
+    return text;
+};
+
+export const toInt = (value) => {
+    const n = Number(value);
+    return Number.isFinite(n) ? Math.trunc(n) : 0;
+};
+
+export const cleanText = (value) => String(value ?? '')
+    .replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&#39;/g, "'")
+    .replace(/<[^>]+>/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+export const splitArtists = (value) => {
+    if (Array.isArray(value)) return value.map((item) => cleanText(typeof item === 'object' ? (item?.name ?? '') : item)).filter(Boolean);
+    return cleanText(value).split(/[\/、,，&]/).map((part) => cleanText(part)).filter(Boolean);
+};
+
+export const artistText = (value) => splitArtists(value).join('/');
+
+const FULL_TO_HALF = (s) => s.replace(/[\uFF01-\uFF5E]/g, (ch) => String.fromCharCode(ch.charCodeAt(0) - 0xFEE0)).replace(/\u3000/g, ' ');
+
+/** 版本标识词（保留在归一化标题中，用于区分同名不同版本，绝不合并）。 */
+const VERSION_WORDS = /(live|现场|演唱会|翻唱|cover|remix|dj|伴奏|纯音乐|钢琴|instrumental|karaoke|试听|片段|acoustic|demo|mix|版)/i;
+
+/** 归一化标题：全角转半角、小写、去书名号/引号/多余空白，但保留版本标识词。 */
+export const normTitle = (title) => FULL_TO_HALF(String(title ?? ''))
+    .toLowerCase()
+    .replace(/[《》〈〉「」『』【】\[\]()（）"'"'`]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+/** 归一化主歌手：取第一位歌手。 */
+export const normArtist = (artist) => {
+    const first = splitArtists(artist)[0] || '';
+    return FULL_TO_HALF(first).toLowerCase().replace(/\s+/g, '');
+};
+
+export const hasVersionWord = (title) => VERSION_WORDS.test(String(title ?? ''));
+
+/** 同曲判定：标题归一化相等 + 主歌手归一化相等（允许一方缺失）。 */
+export const sameSong = (a, b) => {
+    if (!a || !b) return false;
+    if (normTitle(a.title) !== normTitle(b.title)) return false;
+    const aa = normArtist(a.artist);
+    const ba = normArtist(b.artist);
+    if (!aa || !ba) return true;
+    return aa === ba || aa.includes(ba) || ba.includes(aa);
+};
+
+/* ------------------------------------------------------------------ 歌词 */
+
+/** 网易云 lyric/new 的 JSON 行格式（{t,c:[{tx}]}）转标准 LRC 文本；已是 LRC 时原样返回。 */
+export const neteaseLyricToLrc = (raw) => {
+    const text = String(raw ?? '').trim();
+    if (!text) return '';
+    if (/^\[[^\]]*\]/.test(text) && !text.startsWith('{')) return text;
+    const out = [];
+    for (const line of text.split(/\r?\n/)) {
+        const trimmed = line.trim();
+        if (!trimmed) continue;
+        if (!trimmed.startsWith('{')) { out.push(trimmed); continue; }
+        try {
+            const obj = JSON.parse(trimmed);
+            const t = Number(obj.t);
+            const body = (Array.isArray(obj.c) ? obj.c : []).map((c) => String(c?.tx ?? '')).join('');
+            if (!Number.isFinite(t) || !body.trim()) continue;
+            const sec = t / 1000;
+            const m = Math.floor(sec / 60);
+            const s = (sec - m * 60).toFixed(2).padStart(5, '0');
+            out.push(`[${String(m).padStart(2, '0')}:${s}]${body}`);
+        } catch { /* 跳过无法解析的行 */ }
+    }
+    return out.join('\n');
+};
+
+/** 从一组歌词候选里选出最佳（非空、有方括号时间戳、非占位词）。 */
+export const pickLyricText = (text) => {
+    const value = String(text ?? '').replace(/\r\n/g, '\n').trim();
+    if (!value) return '';
+    if (!/\[\d{1,3}:\d{1,2}(?:[.:]\d{1,3})?\]/.test(value)) return '';
+    if (/^\[[^\]]*\]\s*暂无歌词\s*$/.test(value)) return '';
+    return value;
+};
+
+/* ------------------------------------------------------------------ 第二段补充（真实链路） */
+
+/** 剥离 UTF-8 BOM 与首尾空白，防止歌词解析器把首行时间戳当 BOM 粘附。 */
+export const stripBom = (text) => String(text ?? '').replace(/^[\uFEFF\s]+/, '');
+
+/** 提取标题中的版本标签（用于区分同名不同版本：Live/现场/翻唱/伴奏/Remix 等各自保留）。 */
+const VERSION_TAG_LIST = [
+    /(live|现场|演唱会)/i,
+    /(翻唱|cover)/i,
+    /(伴奏|纯音乐|钢琴曲|instrumental|karaoke|无人声)/i,
+    /(remix|dj版|dj )/i,
+    /(试听|片段|demo)/i,
+    /(acoustic|不插电)/i,
+];
+export const versionTagsOf = (title) => {
+    const s = String(title ?? '');
+    const tags = [];
+    VERSION_TAG_LIST.forEach((re, idx) => { if (re.test(s)) tags.push(idx); });
+    return tags.join(',');
+};
+
+/**
+ * 同一版本判定（用于去重和跨源映射）：
+ * 1) 归一化标题相同（保留版本词）；
+ * 2) 或归一化基础歌名相同且版本标签完全相同（兼容一家写「晴天 (Live)」另一家写「晴天 Live」括号格式差异）；
+ * 3) 主歌手相同（任一方缺歌手时不因歌手拒绝）；
+ * 4) 时长差 ≤ toleranceMs（双方都有时长时；去重传 2000，跨源映射传 3500）。
+ */
+export const sameTrackVersion = (a, b, toleranceMs = 2000) => {
+    if (!a || !b) return false;
+    const ta = normTitle(a.title);
+    const tb = normTitle(b.title);
+    if (!ta || !tb) return false;
+    // 严格保留版本词：标题归一化后必须相等（Live/现场/翻唱/伴奏/Remix 等版本词不同绝不合并）
+    if (ta !== tb) return false;
+    const va = versionTagsOf(a.title);
+    const vb = versionTagsOf(b.title);
+    if (va !== vb) return false;
+    const aa = normArtist(a.artist);
+    const ba = normArtist(b.artist);
+    if (aa && ba) {
+        const okArtist = aa === ba || aa.includes(ba) || ba.includes(aa);
+        if (!okArtist) return false;
+    }
+    const ad = toInt(a.durationMs);
+    const bd = toInt(b.durationMs);
+    if (ad > 0 && bd > 0) return Math.abs(ad - bd) <= toleranceMs;
+    // 一方时长缺失：仅在严格同名同歌手同版本标签时允许合并
+    return Boolean(aa && ba && aa === ba);
+};
+
+/** 音频直链探活（Range 0-63），要求 200/206、非 HTML/JSON、非空内容。 */
+export async function probeAudio(url, { timeoutMs = 3800, signal } = {}) {
+    if (!url || typeof url !== 'string' || !/^https?:\/\//i.test(url)) return false;
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+    const onAbort = () => ctrl.abort();
+    if (signal) {
+        if (signal.aborted) { clearTimeout(timer); return false; }
+        signal.addEventListener('abort', onAbort, { once: true });
+    }
+    try {
+        const res = await fetch(url, {
+            method: 'GET',
+            headers: { 'User-Agent': UA, Range: 'bytes=0-63' },
+            redirect: 'follow',
+            signal: ctrl.signal,
+        });
+        const type = String(res.headers.get('content-type') || '').toLowerCase();
+        const cr = String(res.headers.get('content-range') || '');
+        try { await res.body?.cancel(); } catch { /* ignore */ }
+        if (res.status !== 200 && res.status !== 206) return false;
+        if (type.includes('text/html') || type.includes('application/json') || type.includes('text/plain')) return false;
+        if (res.status === 200 && !cr && type.startsWith('text/')) return false;
+        return true;
+    } catch {
+        return false;
+    } finally {
+        clearTimeout(timer);
+        if (signal) signal.removeEventListener('abort', onAbort);
+    }
+}
+
+/* ------------------------------------------------- 无状态流票据（AES-256-GCM，密钥只在进程内存） */
+import crypto from 'node:crypto';
+
+const STREAM_KEY = crypto.randomBytes(32);
+
+/** 把上游真实音频 URL 加密成不透明票据：服务端零存储、不含用户 token、进程重启自动失效。 */
+export const sealStreamTicket = (targetUrl) => {
+    const u = String(targetUrl || '');
+    if (!/^https?:\/\//i.test(u)) return '';
+    const iv = crypto.randomBytes(12);
+    const cipher = crypto.createCipheriv('aes-256-gcm', STREAM_KEY, iv);
+    const enc = Buffer.concat([cipher.update(u, 'utf8'), cipher.final()]);
+    const tag = cipher.getAuthTag();
+    return Buffer.concat([iv, tag, enc]).toString('base64url');
+};
+
+export const openStreamTicket = (ticket) => {
+    try {
+        const raw = Buffer.from(String(ticket || ''), 'base64url');
+        if (raw.length < 32 || raw.length > 8192) return '';
+        const iv = raw.subarray(0, 12);
+        const tag = raw.subarray(12, 28);
+        const data = raw.subarray(28);
+        const decipher = crypto.createDecipheriv('aes-256-gcm', STREAM_KEY, iv);
+        decipher.setAuthTag(tag);
+        const url = Buffer.concat([decipher.update(data), decipher.final()]).toString('utf8');
+        return /^https?:\/\//i.test(url) ? url : '';
+    } catch {
+        return '';
+    }
+};
