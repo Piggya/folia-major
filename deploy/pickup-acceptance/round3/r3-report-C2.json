@@ -1,0 +1,126 @@
+{
+  "startedAt": "2026-12-25T11:09:20.675Z",
+  "base": "https://music.xyspace.asia",
+  "pauseVerified": {
+    "paused": true,
+    "t1": 47.432,
+    "t2": 47.432,
+    "stable": true
+  },
+  "lyricOffset": {
+    "base": {
+      "audioT": 47.432,
+      "lyricNow": 47.399,
+      "lineIdx": 12,
+      "text": "我用英语跟小贩交谈",
+      "wordsPct": [
+        100,
+        100,
+        100,
+        100,
+        50.1,
+        0,
+        0,
+        0,
+        0
+      ],
+      "sumPct": 450.1
+    },
+    "plus10": {
+      "audioT": 47.432,
+      "lyricNow": 46.432,
+      "lyricNowDelta": -0.967,
+      "sumPctDelta": -309,
+      "offsetText": "+1.0s",
+      "offsetLs": "1000",
+      "wordsPct": [
+        100,
+        41.1,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    "plus10Comp": {
+      "lyricNowDeltaVsBase": 0.033,
+      "sameLine": true,
+      "maxWordPctDiffVsBase": 10.5,
+      "wordsPct": [
+        100,
+        100,
+        100,
+        100,
+        60.6,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    "back0": {
+      "lyricNowDeltaVsBase": 0.033,
+      "maxWordPctDiffVsBase": 10.600000000000001,
+      "wordsPct": [
+        100,
+        100,
+        100,
+        100,
+        60.7,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    "minus8": {
+      "offsetText": "-0.8s",
+      "lyricNowDeltaVsBase": 0.833,
+      "sumPctDelta": 266.2
+    },
+    "minus8Comp": {
+      "lyricNowDeltaVsBase": 0.033,
+      "sameLine": true,
+      "maxWordPctDiffVsBase": 10.600000000000001,
+      "wordsPct": [
+        100,
+        100,
+        100,
+        100,
+        60.7,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    "clampMax": {
+      "offsetText": "+5.0s",
+      "ls": "5000"
+    },
+    "clampMin": {
+      "offsetText": "-5.0s",
+      "ls": "-5000"
+    },
+    "persist": {
+      "before": {
+        "text": "+2.3s",
+        "ls": "2300"
+      },
+      "afterReload": {
+        "ls": "2300",
+        "text": "+2.3s"
+      }
+    }
+  },
+  "imOpen": {
+    "active": true,
+    "visualizer": "classic",
+    "brand": "拾音 · 沉浸歌词"
+  },
+  "fatal": "TimeoutError: locator.click: Timeout 15000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('[data-pk-align=\"left\"]')\u001b[22m\n",
+  "finishedAt": "2026-12-25T11:10:23.334Z"
+}

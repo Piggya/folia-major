@@ -1,0 +1,513 @@
+{
+  "startedAt": "2026-12-25T10:57:24.307Z",
+  "base": "https://music.xyspace.asia",
+  "likedMusic": {
+    "likedStored": {
+      "songs": 1,
+      "ids": [
+        1045963910
+      ]
+    },
+    "before": {
+      "url": "https://music.xyspace.asia/?splash=0",
+      "page": "home",
+      "contentScrollTop": 407,
+      "winScrollY": 0
+    },
+    "after": {
+      "url": "https://music.xyspace.asia/?splash=0&page=library&liked=1",
+      "urlParams": {
+        "splash": "0",
+        "page": "library",
+        "liked": "1"
+      },
+      "pageAttr": "library-liked",
+      "likedOnlyAttr": "true",
+      "dataSection": "liked",
+      "likedFocus": "1",
+      "flashClass": "pk-liked-section flash",
+      "secRect": {
+        "top": 166,
+        "bottom": 329,
+        "height": 163
+      },
+      "contentScrollTop": 0,
+      "winScrollY": 0,
+      "docScrollHeight": 900,
+      "innerHeight": 900,
+      "bodyTransform": "none",
+      "shellTransform": "none",
+      "shellTop": 0,
+      "rowCount": 1,
+      "hasBackAllBtn": true,
+      "hasNavActive": true
+    },
+    "afterReload": {
+      "url": "https://music.xyspace.asia/?splash=0&page=library&liked=1",
+      "pageAttr": "library-liked",
+      "likedOnlyAttr": "true",
+      "heading": "我喜欢的音乐",
+      "rowCount": 1,
+      "contentScrollTop": 0,
+      "shellTop": 0
+    },
+    "afterBack": {
+      "pageAttr": "library",
+      "url": "https://music.xyspace.asia/?splash=0&page=library"
+    },
+    "jsErrors": []
+  },
+  "searchArtist": {
+    "songTab": {
+      "url": "https://music.xyspace.asia/?splash=0&page=search&kw=%E5%91%A8%E6%9D%B0%E4%BC%A6&tab=song",
+      "tabs": [
+        {
+          "text": "单曲",
+          "active": true
+        },
+        {
+          "text": "歌手",
+          "active": false
+        },
+        {
+          "text": "歌单",
+          "active": false
+        },
+        {
+          "text": "专辑",
+          "active": false
+        }
+      ],
+      "artistStripPresent": true,
+      "artistChips": [
+        {
+          "name": "周杰伦",
+          "platform": "netease",
+          "text": "周杰伦 网易云"
+        },
+        {
+          "name": "周杰伦",
+          "platform": "qq",
+          "text": "周杰伦 QQ音乐"
+        },
+        {
+          "name": "周杰伦",
+          "platform": "kugou",
+          "text": "周杰伦 酷狗"
+        },
+        {
+          "name": "周杰伦",
+          "platform": "bodian",
+          "text": "周杰伦 波点"
+        }
+      ]
+    },
+    "artistTab": {
+      "url": "https://music.xyspace.asia/?splash=0&page=search&kw=%E5%91%A8%E6%9D%B0%E4%BC%A6&tab=artist",
+      "urlTab": "artist",
+      "artistCards": [
+        {
+          "name": "周杰伦",
+          "platform": "netease",
+          "text": "周杰伦 PICKUP SELECT 周杰伦 网易云 18 首相关歌曲 男女情歌对唱冠军全记录 · 2018中国好声音 澳门演唱会"
+        },
+        {
+          "name": "周杰伦",
+          "platform": "qq",
+          "text": "周杰伦 PICKUP SELECT 周杰伦 QQ音乐 10 首相关歌曲 十一月的萧邦 · 叶惠美"
+        },
+        {
+          "name": "周杰伦",
+          "platform": "kugou",
+          "text": "周杰伦 VINYL ARCHIVE 周杰伦 酷狗 6 首相关歌曲 我很忙 · J III MP3 Player"
+        },
+        {
+          "name": "周杰伦",
+          "platform": "bodian",
+          "text": "周杰伦 VINYL ARCHIVE 周杰伦 波点 2 首相关歌曲 七里香 · 魔杰座"
+        }
+      ],
+      "hasJayChou": true
+    },
+    "artistPage": {
+      "url": "https://music.xyspace.asia/?splash=0&page=artist&name=%E5%91%A8%E6%9D%B0%E4%BC%A6&platform=netease",
+      "urlParams": {
+        "splash": "0",
+        "page": "artist",
+        "name": "周杰伦",
+        "platform": "netease"
+      },
+      "pageAttr": "artist",
+      "artistName": "周杰伦",
+      "artistPlatform": "netease",
+      "artistCount": 18,
+      "headingText": "周杰伦网易云音乐命中 18 首",
+      "platformTabs": [
+        "all",
+        "netease",
+        "qq",
+        "kugou",
+        "bodian"
+      ],
+      "rowCount": 18,
+      "firstRowText": "01 屋顶 PICKUP SELECT 屋顶 原唱 周杰伦/温岚/吴宗宪 男女情歌对唱冠军全记录 网易云 05:19"
+    },
+    "artistReload": {
+      "pageAttr": "artist",
+      "artistName": "周杰伦",
+      "url": "https://music.xyspace.asia/?splash=0&page=artist&name=%E5%91%A8%E6%9D%B0%E4%BC%A6&platform=netease"
+    },
+    "jsErrors": []
+  },
+  "artistAlbumClick": {
+    "nePlayOk": true,
+    "clicked": {
+      "idx": 12,
+      "title": "刀马旦",
+      "src": "网易云"
+    },
+    "linksInfo": {
+      "subText": "李玟 / 周杰伦 · Promise",
+      "artistBtns": [
+        {
+          "tag": "BUTTON",
+          "name": "李玟",
+          "platform": "netease",
+          "cursor": "pointer",
+          "text": "李玟"
+        },
+        {
+          "tag": "BUTTON",
+          "name": "周杰伦",
+          "platform": "netease",
+          "cursor": "pointer",
+          "text": "周杰伦"
+        }
+      ],
+      "albumBtn": {
+        "tag": "BUTTON",
+        "album": "Promise",
+        "albumId": "25475",
+        "cursor": "pointer"
+      }
+    },
+    "artistNav": {
+      "url": "https://music.xyspace.asia/?splash=0&page=artist&name=%E6%9D%8E%E7%8E%9F&platform=netease",
+      "pageAttr": "artist",
+      "name": "李玟",
+      "platform": "netease",
+      "count": 22,
+      "rowCount": 22,
+      "playerClosed": false
+    },
+    "albumMeta": {
+      "album": "Promise",
+      "albumId": "25475"
+    },
+    "albumNav": {
+      "url": "https://music.xyspace.asia/?splash=0&page=playlist&pid=al-ne%3A25475",
+      "playlistPagePid": "al-ne:25475",
+      "playlistTrackCount": 13,
+      "playlistHeading": "Promise",
+      "albumFilterTitle": null,
+      "albumFilterCount": null,
+      "albumFilterRowCount": null,
+      "playlistLoadingText": false
+    },
+    "kgClicked": {
+      "idx": 1,
+      "title": "海阔天空",
+      "src": "酷狗"
+    },
+    "kgAlbumMeta": {
+      "artist": "BEYOND"
+    },
+    "kgAlbumNav": null,
+    "jsErrors": []
+  },
+  "bodian": {
+    "userRealAccountSyncNote": "波点真实账号歌单同步已由用户本人于 2026-12-25 18:47 扫码实测通过（非本自动回归结果）",
+    "sidecarDirect": {
+      "noSessionStatus": {
+        "linked": false,
+        "code": "not-logged-in"
+      },
+      "fakeSessionStatus": {
+        "http": 200,
+        "body": {
+          "linked": false,
+          "ok": false,
+          "code": "session-expired",
+          "message": "登录已失效，请重新扫码",
+          "error": {
+            "code": "session-expired",
+            "message": "登录已失效，请重新扫码"
+          }
+        }
+      },
+      "fakeSessionPlaylists": {
+        "http": 200,
+        "body": {
+          "linked": false,
+          "ok": false,
+          "code": "session-expired",
+          "message": "登录已失效，请重新扫码",
+          "error": {
+            "code": "session-expired",
+            "message": "登录已失效，请重新扫码"
+          }
+        },
+        "isEmptyArraySwallowed": false
+      },
+      "fakeSessionLiked": {
+        "http": 200,
+        "body": {
+          "linked": false,
+          "ok": false,
+          "code": "session-expired",
+          "message": "登录已失效，请重新扫码",
+          "error": {
+            "code": "session-expired",
+            "message": "登录已失效，请重新扫码"
+          }
+        }
+      }
+    },
+    "frontendSessionExpired": {
+      "beforeClick": {
+        "errAttr": null,
+        "errText": "",
+        "modalOpen": false
+      },
+      "afterClick": {
+        "url": "https://music.xyspace.asia/?plat=bodian&splash=0&page=library",
+        "pageAttr": "library",
+        "libraryErrorAttr": null,
+        "libraryErrorText": "",
+        "toasts": [],
+        "loginModalOpen": false,
+        "loginStep2": false,
+        "loginModalHeading": "",
+        "loginModalText": "",
+        "urlLeaksToken": false,
+        "emptySuccessFakeShown": false
+      },
+      "net": {
+        "statusCalls": [
+          "https://music.xyspace.asia/bodian/login/status"
+        ],
+        "playlistCalls": [],
+        "sessionHeadersPresent": [
+          true
+        ],
+        "urls": [
+          "https://music.xyspace.asia/bodian/login/status"
+        ],
+        "lastStatusBody": {
+          "linked": false,
+          "ok": false,
+          "code": "session-expired",
+          "message": "登录已失效，请重新扫码",
+          "error": {
+            "code": "session-expired",
+            "message": "登录已失效，请重新扫码"
+          }
+        },
+        "lastStatusHttp": 200
+      },
+      "jsErrors": []
+    },
+    "twoBrowserProfiles": {
+      "A": {
+        "tag": "A",
+        "ls": {
+          "deviceId": "8e799020e727d040cb4bd336eb405e12",
+          "clientId": "b21d8b02-bdda-4f55-b53a-83c63da6a948",
+          "session": "uid=111111; token=fake-A-session"
+        },
+        "qrStartBody": {
+          "platform": "bodian",
+          "clientId": "b21d8b02-bdda-4f55-b53a-83c63da6a948",
+          "deviceId": "8e799020e727d040cb4bd336eb405e12"
+        },
+        "qrStartCount": 2,
+        "qrCheckFirstBody": {
+          "platform": "bodian",
+          "clientId": "b21d8b02-bdda-4f55-b53a-83c63da6a948",
+          "deviceId": "8e799020e727d040cb4bd336eb405e12",
+          "hasKey": true
+        },
+        "deviceIdConsistentQrStart": true,
+        "clientIdConsistent": true,
+        "deviceIdConsistentStatusHeader": true,
+        "statusForProfile": {
+          "http": 200,
+          "body": {
+            "linked": false,
+            "ok": false,
+            "code": "session-expired",
+            "message": "登录已失效，请重新扫码",
+            "error": {
+              "code": "session-expired",
+              "message": "登录已失效，请重新扫码"
+            }
+          }
+        }
+      },
+      "B": {
+        "tag": "B",
+        "ls": {
+          "deviceId": "43b7b8f04e68211db7ef9ea6751be174",
+          "clientId": "de629df8-4cf4-4c86-9b30-cdef4da105ee",
+          "session": null
+        },
+        "qrStartBody": {
+          "platform": "bodian",
+          "clientId": "de629df8-4cf4-4c86-9b30-cdef4da105ee",
+          "deviceId": "43b7b8f04e68211db7ef9ea6751be174"
+        },
+        "qrStartCount": 2,
+        "qrCheckFirstBody": {
+          "platform": "bodian",
+          "clientId": "de629df8-4cf4-4c86-9b30-cdef4da105ee",
+          "deviceId": "43b7b8f04e68211db7ef9ea6751be174",
+          "hasKey": true
+        },
+        "deviceIdConsistentQrStart": true,
+        "clientIdConsistent": true,
+        "deviceIdConsistentStatusHeader": true,
+        "statusForProfile": {
+          "http": 200,
+          "body": {
+            "linked": false,
+            "code": "not-logged-in"
+          }
+        }
+      },
+      "distinctDeviceIds": true,
+      "distinctClientIds": true,
+      "isolatedSessions": true
+    },
+    "playViaBodianRow": {
+      "tag": "bd-source-song",
+      "clicked": {
+        "idx": 9,
+        "title": "晴天 (KTV版伴奏)",
+        "tag": "",
+        "src": "波点",
+        "dur": "04:29",
+        "text": "10 晴天 VINYL ARCHIVE 晴天 (KTV版伴奏) 周杰伦 波点 04:29"
+      },
+      "triedBefore": [],
+      "snaps": [
+        {
+          "sample": 0,
+          "src": "/api/pickup/stream?ticket=2DJI2CXEanKvR3A0eC1HDS",
+          "srcIsSameOriginTicket": true,
+          "currentTime": 1.155,
+          "duration": 269.87,
+          "readyState": 4,
+          "paused": false,
+          "error": null
+        },
+        {
+          "sample": 1,
+          "src": "/api/pickup/stream?ticket=2DJI2CXEanKvR3A0eC1HDS",
+          "srcIsSameOriginTicket": true,
+          "currentTime": 2.281,
+          "duration": 269.87,
+          "readyState": 4,
+          "paused": false,
+          "error": null
+        },
+        {
+          "sample": 2,
+          "src": "/api/pickup/stream?ticket=2DJI2CXEanKvR3A0eC1HDS",
+          "srcIsSameOriginTicket": true,
+          "currentTime": 3.393,
+          "duration": 269.87,
+          "readyState": 4,
+          "paused": false,
+          "error": null
+        },
+        {
+          "sample": 3,
+          "src": "/api/pickup/stream?ticket=2DJI2CXEanKvR3A0eC1HDS",
+          "srcIsSameOriginTicket": true,
+          "currentTime": 4.505,
+          "duration": 269.87,
+          "readyState": 4,
+          "paused": false,
+          "error": null
+        },
+        {
+          "sample": 4,
+          "src": "/api/pickup/stream?ticket=2DJI2CXEanKvR3A0eC1HDS",
+          "srcIsSameOriginTicket": true,
+          "currentTime": 5.622,
+          "duration": 269.87,
+          "readyState": 4,
+          "paused": false,
+          "error": null
+        }
+      ],
+      "cts": [
+        1.155,
+        2.281,
+        3.393,
+        4.505,
+        5.622
+      ],
+      "monotonicIncreasing": true,
+      "allReadyState4": true,
+      "noAudioError": true,
+      "ui": {
+        "dockTitle": "晴天 VINYL ARCHIVE 晴天 (KTV版伴奏) 周杰伦 · · 已切换来源：聚合通道 00:05 04:29 标准 歌词 沉浸歌词 72",
+        "dockText": "晴天 VINYL ARCHIVE 晴天 (KTV版伴奏) 周杰伦 · · 已切换来源：聚合通道 00:05 04:29 标准 歌词 沉浸歌词 72",
+        "playIcon": "#pk-i-heart",
+        "srcNote": "",
+        "vipVisible": "0"
+      },
+      "player": {
+        "active": true,
+        "title": "晴天 (KTV版伴奏)",
+        "srcNote": "来源：聚合通道 · 128kbps",
+        "playVia": "lx",
+        "hasQualityBtn": true,
+        "qualityText": "标准 128k",
+        "lyricLines": 0,
+        "bodyHasFreeChannelText": false,
+        "bodyHasLxText": false
+      },
+      "streamResponses": [
+        {
+          "status": 206,
+          "contentRange": "bytes 0-4318871/4318872",
+          "contentType": "audio/mpeg",
+          "len": "4318872"
+        }
+      ],
+      "has206AudioMpeg": true,
+      "apiCalls": [
+        "/api/pickup/playback/resolve",
+        "/api/pickup/playback/qualities",
+        "/api/pickup/lyric"
+      ],
+      "jsErrors": [],
+      "badResponses": []
+    },
+    "bodianAudioEndpointProbe": {
+      "withFakeSession": {
+        "http": 200,
+        "body": "{\"error\":{\"code\":\"invalid-response\",\"message\":\"Bodian rejected the request (code 20012)\"}}"
+      },
+      "anonymous": {
+        "http": 200,
+        "body": "{\"error\":{\"code\":\"invalid-response\",\"message\":\"Bodian rejected the request (code 20012)\"}}"
+      },
+      "realVipAccountStreamTested": false,
+      "note": "回归环境无真实波点会员账号 token；登录态波点会员曲取流直链未实测，需用户本人扫码后验证（波点歌单同步已由用户 18:47 实测通过）"
+    }
+  },
+  "finishedAt": "2026-12-25T11:01:30.794Z"
+}

@@ -1,0 +1,739 @@
+{
+  "startedAt": "2026-12-25T10:54:59.741Z",
+  "base": "https://music.xyspace.asia",
+  "playNetease": {
+    "tag": "06-netease",
+    "clicked": {
+      "idx": 12,
+      "title": "刀马旦",
+      "tag": "",
+      "src": "网易云",
+      "dur": "03:12",
+      "text": "13 刀马旦 PICKUP SELECT 刀马旦 原唱 李玟/周杰伦 Promise 网易云 03:12"
+    },
+    "triedBefore": [],
+    "snaps": [
+      {
+        "sample": 0,
+        "src": "/api/pickup/stream?ticket=JkY2w8z_PmamirFHNw0KgO",
+        "srcIsSameOriginTicket": true,
+        "currentTime": 0.882,
+        "duration": 192.73,
+        "readyState": 4,
+        "paused": false,
+        "error": null
+      },
+      {
+        "sample": 1,
+        "src": "/api/pickup/stream?ticket=JkY2w8z_PmamirFHNw0KgO",
+        "srcIsSameOriginTicket": true,
+        "currentTime": 1.994,
+        "duration": 192.73,
+        "readyState": 4,
+        "paused": false,
+        "error": null
+      },
+      {
+        "sample": 2,
+        "src": "/api/pickup/stream?ticket=JkY2w8z_PmamirFHNw0KgO",
+        "srcIsSameOriginTicket": true,
+        "currentTime": 3.114,
+        "duration": 192.73,
+        "readyState": 4,
+        "paused": false,
+        "error": null
+      },
+      {
+        "sample": 3,
+        "src": "/api/pickup/stream?ticket=JkY2w8z_PmamirFHNw0KgO",
+        "srcIsSameOriginTicket": true,
+        "currentTime": 4.243,
+        "duration": 192.73,
+        "readyState": 4,
+        "paused": false,
+        "error": null
+      },
+      {
+        "sample": 4,
+        "src": "/api/pickup/stream?ticket=JkY2w8z_PmamirFHNw0KgO",
+        "srcIsSameOriginTicket": true,
+        "currentTime": 5.361,
+        "duration": 192.73,
+        "readyState": 4,
+        "paused": false,
+        "error": null
+      }
+    ],
+    "cts": [
+      0.882,
+      1.994,
+      3.114,
+      4.243,
+      5.361
+    ],
+    "monotonicIncreasing": true,
+    "allReadyState4": true,
+    "noAudioError": true,
+    "ui": {
+      "dockTitle": "刀马旦 PICKUP SELECT 刀马旦 李玟/周杰伦 · Promise · 已切换来源：聚合通道 00:05 03:12 歌词 沉浸歌词 72",
+      "dockText": "刀马旦 PICKUP SELECT 刀马旦 李玟/周杰伦 · Promise · 已切换来源：聚合通道 00:05 03:12 歌词 沉浸歌词 72",
+      "playIcon": "#pk-i-heart",
+      "srcNote": "",
+      "vipVisible": "0"
+    },
+    "player": {
+      "active": true,
+      "title": "刀马旦",
+      "srcNote": "来源：聚合通道 · 129kbps",
+      "playVia": "free",
+      "hasQualityBtn": false,
+      "qualityText": "",
+      "lyricLines": 60,
+      "bodyHasFreeChannelText": false,
+      "bodyHasLxText": false
+    },
+    "streamResponses": [
+      {
+        "status": 206,
+        "contentRange": "bytes 0-3085128/3085129",
+        "contentType": "audio/mpeg",
+        "len": "3085129"
+      }
+    ],
+    "has206AudioMpeg": true,
+    "apiCalls": [
+      "/api/pickup/playback/resolve",
+      "/api/pickup/playback/qualities"
+    ],
+    "jsErrors": [],
+    "badResponses": []
+  },
+  "playQQ": {
+    "tag": "06-qq",
+    "clicked": {
+      "idx": 1,
+      "title": "晴天",
+      "tag": "",
+      "src": "QQ音乐",
+      "dur": "01:56",
+      "text": "02 晴天 PICKUP SELECT 晴天 原唱 周杰伦 QQ音乐 01:56"
+    },
+    "triedBefore": [],
+    "snaps": [
+      {
+        "sample": 0,
+        "src": "/api/pickup/stream?ticket=eWsMU0FPjn-KDAGLvZQAcu",
+        "srcIsSameOriginTicket": true,
+        "currentTime": 0.514,
+        "duration": 116.32,
+        "readyState": 4,
+        "paused": false,
+        "error": null
+      },
+      {
+        "sample": 1,
+        "src": "/api/pickup/stream?ticket=eWsMU0FPjn-KDAGLvZQAcu",
+        "srcIsSameOriginTicket": true,
+        "currentTime": 1.632,
+        "duration": 116.32,
+        "readyState": 4,
+        "paused": false,
+        "error": null
+      },
+      {
+        "sample": 2,
+        "src": "/api/pickup/stream?ticket=eWsMU0FPjn-KDAGLvZQAcu",
+        "srcIsSameOriginTicket": true,
+        "currentTime": 2.754,
+        "duration": 116.32,
+        "readyState": 4,
+        "paused": false,
+        "error": null
+      },
+      {
+        "sample": 3,
+        "src": "/api/pickup/stream?ticket=eWsMU0FPjn-KDAGLvZQAcu",
+        "srcIsSameOriginTicket": true,
+        "currentTime": 3.884,
+        "duration": 116.32,
+        "readyState": 4,
+        "paused": false,
+        "error": null
+      },
+      {
+        "sample": 4,
+        "src": "/api/pickup/stream?ticket=eWsMU0FPjn-KDAGLvZQAcu",
+        "srcIsSameOriginTicket": true,
+        "currentTime": 5.001,
+        "duration": 116.32,
+        "readyState": 4,
+        "paused": false,
+        "error": null
+      }
+    ],
+    "cts": [
+      0.514,
+      1.632,
+      2.754,
+      3.884,
+      5.001
+    ],
+    "monotonicIncreasing": true,
+    "allReadyState4": true,
+    "noAudioError": true,
+    "ui": {
+      "dockTitle": "晴天 PICKUP SELECT 晴天 周杰伦 · · 聚合通道 00:04 01:56 歌词 沉浸歌词 72",
+      "dockText": "晴天 PICKUP SELECT 晴天 周杰伦 · · 聚合通道 00:04 01:56 歌词 沉浸歌词 72",
+      "playIcon": "#pk-i-heart",
+      "srcNote": "",
+      "vipVisible": "0"
+    },
+    "player": {
+      "active": true,
+      "title": "晴天",
+      "srcNote": "来源：聚合通道 · 128kbps",
+      "playVia": "free",
+      "hasQualityBtn": false,
+      "qualityText": "",
+      "lyricLines": 36,
+      "bodyHasFreeChannelText": false,
+      "bodyHasLxText": false
+    },
+    "streamResponses": [
+      {
+        "status": 206,
+        "contentRange": "bytes 0-1862180/1862181",
+        "contentType": "audio/mpeg",
+        "len": "1862181"
+      }
+    ],
+    "has206AudioMpeg": true,
+    "apiCalls": [
+      "/api/pickup/playback/resolve",
+      "/api/pickup/playback/qualities"
+    ],
+    "jsErrors": [],
+    "badResponses": []
+  },
+  "playKugou": {
+    "tag": "06-kugou",
+    "clicked": {
+      "idx": 3,
+      "title": "海阔天空",
+      "tag": "",
+      "src": "酷狗",
+      "dur": "03:48",
+      "text": "04 海阔天 VINYL ARCHIVE 海阔天空 原唱 BEYOND 怀念经典金曲 酷狗 03:48"
+    },
+    "triedBefore": [
+      {
+        "idx": 1,
+        "title": "海阔天空",
+        "tag": "",
+        "src": "酷狗",
+        "dur": "04:14",
+        "text": "02 海阔天 VINYL ARCHIVE 海阔天空 原唱 BEYOND 酷狗 04:14"
+      },
+      {
+        "idx": 2,
+        "title": "海阔天空",
+        "tag": "",
+        "src": "酷狗",
+        "dur": "05:16",
+        "text": "03 海阔天 VINYL ARCHIVE 海阔天空 原唱 BEYOND 酷狗 05:16"
+      }
+    ],
+    "snaps": [
+      {
+        "sample": 0,
+        "src": "/api/pickup/stream?ticket=87dZBLL-jZjt4qA1m7o3ey",
+        "srcIsSameOriginTicket": true,
+        "currentTime": 0.941,
+        "duration": 228.1,
+        "readyState": 4,
+        "paused": false,
+        "error": null
+      },
+      {
+        "sample": 1,
+        "src": "/api/pickup/stream?ticket=87dZBLL-jZjt4qA1m7o3ey",
+        "srcIsSameOriginTicket": true,
+        "currentTime": 2.059,
+        "duration": 228.1,
+        "readyState": 4,
+        "paused": false,
+        "error": null
+      },
+      {
+        "sample": 2,
+        "src": "/api/pickup/stream?ticket=87dZBLL-jZjt4qA1m7o3ey",
+        "srcIsSameOriginTicket": true,
+        "currentTime": 3.181,
+        "duration": 228.1,
+        "readyState": 4,
+        "paused": false,
+        "error": null
+      },
+      {
+        "sample": 3,
+        "src": "/api/pickup/stream?ticket=87dZBLL-jZjt4qA1m7o3ey",
+        "srcIsSameOriginTicket": true,
+        "currentTime": 4.301,
+        "duration": 228.1,
+        "readyState": 4,
+        "paused": false,
+        "error": null
+      },
+      {
+        "sample": 4,
+        "src": "/api/pickup/stream?ticket=87dZBLL-jZjt4qA1m7o3ey",
+        "srcIsSameOriginTicket": true,
+        "currentTime": 5.42,
+        "duration": 228.1,
+        "readyState": 4,
+        "paused": false,
+        "error": null
+      }
+    ],
+    "cts": [
+      0.941,
+      2.059,
+      3.181,
+      4.301,
+      5.42
+    ],
+    "monotonicIncreasing": true,
+    "allReadyState4": true,
+    "noAudioError": true,
+    "ui": {
+      "dockTitle": "海阔天 VINYL ARCHIVE 海阔天空 BEYOND · 怀念经典金曲 · 已切换来源：聚合通道 00:05 03:48 标准 歌词 沉浸歌词 72",
+      "dockText": "海阔天 VINYL ARCHIVE 海阔天空 BEYOND · 怀念经典金曲 · 已切换来源：聚合通道 00:05 03:48 标准 歌词 沉浸歌词 72",
+      "playIcon": "#pk-i-heart",
+      "srcNote": "",
+      "vipVisible": "0"
+    },
+    "player": null,
+    "streamResponses": [
+      {
+        "status": 206,
+        "contentRange": "bytes 0-3650732/3650733",
+        "contentType": "audio/mpeg",
+        "len": "3650733"
+      }
+    ],
+    "has206AudioMpeg": true,
+    "apiCalls": [
+      "/api/pickup/playback/resolve",
+      "/api/pickup/playback/qualities",
+      "/api/pickup/lyric"
+    ],
+    "jsErrors": [],
+    "badResponses": []
+  },
+  "vipAccountFailAggregate": {
+    "clicked": {
+      "idx": 4,
+      "title": "晴天",
+      "src": "QQ音乐",
+      "dur": "04:29",
+      "tag": "VIP"
+    },
+    "credsHeadersSeen": [
+      {
+        "hasQQ": true,
+        "hasNetease": true
+      }
+    ],
+    "ok": true,
+    "snaps": [
+      {
+        "sample": 0,
+        "src": "/api/pickup/stream?ticket=YA8h-Ewu-GZLxOBeDlIdM7",
+        "srcIsSameOriginTicket": true,
+        "currentTime": 0.305,
+        "duration": 269.75,
+        "readyState": 4,
+        "paused": false,
+        "error": null
+      },
+      {
+        "sample": 1,
+        "src": "/api/pickup/stream?ticket=YA8h-Ewu-GZLxOBeDlIdM7",
+        "srcIsSameOriginTicket": true,
+        "currentTime": 1.434,
+        "duration": 269.75,
+        "readyState": 4,
+        "paused": false,
+        "error": null
+      },
+      {
+        "sample": 2,
+        "src": "/api/pickup/stream?ticket=YA8h-Ewu-GZLxOBeDlIdM7",
+        "srcIsSameOriginTicket": true,
+        "currentTime": 2.554,
+        "duration": 269.75,
+        "readyState": 4,
+        "paused": false,
+        "error": null
+      },
+      {
+        "sample": 3,
+        "src": "/api/pickup/stream?ticket=YA8h-Ewu-GZLxOBeDlIdM7",
+        "srcIsSameOriginTicket": true,
+        "currentTime": 3.675,
+        "duration": 269.75,
+        "readyState": 4,
+        "paused": false,
+        "error": null
+      },
+      {
+        "sample": 4,
+        "src": "/api/pickup/stream?ticket=YA8h-Ewu-GZLxOBeDlIdM7",
+        "srcIsSameOriginTicket": true,
+        "currentTime": 4.795,
+        "duration": 269.75,
+        "readyState": 4,
+        "paused": false,
+        "error": null
+      }
+    ],
+    "cts": [
+      0.305,
+      1.434,
+      2.554,
+      3.675,
+      4.795
+    ],
+    "monotonicIncreasing": true,
+    "allReadyState4": true,
+    "noAudioError": true,
+    "dockUi": {
+      "artistLine": "周杰伦 · 叶惠美 · 已切换来源：聚合通道",
+      "dockText": "晴天 PICKUP SELECT 晴天 VIP 周杰伦 · 叶惠美 · 已切换来源：聚合通道 00:04 04:29 歌词 沉浸歌词 72",
+      "vipVisible": "0",
+      "playIconHref": "#pk-i-pause"
+    },
+    "player": {
+      "active": true,
+      "srcNote": "来源：聚合通道 · 1648kbps",
+      "playVia": "lx",
+      "hasFreeChannelWord": false,
+      "hasLxWord": false,
+      "hasAggregateWord": true
+    },
+    "resolveResponses": [
+      {
+        "ok": true,
+        "branch": "lx",
+        "via": "lx",
+        "freeLane": true,
+        "bitrateKbps": 1647.5,
+        "audioFormat": "flac",
+        "message": ""
+      }
+    ],
+    "streamResponses": [
+      {
+        "status": 206,
+        "contentRange": "bytes 0-55397038/55397039",
+        "contentType": "audio/x-flac",
+        "len": "55397039"
+      }
+    ],
+    "has206AudioMpeg": false,
+    "jsErrors": []
+  },
+  "playlistCardPlay": {
+    "ok": true,
+    "cards": [
+      {
+        "i": 0,
+        "name": "想哭就哭吧 | 用欧美旋律治愈破碎的心",
+        "id": "ne:7481237292"
+      },
+      {
+        "i": 1,
+        "name": "虐恋KPop | 就算撕心裂肺我也要爱你",
+        "id": "ne:13443238640"
+      },
+      {
+        "i": 2,
+        "name": "公告牌年度最佳单曲 | 新锐女声ADÉLA以独特锋芒闪耀2026",
+        "id": "ne:18730526375"
+      },
+      {
+        "i": 3,
+        "name": "柔软沙发 | 陷入欧美旋律编织的慵懒氛围",
+        "id": "ne:8466390200"
+      },
+      {
+        "i": 4,
+        "name": "音综流行热歌 | 毛不易,徐洁儿等400首精选音综现场",
+        "id": "ne:4991155974"
+      },
+      {
+        "i": 5,
+        "name": "国风流行大赏 | 盛世东方 华流才是顶流",
+        "id": "ne:12461747641"
+      },
+      {
+        "i": 6,
+        "name": "欧美热播2025 | 霉霉解锁2025年度流行高光时刻",
+        "id": "ne:17450262371"
+      },
+      {
+        "i": 7,
+        "name": "强强联手 | 那些一加一大于二的合作",
+        "id": "ne:7585780211"
+      }
+    ],
+    "tried": [
+      {
+        "card": {
+          "i": 0,
+          "name": "想哭就哭吧 | 用欧美旋律治愈破碎的心",
+          "id": "ne:7481237292"
+        },
+        "ok": true,
+        "ui": {
+          "dockTitle": "SKINNY VIP",
+          "toasts": [],
+          "vipVisible": "0"
+        },
+        "resolves": [
+          {
+            "ok": true,
+            "via": "lx",
+            "message": ""
+          }
+        ],
+        "falseEmptyToast": false,
+        "snaps": {
+          "snaps": [
+            {
+              "sample": 0,
+              "src": "/api/pickup/stream?ticket=QkMvjMsK4MHOhcl1Q-XFIw",
+              "srcIsSameOriginTicket": true,
+              "currentTime": 1.251,
+              "duration": 219.73,
+              "readyState": 4,
+              "paused": false,
+              "error": null
+            },
+            {
+              "sample": 1,
+              "src": "/api/pickup/stream?ticket=QkMvjMsK4MHOhcl1Q-XFIw",
+              "srcIsSameOriginTicket": true,
+              "currentTime": 2.383,
+              "duration": 219.73,
+              "readyState": 4,
+              "paused": false,
+              "error": null
+            },
+            {
+              "sample": 2,
+              "src": "/api/pickup/stream?ticket=QkMvjMsK4MHOhcl1Q-XFIw",
+              "srcIsSameOriginTicket": true,
+              "currentTime": 3.501,
+              "duration": 219.73,
+              "readyState": 4,
+              "paused": false,
+              "error": null
+            },
+            {
+              "sample": 3,
+              "src": "/api/pickup/stream?ticket=QkMvjMsK4MHOhcl1Q-XFIw",
+              "srcIsSameOriginTicket": true,
+              "currentTime": 4.624,
+              "duration": 219.73,
+              "readyState": 4,
+              "paused": false,
+              "error": null
+            }
+          ],
+          "cts": [
+            1.251,
+            2.383,
+            3.501,
+            4.624
+          ],
+          "monotonicIncreasing": true,
+          "allReadyState4": true,
+          "noAudioError": true
+        },
+        "monotonicIncreasing": true,
+        "allReadyState4": true,
+        "noAudioError": true,
+        "streamResponses": [
+          {
+            "status": 206,
+            "contentRange": "bytes 0-3516961/3516962",
+            "contentType": "audio/mpeg",
+            "len": "3516962"
+          }
+        ],
+        "has206AudioMpeg": true
+      }
+    ],
+    "detailCalls": [
+      {
+        "status": 200,
+        "pid": "",
+        "trackCount": null,
+        "name": ""
+      }
+    ],
+    "winCard": {
+      "i": 0,
+      "name": "想哭就哭吧 | 用欧美旋律治愈破碎的心",
+      "id": "ne:7481237292"
+    },
+    "apiCalls": [
+      "/api/pickup/playlist",
+      "/api/pickup/playback/resolve",
+      "/api/pickup/playback/qualities",
+      "/api/pickup/stream"
+    ],
+    "jsErrors": []
+  },
+  "qualityMulti": {
+    "clicked": {
+      "idx": 4,
+      "title": "晴天",
+      "src": "QQ音乐",
+      "dur": "04:29",
+      "tag": "VIP"
+    },
+    "beforeMenu": {
+      "hasBtn": false,
+      "btnText": "",
+      "audio": {
+        "t": 15.84,
+        "rs": 4,
+        "err": null
+      }
+    },
+    "menu": null,
+    "keyboard": null,
+    "afterSelect": null,
+    "playerQuality": null
+  },
+  "qualitySingle": {
+    "tag": "09b-single-quality",
+    "clicked": {
+      "idx": 12,
+      "title": "刀马旦",
+      "tag": "",
+      "src": "网易云",
+      "dur": "03:12",
+      "text": "13 刀马旦 PICKUP SELECT 刀马旦 原唱 李玟/周杰伦 Promise 网易云 03:12"
+    },
+    "triedBefore": [],
+    "snaps": [
+      {
+        "sample": 0,
+        "src": "/api/pickup/stream?ticket=NV7Ho4C_qj4IbhMFJ9PRbj",
+        "srcIsSameOriginTicket": true,
+        "currentTime": 0.482,
+        "duration": 192.73,
+        "readyState": 4,
+        "paused": false,
+        "error": null
+      },
+      {
+        "sample": 1,
+        "src": "/api/pickup/stream?ticket=NV7Ho4C_qj4IbhMFJ9PRbj",
+        "srcIsSameOriginTicket": true,
+        "currentTime": 1.742,
+        "duration": 192.73,
+        "readyState": 4,
+        "paused": false,
+        "error": null
+      },
+      {
+        "sample": 2,
+        "src": "/api/pickup/stream?ticket=NV7Ho4C_qj4IbhMFJ9PRbj",
+        "srcIsSameOriginTicket": true,
+        "currentTime": 2.902,
+        "duration": 192.73,
+        "readyState": 4,
+        "paused": false,
+        "error": null
+      },
+      {
+        "sample": 3,
+        "src": "/api/pickup/stream?ticket=NV7Ho4C_qj4IbhMFJ9PRbj",
+        "srcIsSameOriginTicket": true,
+        "currentTime": 4.073,
+        "duration": 192.73,
+        "readyState": 4,
+        "paused": false,
+        "error": null
+      },
+      {
+        "sample": 4,
+        "src": "/api/pickup/stream?ticket=NV7Ho4C_qj4IbhMFJ9PRbj",
+        "srcIsSameOriginTicket": true,
+        "currentTime": 5.2,
+        "duration": 192.73,
+        "readyState": 4,
+        "paused": false,
+        "error": null
+      }
+    ],
+    "cts": [
+      0.482,
+      1.742,
+      2.902,
+      4.073,
+      5.2
+    ],
+    "monotonicIncreasing": true,
+    "allReadyState4": true,
+    "noAudioError": true,
+    "ui": {
+      "dockTitle": "刀马旦 PICKUP SELECT 刀马旦 李玟/周杰伦 · Promise · 已切换来源：聚合通道 00:04 03:12 歌词 沉浸歌词 72",
+      "dockText": "刀马旦 PICKUP SELECT 刀马旦 李玟/周杰伦 · Promise · 已切换来源：聚合通道 00:04 03:12 歌词 沉浸歌词 72",
+      "playIcon": "#pk-i-heart",
+      "srcNote": "",
+      "vipVisible": "0"
+    },
+    "player": {
+      "active": true,
+      "title": "刀马旦",
+      "srcNote": "来源：聚合通道 · 129kbps",
+      "playVia": "free",
+      "hasQualityBtn": false,
+      "qualityText": "",
+      "lyricLines": 60,
+      "bodyHasFreeChannelText": false,
+      "bodyHasLxText": false
+    },
+    "streamResponses": [
+      {
+        "status": 206,
+        "contentRange": "bytes 0-3085128/3085129",
+        "contentType": "audio/mpeg",
+        "len": "3085129"
+      }
+    ],
+    "has206AudioMpeg": true,
+    "apiCalls": [
+      "/api/pickup/playback/resolve",
+      "/api/pickup/playback/qualities"
+    ],
+    "jsErrors": [],
+    "badResponses": []
+  },
+  "qualitySingleVerified": {
+    "dockNoBtn": {
+      "hasBtn": false,
+      "title": "刀马旦"
+    },
+    "pNoBtn": {
+      "playerOpen": true,
+      "hasBtn": false
+    }
+  },
+  "finishedAt": "2026-12-25T10:58:42.408Z"
+}

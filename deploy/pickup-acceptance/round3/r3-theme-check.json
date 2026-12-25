@@ -1,0 +1,189 @@
+{
+  "startedAt": "2026-12-25T11:29:41.000Z",
+  "base": "https://music.xyspace.asia",
+  "roots": [
+    {
+      "id": "pickupStage",
+      "cls": "pk-root pk-stage",
+      "theme": "dark",
+      "bg": "rgb(11, 12, 17)",
+      "rect": [
+        0,
+        0,
+        1440,
+        900
+      ]
+    }
+  ],
+  "before": {
+    "htmlTheme": "dark",
+    "htmlBg": "rgb(11, 12, 17)",
+    "bodyBg": "rgb(11, 12, 17)",
+    "stageBg": "rgb(11, 12, 17)",
+    "stageTheme": "dark",
+    "rootBgVar": "#0b0c11"
+  },
+  "frames": [
+    {
+      "t": 5757,
+      "htmlTheme": "light",
+      "htmlBg": "rgb(241, 242, 245)",
+      "bodyBg": "rgb(241, 242, 245)",
+      "stageTheme": "light",
+      "stageBg": "rgb(58, 59, 64)",
+      "rootBgVar": "#f1f2f5",
+      "transition": "background-color 0.28s cubic-bezier(0.22, 1, 0.36, 1), color 0.28s cubic-bezier(0.22, 1, 0.36, 1)"
+    },
+    {
+      "t": 5818,
+      "htmlTheme": "light",
+      "htmlBg": "rgb(241, 242, 245)",
+      "bodyBg": "rgb(241, 242, 245)",
+      "stageTheme": "light",
+      "stageBg": "rgb(58, 59, 64)",
+      "rootBgVar": "#f1f2f5",
+      "transition": "background-color 0.28s cubic-bezier(0.22, 1, 0.36, 1), color 0.28s cubic-bezier(0.22, 1, 0.36, 1)"
+    },
+    {
+      "t": 5893,
+      "htmlTheme": "light",
+      "htmlBg": "rgb(241, 242, 245)",
+      "bodyBg": "rgb(241, 242, 245)",
+      "stageTheme": "light",
+      "stageBg": "rgb(58, 59, 64)",
+      "rootBgVar": "#f1f2f5",
+      "transition": "background-color 0.28s cubic-bezier(0.22, 1, 0.36, 1), color 0.28s cubic-bezier(0.22, 1, 0.36, 1)"
+    },
+    {
+      "t": 5943,
+      "htmlTheme": "light",
+      "htmlBg": "rgb(241, 242, 245)",
+      "bodyBg": "rgb(241, 242, 245)",
+      "stageTheme": "light",
+      "stageBg": "rgb(58, 59, 64)",
+      "rootBgVar": "#f1f2f5",
+      "transition": "background-color 0.28s cubic-bezier(0.22, 1, 0.36, 1), color 0.28s cubic-bezier(0.22, 1, 0.36, 1)"
+    },
+    {
+      "t": 6016,
+      "htmlTheme": "light",
+      "htmlBg": "rgb(241, 242, 245)",
+      "bodyBg": "rgb(241, 242, 245)",
+      "stageTheme": "light",
+      "stageBg": "rgb(58, 59, 64)",
+      "rootBgVar": "#f1f2f5",
+      "transition": "background-color 0.28s cubic-bezier(0.22, 1, 0.36, 1), color 0.28s cubic-bezier(0.22, 1, 0.36, 1)"
+    },
+    {
+      "t": 6097,
+      "htmlTheme": "light",
+      "htmlBg": "rgb(241, 242, 245)",
+      "bodyBg": "rgb(241, 242, 245)",
+      "stageTheme": "light",
+      "stageBg": "rgb(241, 242, 245)",
+      "rootBgVar": "#f1f2f5",
+      "transition": "background-color 0.28s cubic-bezier(0.22, 1, 0.36, 1), color 0.28s cubic-bezier(0.22, 1, 0.36, 1)"
+    },
+    {
+      "t": 6138,
+      "htmlTheme": "light",
+      "htmlBg": "rgb(241, 242, 245)",
+      "bodyBg": "rgb(241, 242, 245)",
+      "stageTheme": "light",
+      "stageBg": "rgb(241, 242, 245)",
+      "rootBgVar": "#f1f2f5",
+      "transition": "background-color 0.28s cubic-bezier(0.22, 1, 0.36, 1), color 0.28s cubic-bezier(0.22, 1, 0.36, 1)"
+    },
+    {
+      "t": 6188,
+      "htmlTheme": "light",
+      "htmlBg": "rgb(241, 242, 245)",
+      "bodyBg": "rgb(241, 242, 245)",
+      "stageTheme": "light",
+      "stageBg": "rgb(241, 242, 245)",
+      "rootBgVar": "#f1f2f5",
+      "transition": "background-color 0.28s cubic-bezier(0.22, 1, 0.36, 1), color 0.28s cubic-bezier(0.22, 1, 0.36, 1)"
+    },
+    {
+      "t": 6231,
+      "htmlTheme": "light",
+      "htmlBg": "rgb(241, 242, 245)",
+      "bodyBg": "rgb(241, 242, 245)",
+      "stageTheme": "light",
+      "stageBg": "rgb(241, 242, 245)",
+      "rootBgVar": "#f1f2f5",
+      "transition": "background-color 0.28s cubic-bezier(0.22, 1, 0.36, 1), color 0.28s cubic-bezier(0.22, 1, 0.36, 1)"
+    },
+    {
+      "t": 6282,
+      "htmlTheme": "light",
+      "htmlBg": "rgb(241, 242, 245)",
+      "bodyBg": "rgb(241, 242, 245)",
+      "stageTheme": "light",
+      "stageBg": "rgb(241, 242, 245)",
+      "rootBgVar": "#f1f2f5",
+      "transition": "background-color 0.28s cubic-bezier(0.22, 1, 0.36, 1), color 0.28s cubic-bezier(0.22, 1, 0.36, 1)"
+    },
+    {
+      "t": 6330,
+      "htmlTheme": "light",
+      "htmlBg": "rgb(241, 242, 245)",
+      "bodyBg": "rgb(241, 242, 245)",
+      "stageTheme": "light",
+      "stageBg": "rgb(241, 242, 245)",
+      "rootBgVar": "#f1f2f5",
+      "transition": "background-color 0.28s cubic-bezier(0.22, 1, 0.36, 1), color 0.28s cubic-bezier(0.22, 1, 0.36, 1)"
+    },
+    {
+      "t": 6396,
+      "htmlTheme": "light",
+      "htmlBg": "rgb(241, 242, 245)",
+      "bodyBg": "rgb(241, 242, 245)",
+      "stageTheme": "light",
+      "stageBg": "rgb(241, 242, 245)",
+      "rootBgVar": "#f1f2f5",
+      "transition": "background-color 0.28s cubic-bezier(0.22, 1, 0.36, 1), color 0.28s cubic-bezier(0.22, 1, 0.36, 1)"
+    },
+    {
+      "t": 6464,
+      "htmlTheme": "light",
+      "htmlBg": "rgb(241, 242, 245)",
+      "bodyBg": "rgb(241, 242, 245)",
+      "stageTheme": "light",
+      "stageBg": "rgb(241, 242, 245)",
+      "rootBgVar": "#f1f2f5",
+      "transition": "background-color 0.28s cubic-bezier(0.22, 1, 0.36, 1), color 0.28s cubic-bezier(0.22, 1, 0.36, 1)"
+    },
+    {
+      "t": 6515,
+      "htmlTheme": "light",
+      "htmlBg": "rgb(241, 242, 245)",
+      "bodyBg": "rgb(241, 242, 245)",
+      "stageTheme": "light",
+      "stageBg": "rgb(241, 242, 245)",
+      "rootBgVar": "#f1f2f5",
+      "transition": "background-color 0.28s cubic-bezier(0.22, 1, 0.36, 1), color 0.28s cubic-bezier(0.22, 1, 0.36, 1)"
+    }
+  ],
+  "after": {
+    "htmlTheme": "light",
+    "htmlBg": "rgb(241, 242, 245)",
+    "bodyBg": "rgb(241, 242, 245)",
+    "stageTheme": "light",
+    "stageBg": "rgb(241, 242, 245)",
+    "rootBgVar": "#f1f2f5",
+    "agplColor": "rgb(138, 144, 160)"
+  },
+  "backDark": {
+    "htmlTheme": "dark",
+    "stageTheme": "dark",
+    "htmlBg": "rgb(11, 12, 17)",
+    "bodyBg": "rgb(11, 12, 17)",
+    "stageBg": "rgb(11, 12, 17)"
+  },
+  "brightFrames": 14,
+  "anyPureWhiteHtmlFrame": false,
+  "anyDarkHtmlFrameAfterToggle": false,
+  "jsErrors": [],
+  "finishedAt": "2026-12-25T11:29:51.209Z"
+}

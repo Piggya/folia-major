@@ -1,0 +1,257 @@
+{
+  "startedAt": "2026-12-25T11:08:02.130Z",
+  "pausedCheck": {
+    "paused": true,
+    "t": 4.638918,
+    "controlsBtns": [
+      "循环模式",
+      "上一首",
+      "播放",
+      "下一首",
+      "播放队列"
+    ]
+  },
+  "trackCss": {
+    "transition": "transform 0.32s cubic-bezier(0.22, 1, 0.36, 1)",
+    "transitionDuration": "0.32s",
+    "transitionProperty": "transform",
+    "scrollHeight": 3583,
+    "clientHeight": 540
+  },
+  "before": {
+    "tr": "translate3d(0px, 88px, 0px)",
+    "computedTf": "matrix(1, 0, 0, 1, 0, 88)",
+    "manual": "0",
+    "back": false,
+    "audioT": 4.639,
+    "paused": true,
+    "activeIdx": "2",
+    "elemAtPoint": "SPAN.pk-lw "
+  },
+  "afterSettle": {
+    "tr": "translate3d(0px, -512px, 0px)",
+    "computedTf": "matrix(1, 0, 0, 1, 0, -512)",
+    "manual": "-600",
+    "back": true,
+    "audioT": 4.639,
+    "paused": true,
+    "activeIdx": "2",
+    "elemAtPoint": "DIV.pk-lyric-line  "
+  },
+  "afterUpSettle": {
+    "tr": "translate3d(0px, -272px, 0px)",
+    "computedTf": "matrix(1, 0, 0, 1, 0, -272)",
+    "manual": "-360",
+    "back": true,
+    "audioT": 4.639,
+    "paused": true,
+    "activeIdx": "2",
+    "elemAtPoint": "DIV.pk-lyric-line  "
+  },
+  "afterAuto": {
+    "tr": "translate3d(0px, 88px, 0px)",
+    "computedTf": "matrix(1, 0, 0, 1, 0, 88)",
+    "manual": "0",
+    "back": false,
+    "audioT": 4.639,
+    "paused": true,
+    "activeIdx": "2",
+    "elemAtPoint": "SPAN.pk-lw "
+  },
+  "steps": [
+    {
+      "afterWheel": 1,
+      "tr": "translate3d(0px, -32px, 0px)",
+      "computedTf": "matrix(1, 0, 0, 1, 0, -20.0892)",
+      "manual": "-120",
+      "back": true,
+      "audioT": 4.639,
+      "paused": true,
+      "activeIdx": "2",
+      "elemAtPoint": "DIV.pk-lyric-line  "
+    },
+    {
+      "afterWheel": 2,
+      "tr": "translate3d(0px, -152px, 0px)",
+      "computedTf": "matrix(1, 0, 0, 1, 0, -142.569)",
+      "manual": "-240",
+      "back": true,
+      "audioT": 4.639,
+      "paused": true,
+      "activeIdx": "2",
+      "elemAtPoint": "DIV.pk-lyric-line  "
+    },
+    {
+      "afterWheel": 3,
+      "tr": "translate3d(0px, -272px, 0px)",
+      "computedTf": "matrix(1, 0, 0, 1, 0, -262.71)",
+      "manual": "-360",
+      "back": true,
+      "audioT": 4.639,
+      "paused": true,
+      "activeIdx": "2",
+      "elemAtPoint": "DIV.pk-lyric-line  "
+    },
+    {
+      "afterWheel": 4,
+      "tr": "translate3d(0px, -392px, 0px)",
+      "computedTf": "matrix(1, 0, 0, 1, 0, -382.941)",
+      "manual": "-480",
+      "back": true,
+      "audioT": 4.639,
+      "paused": true,
+      "activeIdx": "2",
+      "elemAtPoint": "DIV.pk-lyric-line  "
+    },
+    {
+      "afterWheel": 5,
+      "tr": "translate3d(0px, -512px, 0px)",
+      "computedTf": "matrix(1, 0, 0, 1, 0, -503.011)",
+      "manual": "-600",
+      "back": true,
+      "audioT": 4.639,
+      "paused": true,
+      "activeIdx": "2",
+      "elemAtPoint": "DIV.pk-lyric-line  "
+    }
+  ],
+  "upSteps": [
+    {
+      "afterUpWheel": 1,
+      "tr": "translate3d(0px, -392px, 0px)",
+      "computedTf": "matrix(1, 0, 0, 1, 0, -398.545)",
+      "manual": "-480",
+      "back": true,
+      "audioT": 4.639,
+      "paused": true,
+      "activeIdx": "2",
+      "elemAtPoint": "DIV.pk-lyric-line  "
+    },
+    {
+      "afterUpWheel": 2,
+      "tr": "translate3d(0px, -272px, 0px)",
+      "computedTf": "matrix(1, 0, 0, 1, 0, -276.759)",
+      "manual": "-360",
+      "back": true,
+      "audioT": 4.639,
+      "paused": true,
+      "activeIdx": "2",
+      "elemAtPoint": "DIV.pk-lyric-line  "
+    }
+  ],
+  "wheelLog": [
+    {
+      "phase": "window-capture",
+      "dy": 120,
+      "targetCls": "pk-lw ",
+      "defaultPrevented": false,
+      "t": 15287
+    },
+    {
+      "phase": "vp-bubble",
+      "dy": 120,
+      "targetCls": "pk-lw ",
+      "defaultPrevented": true,
+      "tr": "translate3d(0px, -32px, 0px)",
+      "manual": "-120",
+      "t": 15287
+    },
+    {
+      "phase": "window-capture",
+      "dy": 120,
+      "targetCls": "pk-lyric-line  ",
+      "defaultPrevented": false,
+      "t": 15460
+    },
+    {
+      "phase": "vp-bubble",
+      "dy": 120,
+      "targetCls": "pk-lyric-line  ",
+      "defaultPrevented": true,
+      "tr": "translate3d(0px, -152px, 0px)",
+      "manual": "-240",
+      "t": 15461
+    },
+    {
+      "phase": "window-capture",
+      "dy": 120,
+      "targetCls": "pk-lyric-line  ",
+      "defaultPrevented": false,
+      "t": 15621
+    },
+    {
+      "phase": "vp-bubble",
+      "dy": 120,
+      "targetCls": "pk-lyric-line  ",
+      "defaultPrevented": true,
+      "tr": "translate3d(0px, -272px, 0px)",
+      "manual": "-360",
+      "t": 15621
+    },
+    {
+      "phase": "window-capture",
+      "dy": 120,
+      "targetCls": "pk-lyric-line  ",
+      "defaultPrevented": false,
+      "t": 15791
+    },
+    {
+      "phase": "vp-bubble",
+      "dy": 120,
+      "targetCls": "pk-lyric-line  ",
+      "defaultPrevented": true,
+      "tr": "translate3d(0px, -392px, 0px)",
+      "manual": "-480",
+      "t": 15791
+    },
+    {
+      "phase": "window-capture",
+      "dy": 120,
+      "targetCls": "pk-lyric-line  ",
+      "defaultPrevented": false,
+      "t": 15965
+    },
+    {
+      "phase": "vp-bubble",
+      "dy": 120,
+      "targetCls": "pk-lyric-line  ",
+      "defaultPrevented": true,
+      "tr": "translate3d(0px, -512px, 0px)",
+      "manual": "-600",
+      "t": 15965
+    },
+    {
+      "phase": "window-capture",
+      "dy": -120,
+      "targetCls": "pk-lyric-line  ",
+      "defaultPrevented": false,
+      "t": 18191
+    },
+    {
+      "phase": "vp-bubble",
+      "dy": -120,
+      "targetCls": "pk-lyric-line  ",
+      "defaultPrevented": true,
+      "tr": "translate3d(0px, -392px, 0px)",
+      "manual": "-480",
+      "t": 18192
+    },
+    {
+      "phase": "window-capture",
+      "dy": -120,
+      "targetCls": "pk-lyric-line  ",
+      "defaultPrevented": false,
+      "t": 18391
+    },
+    {
+      "phase": "vp-bubble",
+      "dy": -120,
+      "targetCls": "pk-lyric-line  ",
+      "defaultPrevented": true,
+      "tr": "translate3d(0px, -272px, 0px)",
+      "manual": "-360",
+      "t": 18392
+    }
+  ],
+  "finishedAt": "2026-12-25T11:08:26.338Z"
+}

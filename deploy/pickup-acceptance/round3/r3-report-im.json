@@ -1,0 +1,371 @@
+{
+  "startedAt": "2026-12-25T11:11:21.021Z",
+  "base": "https://music.xyspace.asia",
+  "imOpen": {
+    "active": true,
+    "visualizer": "classic",
+    "brand": "拾音 · 沉浸歌词"
+  },
+  "pausedForMeasure": true,
+  "panelOpenAfterClick": true,
+  "immersive": {
+    "base": {
+      "found": true,
+      "lineTag": "DIV.flex flex-wrap w-full max-w-6xl content-",
+      "text": "我我用用英英语语跟跟小小贩贩交交谈谈",
+      "justifyContent": "center",
+      "alignAttr": "center",
+      "scaleAttr": "1",
+      "minLeft": 358,
+      "maxRight": 1147,
+      "unitCount": 9,
+      "fontPx": 72,
+      "opacities": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "transforms": "matrix(0.457071, 0.202,matrix(0.45721, 0.2023,matrix(0.462191, 0.190,matrix(0.481075, 0.136,matrix(0.45747, 0.2017,matrix(0.475027, 0.156,matrix(0.462422, 0.190,matrix(0.471896, 0.165,matrix(0.471487, 0.166",
+      "audioT": 46.2,
+      "paused": true
+    },
+    "panel": {
+      "open": true,
+      "width": 300,
+      "height": 484,
+      "scaleBtns": [
+        {
+          "v": "0.85",
+          "label": "小",
+          "w": 32,
+          "h": 26,
+          "vertical": false,
+          "ws": "nowrap",
+          "fontPx": 14,
+          "top": 182
+        },
+        {
+          "v": "1",
+          "label": "标准",
+          "w": 46,
+          "h": 26,
+          "vertical": false,
+          "ws": "nowrap",
+          "fontPx": 14,
+          "top": 182
+        },
+        {
+          "v": "1.15",
+          "label": "大",
+          "w": 32,
+          "h": 26,
+          "vertical": false,
+          "ws": "nowrap",
+          "fontPx": 14,
+          "top": 182
+        },
+        {
+          "v": "1.3",
+          "label": "特大",
+          "w": 46,
+          "h": 26,
+          "vertical": false,
+          "ws": "nowrap",
+          "fontPx": 14,
+          "top": 182
+        }
+      ],
+      "alignBtns": [
+        {
+          "v": "auto",
+          "label": "自动",
+          "w": 46,
+          "h": 26,
+          "vertical": false,
+          "ws": "nowrap",
+          "fontPx": 14,
+          "top": 134
+        },
+        {
+          "v": "left",
+          "label": "左",
+          "w": 32,
+          "h": 26,
+          "vertical": false,
+          "ws": "nowrap",
+          "fontPx": 14,
+          "top": 134
+        },
+        {
+          "v": "center",
+          "label": "中",
+          "w": 32,
+          "h": 26,
+          "vertical": false,
+          "ws": "nowrap",
+          "fontPx": 14,
+          "top": 134
+        },
+        {
+          "v": "right",
+          "label": "右",
+          "w": 32,
+          "h": 26,
+          "vertical": false,
+          "ws": "nowrap",
+          "fontPx": 14,
+          "top": 134
+        }
+      ],
+      "scalesExactFour": true,
+      "anyVerticalBtn": false,
+      "allScaleOnOneRow": true,
+      "maxFontPxInPanel": 14,
+      "hasOffsetControl": true,
+      "offsetText": "0.0s",
+      "backdrop": "blur(28px) saturate(1.7)"
+    },
+    "align": {
+      "left": {
+        "found": true,
+        "lineTag": "DIV.flex flex-wrap w-full max-w-6xl content-",
+        "text": "我我用用英英语语跟跟小小贩贩交交谈谈",
+        "justifyContent": "flow-start",
+        "alignAttr": "left",
+        "scaleAttr": "1",
+        "minLeft": 272,
+        "maxRight": 1056,
+        "unitCount": 9,
+        "fontPx": 72,
+        "opacities": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "transforms": "matrix(0.457071, 0.202,matrix(0.45721, 0.2023,matrix(0.462191, 0.190,matrix(0.481075, 0.136,matrix(0.45747, 0.2017,matrix(0.475027, 0.156,matrix(0.462422, 0.190,matrix(0.471896, 0.165,matrix(0.471487, 0.166",
+        "audioT": 46.2,
+        "paused": true
+      },
+      "center": {
+        "found": true,
+        "lineTag": "DIV.flex flex-wrap w-full max-w-6xl content-",
+        "text": "我我用用英英语语跟跟小小贩贩交交谈谈",
+        "justifyContent": "center",
+        "alignAttr": "center",
+        "scaleAttr": "1",
+        "minLeft": 359,
+        "maxRight": 1146,
+        "unitCount": 9,
+        "fontPx": 72,
+        "opacities": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "transforms": "matrix(0.457071, 0.202,matrix(0.45721, 0.2023,matrix(0.462191, 0.190,matrix(0.481075, 0.136,matrix(0.45747, 0.2017,matrix(0.475027, 0.156,matrix(0.462422, 0.190,matrix(0.471896, 0.165,matrix(0.471487, 0.166",
+        "audioT": 46.2,
+        "paused": true
+      },
+      "right": {
+        "found": true,
+        "lineTag": "DIV.flex flex-wrap w-full max-w-6xl content-",
+        "text": "我我用用英英语语跟跟小小贩贩交交谈谈",
+        "justifyContent": "flow-end",
+        "alignAttr": "right",
+        "scaleAttr": "1",
+        "minLeft": 444,
+        "maxRight": 1240,
+        "unitCount": 9,
+        "fontPx": 72,
+        "opacities": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "transforms": "matrix(0.457071, 0.202,matrix(0.45721, 0.2023,matrix(0.462191, 0.190,matrix(0.481075, 0.136,matrix(0.45747, 0.2017,matrix(0.475027, 0.156,matrix(0.462422, 0.190,matrix(0.471896, 0.165,matrix(0.471487, 0.166",
+        "audioT": 46.2,
+        "paused": true
+      }
+    },
+    "fontScales": {
+      "1": {
+        "found": true,
+        "lineTag": "DIV.flex flex-wrap w-full max-w-6xl content-",
+        "text": "我我用用英英语语跟跟小小贩贩交交谈谈",
+        "justifyContent": "center",
+        "alignAttr": "center",
+        "scaleAttr": "1",
+        "minLeft": 360,
+        "maxRight": 1144,
+        "unitCount": 9,
+        "fontPx": 72,
+        "opacities": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "transforms": "matrix(0.457071, 0.202,matrix(0.45721, 0.2023,matrix(0.462191, 0.190,matrix(0.481075, 0.136,matrix(0.45747, 0.2017,matrix(0.475027, 0.156,matrix(0.462422, 0.190,matrix(0.471896, 0.165,matrix(0.471487, 0.166",
+        "audioT": 46.2,
+        "paused": true
+      },
+      "0.85": {
+        "found": true,
+        "lineTag": "DIV.flex flex-wrap w-full max-w-6xl content-",
+        "text": "我我用用英英语语跟跟小小贩贩交交谈谈",
+        "justifyContent": "center",
+        "alignAttr": "center",
+        "scaleAttr": "0.85",
+        "minLeft": 429,
+        "maxRight": 1079,
+        "unitCount": 9,
+        "fontPx": 61.2,
+        "opacities": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "transforms": "matrix(0.457071, 0.202,matrix(0.45721, 0.2023,matrix(0.462191, 0.190,matrix(0.481075, 0.136,matrix(0.45747, 0.2017,matrix(0.475027, 0.156,matrix(0.462422, 0.190,matrix(0.471896, 0.165,matrix(0.471487, 0.166",
+        "audioT": 46.2,
+        "paused": true
+      },
+      "1.15": {
+        "found": true,
+        "lineTag": "DIV.flex flex-wrap w-full max-w-6xl content-",
+        "text": "我我用用英英语语跟跟小小贩贩交交谈谈",
+        "justifyContent": "center",
+        "alignAttr": "center",
+        "scaleAttr": "1.15",
+        "minLeft": 288,
+        "maxRight": 1214,
+        "unitCount": 9,
+        "fontPx": 82.8,
+        "opacities": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "transforms": "matrix(0.457071, 0.202,matrix(0.45721, 0.2023,matrix(0.462191, 0.190,matrix(0.481075, 0.136,matrix(0.45747, 0.2017,matrix(0.475027, 0.156,matrix(0.462422, 0.190,matrix(0.471896, 0.165,matrix(0.471487, 0.166",
+        "audioT": 46.2,
+        "paused": true
+      },
+      "1.3": {
+        "found": true,
+        "lineTag": "DIV.flex flex-wrap w-full max-w-6xl content-",
+        "text": "我我用用英英语语跟跟小小贩贩交交谈谈",
+        "justifyContent": "center",
+        "alignAttr": "center",
+        "scaleAttr": "1.3",
+        "minLeft": 277,
+        "maxRight": 1237,
+        "unitCount": 9,
+        "fontPx": 93.6,
+        "opacities": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "transforms": "matrix(0.457071, 0.202,matrix(0.45721, 0.2023,matrix(0.462191, 0.190,matrix(0.481075, 0.136,matrix(0.45747, 0.2017,matrix(0.475027, 0.156,matrix(0.462422, 0.190,matrix(0.471896, 0.165,matrix(0.471487, 0.166",
+        "audioT": 46.2,
+        "paused": true
+      }
+    },
+    "offsetFromImmersive": {
+      "playerText": "+0.8s",
+      "ls": "800"
+    },
+    "afterReset": {
+      "playerText": "0.0s",
+      "ls": "0"
+    },
+    "escLayered": {
+      "panelOpen": false,
+      "imActive": true
+    },
+    "playingAfterResume": {
+      "paused": false,
+      "t": 47.48
+    },
+    "lyricProgress": {
+      "p1": {
+        "audioT": 47.521,
+        "count": 18,
+        "sampleStyles": [
+          "我我=>font-size: clamp(2.25rem, 6vw, 4.5rem); font-",
+          "我=>color: transparent; text-shadow: rgb(255, 217",
+          "用用=>font-size: clamp(2.25rem, 6vw, 4.5rem); font-",
+          "用=>color: transparent; text-shadow: rgb(255, 217",
+          "英英=>font-size: clamp(2.25rem, 6vw, 4.5rem); font-",
+          "英=>color: transparent; text-shadow: rgb(255, 217",
+          "语语=>font-size: clamp(2.25rem, 6vw, 4.5rem); font-",
+          "语=>color: transparent; text-shadow: rgb(255, 217"
+        ]
+      },
+      "p2": {
+        "audioT": 51.03,
+        "count": 18,
+        "sampleStyles": [
+          "突突=>font-size: clamp(2.25rem, 6vw, 4.5rem); font-",
+          "突=>color: transparent; text-shadow: rgb(255, 217",
+          "然然=>font-size: clamp(2.25rem, 6vw, 4.5rem); font-",
+          "然=>color: transparent; text-shadow: rgb(255, 217",
+          "画画=>font-size: clamp(2.25rem, 6vw, 4.5rem); font-",
+          "画=>color: transparent; text-shadow: rgb(255, 217",
+          "面面=>font-size: clamp(2.25rem, 6vw, 4.5rem); font-",
+          "面=>color: transparent; text-shadow: rgb(255, 217"
+        ]
+      },
+      "audioAdvanced": 3.509,
+      "sigChanged": true
+    }
+  },
+  "jsErrors": [],
+  "finishedAt": "2026-12-25T11:12:19.753Z"
+}

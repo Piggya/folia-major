@@ -1,0 +1,119 @@
+{
+  "startedAt": "2026-12-25T11:04:48.184Z",
+  "base": "https://music.xyspace.asia",
+  "qualityMulti": {
+    "multiFound": false,
+    "win": null,
+    "qualityResponses": [
+      {
+        "http": 200,
+        "levels": [
+          {
+            "id": "standard",
+            "label": "标准",
+            "kbps": 128,
+            "format": "mp3"
+          }
+        ],
+        "probed": {
+          "standard": {
+            "kbps": 128,
+            "format": "mp3",
+            "via": "free"
+          },
+          "high": {
+            "kbps": 128,
+            "format": "mp3",
+            "via": "free"
+          },
+          "lossless": {
+            "kbps": 128,
+            "format": "mp3",
+            "via": "free"
+          }
+        }
+      }
+    ],
+    "triedStreams": [
+      {
+        "status": 206,
+        "contentRange": "bytes 0-3085128/3085129",
+        "contentType": "audio/mpeg",
+        "len": "3085129"
+      }
+    ],
+    "jsErrors": []
+  },
+  "bodianSessionExpiredUi": {
+    "withModal": {
+      "url": "https://music.xyspace.asia/?plat=bodian&splash=0&page=library",
+      "pageAttr": "library",
+      "libraryErrorAttr": "session-expired",
+      "libraryErrorText": "登录已失效，请重新扫码 重新扫码",
+      "toasts": [
+        "波点登录已失效，请重新扫码"
+      ],
+      "loginModalOpen": true,
+      "loginStep2": true,
+      "qrHeading": "波点音乐 扫码登录",
+      "emptyFakeSwallowed": false,
+      "urlTokenLeak": false
+    },
+    "afterCloseModal": {
+      "libraryErrorAttr": "session-expired",
+      "libraryErrorText": "登录已失效，请重新扫码 重新扫码",
+      "bodyText": "我的音乐 我的歌单与喜欢 登录已失效，请重新扫码 重新扫码 登录平台账号，同步你的歌单 扫码登录 登录态与本地数据 清除本地登录态 浏览器 localStorage 各平台令牌 / Cookie、登录平台标记、主题偏好。 浏览器 IndexedDB 账号歌单与收藏快照缓存。 服务端（仅内存转发） 请求转发时令牌仅在内存过手，不落盘、不入库、不写日志。 我喜欢的音乐 0 还没有喜欢的歌曲 在任意曲目行点击心形，即可加入「我喜欢的音乐」。 "
+    },
+    "netLog": [
+      {
+        "method": "GET",
+        "path": "/bodian/login/status",
+        "hasSession": true,
+        "deviceId": "6946c2129446ec460f07b64821df64ff"
+      },
+      {
+        "method": "GET",
+        "path": "/bodian/login/status",
+        "hasSession": true,
+        "deviceId": "6946c2129446ec460f07b64821df64ff"
+      },
+      {
+        "respPath": "/bodian/login/status",
+        "http": 200,
+        "code": "session-expired",
+        "message": "登录已失效，请重新扫码"
+      },
+      {
+        "respPath": "/bodian/login/status",
+        "http": 200,
+        "code": "session-expired",
+        "message": "登录已失效，请重新扫码"
+      }
+    ],
+    "jsErrors": []
+  },
+  "albumFilterFallback": {
+    "af": {
+      "url": "https://music.xyspace.asia/?page=album&title=%E6%88%91%E5%BE%88%E5%BF%99&platform=kugou&splash=0",
+      "pageAttr": "album-filter",
+      "albumTitle": "我很忙",
+      "albumCount": 5,
+      "heading": "我很忙酷狗命中 5 首",
+      "rowCount": 5,
+      "firstRows": [
+        "01 我很忙 VINYL ARCHIVE 我很忙 原唱 王小港 我很忙 酷狗 03:41",
+        "02 甜甜的 VINYL ARCHIVE 甜甜的 VIP 原唱 周杰伦 我很忙 酷狗 04:03",
+        "03 阳光宅 VINYL ARCHIVE 阳光宅男 VIP 原唱 周杰伦 我很忙 酷狗 03:42",
+        "04 扯 VINYL ARCHIVE 扯 VIP 原唱 周杰伦 我很忙 酷狗 03:30"
+      ],
+      "allAlbumMatch": true
+    },
+    "afReload": {
+      "pageAttr": "album-filter",
+      "albumTitle": "我很忙",
+      "rowCount": 5
+    },
+    "jsErrors": []
+  },
+  "finishedAt": "2026-12-25T11:07:04.971Z"
+}

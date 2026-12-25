@@ -1,0 +1,250 @@
+{
+  "startedAt": "2026-12-25T11:00:02.688Z",
+  "dark": {
+    "name": "dark",
+    "theme": "dark",
+    "reducedMotion": "no-preference",
+    "tl": {
+      "t0FromNav": 1173.7,
+      "firstHidingAt": 4874,
+      "splashRemovedAt": 5356.2,
+      "modalOpenAt": 5569,
+      "overlapFramesCount": 0,
+      "ringUniqueTransformsCount": 54,
+      "ringTransformsSample": [
+        "matrix(1, 0, 0, 1, 0, 0)",
+        "matrix(0.998551, 0.0538126, -0.0538126, 0.998551, 0, 0)",
+        "matrix(0.994821, 0.101639, -0.101639, 0.994821, 0, 0)",
+        "matrix(0.992486, 0.122355, -0.122355, 0.992486, 0, 0)",
+        "matrix(0.992114, 0.125338, -0.125338, 0.992114, 0, 0)",
+        "matrix(0.991738, 0.128277, -0.128277, 0.991738, 0, 0)"
+      ],
+      "htmlBgColorsSeen": [
+        "rgb(11, 12, 17)"
+      ],
+      "bodyBgColorsSeen": [
+        "rgb(11, 12, 17)",
+        "rgb(9, 9, 11)"
+      ],
+      "convergeSpanMs": 482.2,
+      "hideDelayAfterMinHoldMs": 4874,
+      "rowsCount": 56,
+      "sampleRowsDuringConverge": [
+        {
+          "t": 4874,
+          "present": 1,
+          "opacity": 1,
+          "hiding": 1,
+          "splashAttr": "converging",
+          "cardAnim": "pkSplashCardConverge",
+          "cardTf": "matrix(1, 0, 0, 1, 0, 0)",
+          "ringAnim": "pkSplashRingsExpand",
+          "ringTf": "matrix(0.96, 0, 0, 0.96, 0, 0)"
+        },
+        {
+          "t": 5012.3,
+          "present": 1,
+          "opacity": 0.892,
+          "hiding": 1,
+          "splashAttr": "converging",
+          "cardAnim": "pkSplashCardConverge",
+          "cardTf": "matrix(1.00084, 0, 0, 1.00084, 0, 0)",
+          "ringAnim": "pkSplashRingsExpand",
+          "ringTf": "matrix(0.983842, 0, 0, 0.983842, 0, 0)"
+        },
+        {
+          "t": 5235.9,
+          "present": 1,
+          "opacity": 0.04,
+          "hiding": 1,
+          "splashAttr": "converging",
+          "cardAnim": "pkSplashCardConverge",
+          "cardTf": "matrix(0.910936, 0, 0, 0.910936, 0, 0)",
+          "ringAnim": "pkSplashRingsExpand",
+          "ringTf": "matrix(1.17131, 0, 0, 1.17131, 0, 0)"
+        },
+        {
+          "t": 5332.6,
+          "present": 1,
+          "opacity": 0.009,
+          "hiding": 1,
+          "splashAttr": "converging",
+          "cardAnim": "pkSplashCardConverge",
+          "cardTf": "matrix(0.866357, 0, 0, 0.866357, 0, 0)",
+          "ringAnim": "pkSplashRingsExpand",
+          "ringTf": "matrix(1.17809, 0, 0, 1.17809, 0, 0)"
+        }
+      ]
+    },
+    "burst": [
+      {
+        "t": 6063.8,
+        "present": true,
+        "opacity": 1,
+        "cardTf": "matrix(1, 0, 0, 1, 0, 0)",
+        "cardOpacity": 1,
+        "cardAnim": "pkSplashCardConverge",
+        "splashAttr": "converging",
+        "file": "r3-timeline-dark-burst-0.jpg"
+      },
+      {
+        "t": 6626.6,
+        "present": false,
+        "file": "r3-timeline-dark-burst-1.jpg"
+      },
+      {
+        "t": 6944.7,
+        "present": false,
+        "file": "r3-timeline-dark-burst-2.jpg"
+      },
+      {
+        "t": 7475.3,
+        "present": false,
+        "file": "r3-timeline-dark-burst-3.jpg"
+      },
+      {
+        "t": 7791.8,
+        "present": false,
+        "file": "r3-timeline-dark-burst-4.jpg"
+      },
+      {
+        "t": 8091.8,
+        "present": false,
+        "file": "r3-timeline-dark-burst-5.jpg"
+      }
+    ]
+  },
+  "light": {
+    "name": "light",
+    "theme": "light",
+    "reducedMotion": "no-preference",
+    "tl": {
+      "t0FromNav": 1074.1,
+      "firstHidingAt": 5244.4,
+      "splashRemovedAt": null,
+      "modalOpenAt": null,
+      "overlapFramesCount": 0,
+      "ringUniqueTransformsCount": 61,
+      "ringTransformsSample": [
+        "matrix(1, 0, 0, 1, 0, 0)",
+        "matrix(0.999996, 0.0029863, -0.0029863, 0.999996, 0, 0)",
+        "matrix(0.999781, 0.0209367, -0.0209367, 0.999781, 0, 0)",
+        "matrix(0.996491, 0.0836945, -0.0836945, 0.996491, 0, 0)",
+        "matrix(0.991733, 0.128318, -0.128318, 0.991733, 0, 0)",
+        "matrix(0.990541, 0.137214, -0.137214, 0.990541, 0, 0)"
+      ],
+      "htmlBgColorsSeen": [
+        "rgb(241, 242, 245)",
+        "rgb(11, 12, 17)"
+      ],
+      "bodyBgColorsSeen": [
+        "rgb(241, 242, 245)"
+      ],
+      "convergeSpanMs": null,
+      "hideDelayAfterMinHoldMs": 5244.4,
+      "rowsCount": 63,
+      "sampleRowsDuringConverge": [
+        {
+          "t": 5230.7,
+          "present": 1,
+          "opacity": 1,
+          "hiding": 0,
+          "splashAttr": "",
+          "cardAnim": "none",
+          "cardTf": "none",
+          "ringAnim": "pkSplashRingsSpin",
+          "ringTf": "matrix(0.403972, 0.914771, -0.914771, 0.403972, 0, 0)"
+        }
+      ]
+    },
+    "burst": [
+      {
+        "t": 17568.5,
+        "present": false,
+        "file": "r3-timeline-light-burst-0.jpg"
+      },
+      {
+        "t": 18038.2,
+        "present": false,
+        "file": "r3-timeline-light-burst-1.jpg"
+      },
+      {
+        "t": 18326,
+        "present": false,
+        "file": "r3-timeline-light-burst-2.jpg"
+      },
+      {
+        "t": 18794.1,
+        "present": false,
+        "file": "r3-timeline-light-burst-3.jpg"
+      },
+      {
+        "t": 19264.4,
+        "present": false,
+        "file": "r3-timeline-light-burst-4.jpg"
+      },
+      {
+        "t": 19622.8,
+        "present": false,
+        "file": "r3-timeline-light-burst-5.jpg"
+      }
+    ]
+  },
+  "reduced": {
+    "name": "reduced",
+    "theme": "dark",
+    "reducedMotion": "reduce",
+    "tl": {
+      "t0FromNav": 189.1,
+      "firstHidingAt": null,
+      "splashRemovedAt": 5159.5,
+      "modalOpenAt": 5159.5,
+      "overlapFramesCount": 0,
+      "ringUniqueTransformsCount": 0,
+      "ringTransformsSample": [],
+      "htmlBgColorsSeen": [
+        "rgb(11, 12, 17)"
+      ],
+      "bodyBgColorsSeen": [
+        "rgb(11, 12, 17)"
+      ],
+      "convergeSpanMs": null,
+      "hideDelayAfterMinHoldMs": null,
+      "rowsCount": 1,
+      "sampleRowsDuringConverge": []
+    },
+    "burst": [
+      {
+        "t": 15993.4,
+        "present": false,
+        "file": "r3-timeline-reduced-burst-0.jpg"
+      },
+      {
+        "t": 16269.4,
+        "present": false,
+        "file": "r3-timeline-reduced-burst-1.jpg"
+      },
+      {
+        "t": 16512.5,
+        "present": false,
+        "file": "r3-timeline-reduced-burst-2.jpg"
+      },
+      {
+        "t": 16669,
+        "present": false,
+        "file": "r3-timeline-reduced-burst-3.jpg"
+      },
+      {
+        "t": 16856.5,
+        "present": false,
+        "file": "r3-timeline-reduced-burst-4.jpg"
+      },
+      {
+        "t": 17046,
+        "present": false,
+        "file": "r3-timeline-reduced-burst-5.jpg"
+      }
+    ]
+  },
+  "finishedAt": "2026-12-25T11:01:13.967Z"
+}
