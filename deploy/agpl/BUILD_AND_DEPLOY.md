@@ -2,14 +2,14 @@
 
 - 许可协议：GNU Affero General Public License v3.0（AGPL-3.0，与上游 Folia 相同）。
 - 上游仓库：`https://github.com/chthollyphile/folia-major`（提交 `69dc5296`）。
-- 本地源码基线快照提交：`ec8b699`（仅包含自部署调整基线），新壳与第二段改动提交序列：`ec8b699` → `09daae3` → `73b0799` → `25bd8ae`。
+- 本地源码基线快照提交：`ec8b699`（仅包含自部署调整基线），新壳与后续修正提交序列：`ec8b699` → `09daae3` → `73b0799` → `25bd8ae` → `837163a` → `4dafad9` → `c35299d` → `ef5153a`（第二轮用户反馈 15 条修正）。
 - 对应源码获取地址：`https://music.xyspace.asia/source/`（本目录 `BUILD_AND_DEPLOY.md` 同步放入各源码包）。
 
 ## 1. 包含内容
 
 | 文件 | 内容说明 |
 |---|---|
-| `frontend-source.tar.gz` | 完整对应源码（`git archive` 自分支 `feat/pickup-shell` 提交 `25bd8ae`）：含拾音新壳 `src/components/pickup/*`、`src/App.tsx`、`src/hooks/useAccountReads.ts`、`src/services/onlineMusic/omni.ts` 隔离改动、`index.html`、`vite.config.ts`、`dev/build/pickupPrecachePlugin.mjs`、`deploy/docker/backend/`（含 `/api/pickup/*` 后端路由 `server.mjs` 与 `pickup/*.mjs`）、`LICENSE`、`public/licenses/` 等；不含 `node_modules` 与 `dist` |
+| `frontend-source.tar.gz` | 完整对应源码（`git archive` 自分支 `feat/pickup-shell` 提交 `ef5153a`，含第二轮用户反馈 15 条修正）：拾音新壳 `src/components/pickup/*`、`src/components/visualizer/classic/{Visualizer.tsx,tuning.ts}` 与 `settingsPanels.tsx`（classic 歌词对齐档位）、`index.html`（首屏液态玻璃封面）、`public/{icon.svg,favicon.ico,favicon-16x16.png,favicon-32x32.png,favicon-48x48.png,apple-touch-icon.png,icon-192.png,icon-512.png,icon-maskable-512.png}`、`vite.config.ts`、`dev/build/pickupPrecachePlugin.mjs`、`deploy/docker/backend/`（含 `/api/pickup/*` 后端：VIP/受限曲走聚合+洛雪、音质探测接口、封面高清归一）、`LICENSE`、`public/licenses/` 等；不含 `node_modules` 与 `dist` |
 | `frontend-changes.patch` | 相对本地基线提交 `ec8b699`（上游 `69dc5296` + 自部署最小基线）的统一 diff，逐个文件列出全部修改与新增（可用 `git apply` 或 `patch -p1` 应用） |
 | `backend-pickup-source.tar.gz` | **线上实际运行**的后端目录 `/opt/folia/pickup-backend/`（`server.mjs` + `pickup/*.mjs`）与 `/opt/folia/pickup-sanitize/pickup-log-sanitize.mjs`，与线上 bind mount 逐字节一致 |
 | `sidecar-bodian.tar.gz` | **线上实际运行**的波点 sidecar 目录 `/opt/folia/sidecar-bodian/`（无状态按浏览器凭据转发版 `server.mjs`、`web.mjs`、`lib/core.mjs`、`Dockerfile`、`package.json`、`package-lock.json`、`LICENSE`、`NOTICE`） |
@@ -27,7 +27,7 @@ npm run build
 # 若类型检查：npx tsc --noEmit
 # 构建产物位于 dist/：
 # - index.html title 为「拾音 PickUp · 静听此刻」，无外部 aistudiocdn importmap
-# - sw.js precache 经 dev/build/pickupPrecachePlugin.mjs 裁剪为约 120 条（仅入口闭包 + classic 歌词层）
+# - sw.js precache 经 dev/build/pickupPrecachePlugin.mjs 裁剪为 128 条（入口闭包 + classic 歌词层 + 拾音 favicon/PWA 图标；统计口径按 revision: 计数）
 ```
 
 前端产物发布注意（踩坑手册 PK-P18）：
@@ -83,6 +83,21 @@ curl -sk https://music.xyspace.asia/api/pickup/healthz   # 期望 {"ok":true,"se
 - `location ^~ /api/pickup/`：`proxy_cache off`（覆盖宝塔全局 `proxy.conf` 的 `proxy_cache cache_one`）、`proxy_buffering off`、`proxy_request_buffering off`、透传 `Range`、`access_log off`。
 - `location ^~ /source/`：`alias /www/wwwroot/music.xyspace.asia/source/;`（独立于前端 SPA 与 `/opt/folia/dist`）。
 - 修改后仅执行 `/www/server/nginx/sbin/nginx -t && /www/server/nginx/sbin/nginx -s reload`。
+
+## 4.1 第二轮用户反馈修正要点（提交 ef5153a）
+
+- **首屏封面**：`index.html` 内联 `#app-splash` 改为豆包 CLI 生成方案 B（居中液态玻璃卡片 + 超大「拾音」字标 + PickUp + 静听此刻 + 声波环）；首页 hero 区（`PickUpPages.tsx` `.pk-hero-cover`）落地同一版式。
+- **登录弹层**：`PickUpShell.tsx` 在挂载后 `setTimeout(1000)` 才首次调用 `openLogin`；`LoginModal.tsx` 删除所有描述性/补充性说明句，仅保留平台按钮、扫码提示、状态与报错。
+- **侧边栏**：`PickUpShell.tsx` 的 `sideLists` 只取当前登录平台账号歌单（`libraryData.playlists`）或本机收藏歌单（`collectedItems`），未登录/无歌单显示简洁空态，不再出现「精选歌单/推荐」。
+- **我喜欢的音乐**：`pickupStore.openLibraryLiked` 改为 `likedFocusSeq` 自增 + `route.focusLiked`，`LibraryPage` 监听后滚动到 `#pk-liked-section` 并高亮。
+- **Logo 与 favicon**：左上角 Logo 24→36px（`.pk-brand-logo`），字标/副标间距重调；`public/` 下新增拾音自己的 `icon.svg`、`favicon.ico`、`favicon-16/32/48`、`apple-touch-icon.png`、`icon-192/512.png`、`icon-maskable-512.png`（由豆包图标方案 1 提取图形重绘，去水印），`index.html` 与 `manifest.webmanifest` 正确引用。
+- **VIP 曲走聚合/免费通道**：`deploy/docker/backend/pickup/playback.mjs` 的 `resolveAudio` 第③段不再对 `restricted/VIP` 曲短路，会员曲同样并发竞速 `aggregate`（gksm/qijieya）、`aggregate-search`、`lx`（洛雪 23 脚本）、`anon`；只有 ①②③ 全部失败才返回 `subscription-required`；结果新增 `via`（account/aggregate/lx/free）、`freeLane`、`bitrateKbps`、`audioFormat`，前端如实标注「免费通道」。
+- **过渡动画**：`pickupTheme.css` 统一 `--dur-in: 260ms / --dur-out: 180ms / --ease: cubic-bezier(.22,1,.36,1)`，全部只动 transform/opacity，相邻元素错开 ≤168ms；`@media (prefers-reduced-motion: reduce)` 关闭非必要动画。
+- **广场封面清晰**：后端 `util.mjs` 新增 `coverHd`（网易云封面统一 `?param=500y500`，QQ `T002R300→R500`，酷狗 `{size}→500`），`catalog.mjs` 全量套用；前端 `pickupDataService.hdCover` 兜底并清空旧 `home_v2` 缓存（升 `home_v3`）；`CoverArt` 加载完成后 280ms 淡入高清图，避免空白跳动。
+- **搜索框黑框**：`pickupTheme.css` 取消 `:focus-visible` 的深色 `outline: 2px solid var(--accent)`，改为 2px 半透明浅色外发光 + 极淡内高光（`--focus-halo`），鼠标点击无描边、键盘 Tab 可见。
+- **歌单卡直接播放**：`pickupStore.playPlaylist(pid)` 先取 `/api/pickup/playlist` 详情拿 `tracks` 再入队；区分「歌单为空」与「加载失败」提示；`PlaylistCard` 播放按钮绑定 `playPlaylist` 并显示 pending 转圈。
+- **音质切换**：删除装饰性 `cycleQuality` 循环；新增 `POST /api/pickup/playback/qualities`（按 standard/high/lossless 重新取流并以真实码率比较，单档时 `levels.length===1` 前端不显示按钮）；`StandardPlayerPage.tsx` / `FloatingDock.tsx` 改为向上展开的液态玻璃下拉菜单（Esc/外部点击关闭、↑↓ 选择、Enter 确认，选中后按该档重新取流并提示「已切换音质：XX」）。
+- **沉浸层可调项**：`ImmersiveClassicPage.tsx` 新增「调节」面板：歌词对齐（自动/左/中/右，经 `ClassicTuning.lyricAlign` 传入 Folia classic `Visualizer.tsx` 真正影响 `justifyContent`）、字号（0.85–1.4）、字体（黑/宋/等宽）、逐字旋转、排版模式（自适应/旧版）、呼吸浮动、单词间距、防止文字重叠；`tuning.ts`/`settingsPanels.tsx`/`zh-CN.ts` 同步补齐。
 
 ## 5. 凭据与许可证边界
 
