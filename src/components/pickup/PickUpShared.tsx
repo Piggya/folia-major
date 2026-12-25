@@ -215,6 +215,7 @@ export const ChartCard: React.FC<{ def: PickUpPlaylist & { sub?: string }; name:
 export const TrackTable: React.FC<{ songs: PickUpSong[]; showOrig?: boolean; playlistName?: string; emptyKeyword?: string; source?: PickUpPlaySource }> = ({ songs, showOrig = false, playlistName, emptyKeyword, source }) => {
     const currentSong = usePickUpStore(selectCurrentSong);
     const isPlaying = usePickUpStore(s => s.isPlaying);
+    const pendingUid = usePickUpStore(s => s.pendingSwitch?.song.uid || '');
     const playSongAt = usePickUpStore(s => s.playSongAt);
     const openPlayer = usePickUpStore(s => s.openPlayer);
 
@@ -243,11 +244,14 @@ export const TrackTable: React.FC<{ songs: PickUpSong[]; showOrig?: boolean; pla
             </div>
             {songs.map((s, i) => {
                 const playing = currentSong.uid !== '' && currentSong.uid === s.uid;
+                // 第四轮 ②：pendingSwitch 目标行单独标记（不抢 playing 高亮——playing 始终与声音一致）
+                const pending = !playing && pendingUid !== '' && pendingUid === s.uid;
                 const effSrc = s.playSrc || s.originSrc;
                 return (
                     <div
                         key={`${s.id}-${i}`}
-                        className={`pk-st-row ${playing ? 'playing' : ''}`}
+                        className={`pk-st-row ${playing ? 'playing' : ''} ${pending ? 'pk-st-pending' : ''}`}
+                        data-pk-pending={pending ? '1' : undefined}
                         tabIndex={0}
                         aria-label={`播放 ${s.title}`}
                         onClick={() => playSongAt(s, songs, false, playlistName, source)}

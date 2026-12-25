@@ -4,7 +4,8 @@
 // 硬约束：
 // 1. 凭据只写本浏览器 localStorage 的规范 §12.2 键名（由 pickupDataService.persistCredential 完成）；
 //    歌单/收藏快照缓存写 IndexedDB（按 providerId+userId 命名空间）；本地喜欢与收藏歌单存 localStorage（浏览器本地）；
-// 2. 播放时钟唯一来自 getPickupAudioEngine().el.currentTime，由 pickupBridge 读取并同步到 MotionValue 与 activeLineIndex；
+// 2. 播放时钟唯一来自当前活跃 deck（getPickupAudioEngine().getCurrentTime()/lyricTime，双 deck 下读 active deck），
+//    由 pickupBridge 读取并同步到 MotionValue 与 activeLineIndex；
 //    store 里的 positionSec 仅为低频 UI 显示（约 4Hz）与点击跳转反馈；
 // 3. 取流只调 pickupDataService.resolvePlayback（服务端四段并发竞速）；VIP/无版权拿不到流时弹 vipNotice 琥珀金卡并停止播放，绝不静默换歌；
 // 4. 内容归属：platform 为空（未登录）走网易云公共；登录并经 verifyAllLocalLogins 验证后 platform 为对应平台，切该平台原生接口；
@@ -32,7 +33,7 @@ import {
     PLATFORMS,
     fallbackPlaylistMeta,
 } from './pickupMockData';
-import { pickupDataService, getLocalLoggedPlatforms, PickupSessionError, type ProfileInfo } from './pickupDataService';
+import { pickupDataService, getLocalLoggedPlatforms, PickupSessionError, type ProfileInfo, type ResolvePlaybackResult } from './pickupDataService';
 import { getPickupAudioEngine } from './pickupAudioEngine';
 
 export type PickupThemeMode = 'dark' | 'light';
@@ -56,6 +57,40 @@ export const STORAGE_KEYS = {
     qualityPref: 'pickup_quality_pref',
     lyricOffsetMs: 'pickup_lyric_offset_ms',
 } as const;
+
+/** 第四轮 ② 切歌内核参数（可调，对应评估报告第三部分 ② E 参数表） */
+export const CROSSFADE_MS = 300;            // 交叉淡化时长（用户/Bunny 定 250–350ms，取中值）
+export const SWITCH_HINT_DELAY_MS = 1500;   // 预取超过 1.5s 才出现「正在切换」提示，避免每次切歌都闪
+export const PREFETCH_BEFORE_END_SEC = 12;  // 曲末前约 12s 自动预取下一首
+export const PREFETCH_TTL_MS = 30000;       // 预取结果有效期（上游 CDN 直链保守 30s 内有效）
+
+/** 待切换意图态（预取期间 currentQueueIndex/currentUid/durationSec/lyricData 一律不动，全站仍显示旧曲）。 */
+export interface PendingSwitch {
+    /** 目标曲目（下一首） */
+    song: PickUpSong;
+    /** 目标曲目在（已更新的）队列中的下标 */
+    targetIndex: number;
+    /** 本次切换的 token（与 playTokenSeq 对齐；连点时旧 token 失效） */
+    token: number;
+    /** 开始预取的时间戳（ms） */
+    startedAt: number;
+    /** 来源：用户点选/上一首/下一首/曲末自动续播（自动续播不产生可见「正在切换」提示） */
+    reason: 'user' | 'auto';
+    /** 换歌单点歌时旧曲不在新队列里：旧曲快照，selectCurrentSong 在 currentQueueIndex=-1 时用它兜底（标题/封面/进度仍显示旧曲） */
+    keepSong?: PickUpSong;
+}
+
+/** 曲末预取缓存（后台已 resolve + preload 到 standby deck 的下一首）。 */
+interface NextPrefetch {
+    song: PickUpSong;
+    url: string;
+    targetIndex: number;
+    /** 目标曲目所在队列（用于校验队列是否变化） */
+    queueRef: PickUpSong[];
+    /** 目标曲目所属歌单/来源名 */
+    playlistName: string;
+    at: number;
+}
 
 /** 歌词时间偏移：范围 ±5000ms，步进 100ms；正数 = 歌词更晚出现（与上游 Folia 语义一致）。 */
 export const LYRIC_OFFSET_LIMIT_MS = 5000;
@@ -267,6 +302,13 @@ export interface PickUpStoreState {
     currentUid: string;
     isPlaying: boolean;
     isLoadingTrack: boolean;
+    /** 第四轮 ②：待切换意图态。非空 = 正在预取/等待交接目标曲目；此时 currentQueueIndex/currentUid/durationSec/lyricData 全部仍是旧曲。 */
+    pendingSwitch: PendingSwitch | null;
+    /** 第四轮 ②：预取超过 SWITCH_HINT_DELAY_MS 才置 true（由 1.5s 定时器驱动），交接完成/失败/取消即置 false。 */
+    switchingHint: boolean;
+    /** 第四轮 ②：「正在切换 →《下一首》」文案数据（仅数据，呈现位置待用户拍板后下一轮决定；独立挂点 data-pk-switching-hint）。 */
+    switchingTargetName: string;
+    switchingText: string;
     positionSec: number;
     durationSec: number;
     quality: string;
@@ -532,6 +574,514 @@ export const usePickUpStore = create<PickUpStoreState>((set, get) => {
         p.then((v) => { window.clearTimeout(t); resolve(v); }, () => { window.clearTimeout(t); resolve(fallback); });
     });
 
+    /* ==========================================================================================
+     * 第四轮 ② 切歌内核：pendingSwitch 意图态 + 双 deck 预取 + 300ms 交叉淡化 + 曲末 12s 预取
+     * 设计要点（对应评估报告第三部分 ②）：
+     *  - 点歌/切歌时只写 pendingSwitch（不动 currentQueueIndex/currentUid/durationSec/lyricData/positionSec），
+     *    旧声不断、标题与进度条仍是旧曲；resolve → preloadOnStandby → crossfadeToStandby(300) 完成后一次性 commit；
+     *  - 预取超过 SWITCH_HINT_DELAY_MS(1500ms) 才把 switchingHint 置 true，文案数据「正在切换 →《下一首》」；
+     *  - 连点：token 递增，旧 token 的异步结果一律丢弃，并且旧请求回来时若 standby 已被它占用则 cancelStandby()；
+     *  - 曲末前 PREFETCH_BEFORE_END_SEC(12s)：后台 resolve + preload 下一首到 standby deck 缓存（TTL 30s）；
+     *    曲终 onEnded 命中缓存直接 crossfade（0 空窗），手动点下一首命中缓存也跳过 resolve；
+     *  - loopMode==='one' 重播当前曲、prevSong 3 秒规则、首次起播/空队列、同曲换音质走老路径（不走过渡）。
+     * ========================================================================================== */
+
+    /** 1.5s「正在切换」提示定时器（仅一个；新的切换开始/交接/失败/取消都会清掉旧的） */
+    let switchHintTimer = 0;
+    const clearSwitchHintTimer = () => {
+        if (switchHintTimer) {
+            window.clearTimeout(switchHintTimer);
+            switchHintTimer = 0;
+        }
+    };
+
+    /** 曲末自动预取缓存（standby deck 已预载的下一首） */
+    let nextPrefetch: NextPrefetch | null = null;
+    let nextPrefetchToken = 0;
+    /** 后台预取进行中（防止 onTimeUpdate 高频重复触发 resolve） */
+    let nextPrefetchInFlight = false;
+
+    const clearNextPrefetch = () => {
+        nextPrefetch = null;
+        nextPrefetchInFlight = false;
+        nextPrefetchToken++;
+    };
+
+    /** 构造「正在切换 →《下一首》」文案数据（仅数据，呈现位置下一轮按用户选择接入）。 */
+    const switchingTextFor = (song: PickUpSong | null | undefined): string =>
+        song && song.title ? `正在切换 →《${song.title}》` : '';
+
+    /** 清理 pending 意图态 + 提示定时器（不触碰当前播放中的曲目与旧 deck）。 */
+    const clearPending = () => {
+        clearSwitchHintTimer();
+        const cur = get();
+        if (cur.pendingSwitch || cur.switchingHint || cur.switchingTargetName || cur.switchingText) {
+            set({ pendingSwitch: null, switchingHint: false, switchingTargetName: '', switchingText: '' });
+        }
+    };
+
+    /** 取当前偏好音质档位（用户 selectQuality 显式指定优先）。 */
+    const wantedQuality = (qualityId?: QualityId): 'standard' | 'high' | 'lossless' => {
+        const pref = qualityId || (safeGet(STORAGE_KEYS.qualityPref) as QualityId | null) || 'standard';
+        return pref === 'high' || pref === 'lossless' ? pref : 'standard';
+    };
+
+    /** 当前队列里目标曲目下标（按 uid 定位，队列可能已更新为新的歌单列表）。 */
+    const indexOfUid = (queue: PickUpSong[], uid: string): number => queue.findIndex((q) => q.uid === uid);
+
+    /** 计算「下一首」下标（loopMode==='one' 时由调用方走重播，不经过这里）。 */
+    const computeNextIndex = (s: PickUpStoreState): number => {
+        if (!s.queue.length) return -1;
+        if (s.loopMode === 'off') return Math.floor(Math.random() * s.queue.length);
+        return (s.currentQueueIndex + 1) % s.queue.length;
+    };
+
+    /** 首次起播/空队列/重播等「不需要过渡」的路径：保持旧 doResolveAndPlay 的语义（直接换 src）。 */
+    const legacyPlay = (song: PickUpSong, token: number, opts: { startPosSec?: number; qualityId?: QualityId; playlistName?: string; source?: PickUpPlaySource; queue?: PickUpSong[] } = {}) => {
+        const patch: Partial<PickUpStoreState> = { pendingSwitch: null, switchingHint: false, switchingTargetName: '', switchingText: '' };
+        clearSwitchHintTimer();
+        if (opts.queue) patch.queue = opts.queue;
+        if (opts.playlistName) patch.currentPlaylistName = opts.playlistName;
+        if (opts.source !== undefined) patch.playSource = opts.source;
+        set(patch);
+        void doResolveAndPlay(song, token, opts.startPosSec || 0, opts.qualityId);
+    };
+
+    /**
+     * 统一入口：从当前状态切到目标曲目。
+     *  - hasSource() 为 false（首启/空队列/上次播放失败清空）：直接走老路径，无过渡；
+     *  - 否则进入 pendingSwitch：预取期间旧曲继续播，状态字段不动，canplay 后交叉淡化并一次性提交。
+     *  - prefetchedUrl 存在（曲末预取/连点命中）：跳过 resolve 直接预载该 URL。
+     */
+    const startSwitch = (
+        song: PickUpSong,
+        list: PickUpSong[],
+        opts: { targetIndex?: number; openPage?: boolean; playlistName?: string; source?: PickUpPlaySource; reason?: 'user' | 'auto'; prefetchedUrl?: string; qualityId?: QualityId } = {},
+    ) => {
+        if (!song || !song.title) return;
+        const s = get();
+        const queue = (list && list.length ? list : [song]).map((x) => ({ ...x }));
+        let idx = typeof opts.targetIndex === 'number' ? opts.targetIndex : indexOfUid(queue, song.uid);
+        if (idx < 0 || !queue[idx] || queue[idx].uid !== song.uid) {
+            // 目标不在队列里：插到队首（与旧 playSongAt 语义一致）
+            const exist = indexOfUid(queue, song.uid);
+            if (exist >= 0) idx = exist;
+            else { queue.unshift({ ...song }); idx = 0; }
+        }
+        const token = ++playTokenSeq;
+        // 新的切换开始：旧的曲末预取缓存与提示定时器作废
+        clearNextPrefetch();
+        clearSwitchHintTimer();
+        const playlistName = opts.playlistName || s.currentPlaylistName || '正在播放';
+        const source = opts.source === undefined ? s.playSource : opts.source;
+        const engine = getPickupAudioEngine();
+        // 连点：若上一次切换正在交叉淡化，立刻打断（旧 deck 恢复主音量继续播），再开始新的预取
+        if (engine.isCrossfading()) engine.abortCrossfade();
+        // 目标曲就是当前正在播的旧曲（队列内重复 uid / 连点回到旧曲）：旧 deck 还在响它，直接复用旧声，不走过渡。
+        // 曲终（isEnded）不算「正在响」——交给下方过渡/续播路径处理。
+        const isSameAsCurrent = Boolean(s.currentUid) && s.currentUid === song.uid && engine.hasSource() && !engine.isEnded();
+        if (isSameAsCurrent) {
+            // 旧 deck 正在播的就是目标曲：只更新队列/来源/打开播放页等轻状态，声音不断
+            set({
+                vipNotice: null,
+                queue,
+                currentQueueIndex: idx,
+                currentPlaylistName: playlistName,
+                playSource: source,
+                pendingSwitch: null,
+                switchingHint: false,
+                switchingTargetName: '',
+                switchingText: '',
+                ...(opts.openPage ? { playerOpen: true, immersiveOpen: false } : {}),
+            });
+            return;
+        }
+        // 有活跃音源即可走过渡：曲终（isEnded）时旧声已结束，同样走「预载 → 淡化 → 一次性提交」，
+        // 曲末预取命中时直接对已 canplay 的 standby deck 淡化交接（报告 D：曲间 0 空窗）。
+        const canTransition = engine.hasSource() && (!engine.isEnded() || opts.reason === 'auto' || Boolean(opts.prefetchedUrl));
+
+        // 无活跃音源（首启/空队列）：不需要过渡，直接走老路径（此时仍一次性提交状态）
+        if (!canTransition) {
+            const patch: Partial<PickUpStoreState> = {
+                vipNotice: null,
+                queue,
+                currentSongId: song.id,
+                currentUid: song.uid,
+                currentQueueIndex: idx,
+                currentPlaylistName: playlistName,
+                playSource: source,
+                durationSec: song.sec || 0,
+                positionSec: 0,
+                isPlaying: true,
+                lyricData: null,
+                activeLineIndex: -1,
+                qualityLevels: [],
+                qualityProbing: false,
+                playVia: '',
+                playKbps: 0,
+                pendingSwitch: null,
+                switchingHint: false,
+                switchingTargetName: '',
+                switchingText: '',
+                ...(opts.openPage ? { playerOpen: true, immersiveOpen: false } : {}),
+            };
+            set(patch);
+            syncFoliaPlayerState(true);
+            void doResolveAndPlay(song, token, 0, opts.qualityId);
+            return;
+        }
+
+        // 过渡路径：只写 pendingSwitch（队列可以换新——pendingSwitch.targetIndex 指向新队列里的目标曲目；
+        // currentQueueIndex 仍指旧曲在队列里的位置，若旧曲不在新队列里则 selectCurrentSong 按 currentUid 兜底找旧曲，
+        // 找不到会回退到 EMPTY_SONG —— 为避免「换歌单点歌时标题瞬间变占位」，这里把旧曲保留在新队列首位? 不：
+        // 旧曲不在新队列时 currentQueueIndex 指向的位置可能是别的歌，所以只在旧曲仍在新队列时保留其下标，否则令 currentQueueIndex=-1，
+        // 同时把旧曲缓存到 pendingSwitch.keepSong，selectCurrentSong 在 -1 时优先用 keepSong）。
+        const prevSong = selectCurrentSong(s);
+        const prevUid = s.currentUid;
+        // 旧曲若仍在新队列里：currentQueueIndex 指到它在「新队列」里的位置（标题/封面仍显示旧曲）；
+        // 旧曲不在新队列里：currentQueueIndex = -1，由 pendingSwitch.keepSong 兜底显示旧曲。
+        const keepPrevIdx = prevUid ? indexOfUid(queue, prevUid) : s.currentQueueIndex;
+        set({
+            vipNotice: null,
+            queue,
+            // 旧曲若仍在队列里，currentQueueIndex 跟着指到它的新位置；不在则 -1（selectCurrentSong 用 keepSong 兜底）
+            currentQueueIndex: prevUid ? keepPrevIdx : s.currentQueueIndex,
+            pendingSwitch: {
+                song,
+                targetIndex: idx,
+                token,
+                startedAt: Date.now(),
+                reason: opts.reason || 'user',
+                // 换歌单/换列表时旧曲不在新队列：把旧曲快照留给 selectCurrentSong（标题/封面/进度仍显示旧曲）
+                keepSong: prevUid && keepPrevIdx < 0 ? prevSong : undefined,
+            },
+            switchingHint: false,
+            switchingTargetName: song.title,
+            switchingText: switchingTextFor(song),
+            ...(opts.openPage ? { playerOpen: true, immersiveOpen: false } : {}),
+        });
+
+        // 1.5s 提示：仅用户手动切歌（reason==='user'）且预取仍未被交接/取消时才显示「正在切换」
+        if ((opts.reason || 'user') === 'user') {
+            switchHintTimer = window.setTimeout(() => {
+                switchHintTimer = 0;
+                const cur = get();
+                if (cur.pendingSwitch && cur.pendingSwitch.token === token) {
+                    set({ switchingHint: true });
+                }
+            }, SWITCH_HINT_DELAY_MS);
+        }
+
+        // 曲末预取命中（URL 已预载在 standby deck）：跳过 resolve 直接交叉淡化（0 空窗）。
+        // 歌词：缓存里只有 URL 没有随流 lyric → commitSwitch 后 backfillLyricAsync 以新 token 异步补齐（歌词跟随实际播放源）。
+        const prefHit = opts.prefetchedUrl && opts.prefetchedUrl === engine.peekStandbySrc();
+        if (prefHit) {
+            void finishSwitchWithPreloaded(song, idx, playlistName, source, token, opts.qualityId, null, opts.prefetchedUrl);
+            return;
+        }
+        // 有 prefetchedUrl 但 standby 已被覆盖/清空：走正常 resolve 重新取流
+        void resolveThenSwitch(song, idx, playlistName, source, token, opts.qualityId, undefined);
+    };
+
+    /** 取流（可复用曲末预取缓存的 resolve 结果）→ preloadOnStandby → crossfadeToStandby → commitSwitch。 */
+    const resolveThenSwitch = async (
+        song: PickUpSong,
+        targetIndex: number,
+        playlistName: string,
+        source: PickUpPlaySource,
+        token: number,
+        qualityId: QualityId | undefined,
+        prefetchedUrl?: string,
+    ) => {
+        let url = prefetchedUrl || '';
+        let result: ResolvePlaybackResult | null = null;
+        if (!url) {
+            try {
+                result = await pickupDataService.resolvePlayback(song, wantedQuality(qualityId));
+            } catch (err) {
+                if (token !== playTokenSeq) return;
+                clearPending();
+                // 预取/取流失败：旧曲继续播（不 stopAndClear），只提示
+                get().pushToast('这首歌暂时取不到音源，继续播放当前歌曲');
+                if (get().pendingSwitch === null) {
+                    // 无旧曲可继续（极端：旧 deck 其实已不可播）才退回提示卡
+                    const cur = get();
+                    if (!cur.currentUid) {
+                        set({
+                            isLoadingTrack: false,
+                            vipNotice: {
+                                song,
+                                platform: song.originSrc,
+                                title: '取流请求异常',
+                                message: err instanceof Error ? err.message : '网络请求失败，请稍后重试',
+                                detail: '不会静默换歌或拿其他版本顶替。',
+                            },
+                        });
+                    }
+                }
+                return;
+            }
+            if (token !== playTokenSeq) {
+                // 连点：旧 token 的 resolve 迟到 → 若 standby 已被它占用（理论上未写入，但保证不占）则取消
+                getPickupAudioEngine().cancelStandby();
+                return;
+            }
+            if (!result || !result.ok || !result.url) {
+                // 拿不到完整流：明确提示需会员/无版权，绝不静默换歌；旧曲继续播（若本来有旧曲）
+                clearPending();
+                const hadOld = getPickupAudioEngine().hasSource();
+                if (hadOld) {
+                    get().pushToast(result?.vip === true ? '这首歌需要会员权益，继续播放当前歌曲' : '这首歌暂无可播音源，继续播放当前歌曲');
+                } else {
+                    syncFoliaPlayerState(false);
+                }
+                if (!hadOld) {
+                    set({
+                        isPlaying: false,
+                        isLoadingTrack: false,
+                        positionSec: 0,
+                        lyricStatus: 'empty',
+                        qualityLevels: [],
+                        qualityProbing: false,
+                        playVia: '',
+                    });
+                }
+                set({
+                    vipNotice: {
+                        song,
+                        platform: song.originSrc,
+                        title: result?.vip === true ? 'VIP 会员曲 · 当前暂无完整播放权益' : '暂无完整免费音源 · 不换歌',
+                        message: result?.message || '这首歌暂未开放完整播放权益。',
+                        detail: result?.detail || '不会自动换成翻唱或其他版本。',
+                    },
+                });
+                return;
+            }
+            url = result.url;
+        }
+
+        const engine = getPickupAudioEngine();
+        // 预载到 standby deck（不发声、旧声不断）
+        const pre = await engine.preloadOnStandby(url);
+        if (token !== playTokenSeq) {
+            // 连点：旧 token 的 preloadOnStandby 回来 → 必须 cancelStandby()，否则 standby 被旧 URL 占住。
+            // 用 cancelStandbyIfSrc 只清自己那份 URL，避免误伤新 token 已写入的预载。
+            engine.cancelStandbyIfSrc(url);
+            return;
+        }
+        if (!pre.ok) {
+            clearPending();
+            engine.cancelStandbyIfSrc(url);
+            get().pushToast('这首歌暂时取不到音源，继续播放当前歌曲');
+            return;
+        }
+        // 歌词解析放在淡化前：淡化一结束即可一次性提交（含 lyricData），避免「交接后 lyricStatus 还停在旧曲」
+        let lyricData: LyricData | null = null;
+        try {
+            const lyricMod = await import('./pickupLyrics');
+            lyricData = lyricMod.parseLyricPayload(result?.lyric);
+        } catch { /* ignore */ }
+        if (token !== playTokenSeq) {
+            engine.cancelStandbyIfSrc(url);
+            return;
+        }
+        await finishSwitchWithPreloaded(song, targetIndex, playlistName, source, token, qualityId, result, url, lyricData);
+    };
+
+    /** standby deck 已 canplay：300ms 交叉淡化 → 交换 deck → 一次性提交状态。 */
+    const finishSwitchWithPreloaded = async (
+        song: PickUpSong,
+        targetIndex: number,
+        playlistName: string,
+        source: PickUpPlaySource,
+        token: number,
+        qualityId?: QualityId,
+        result?: ResolvePlaybackResult | null,
+        url?: string,
+        preParsedLyric?: LyricData | null,
+    ) => {
+        const engine = getPickupAudioEngine();
+        if (token !== playTokenSeq) {
+            engine.cancelStandbyIfSrc(url || '');
+            return;
+        }
+        // 若目标 deck 的 src 与预期 URL 不一致（被其它预载覆盖），放弃过渡走重取
+        if (url && engine.peekStandbySrc() !== url) {
+            clearPending();
+            engine.cancelStandby();
+            return;
+        }
+        const ok = await engine.crossfadeToStandby(CROSSFADE_MS);
+        if (token !== playTokenSeq) {
+            // 淡化被新的切换打断（abortCrossfade 已让 crossfade resolve(false) 且旧 deck 恢复主音量）；不再提交旧目标
+            return;
+        }
+        if (!ok) {
+            clearPending();
+            get().pushToast('这首歌暂时取不到音源，继续播放当前歌曲');
+            return;
+        }
+        await commitSwitch(song, targetIndex, playlistName, source, token, qualityId, result || null, preParsedLyric);
+    };
+
+    /** 交接完成：一次性提交 index/title/duration/lyric/quality 等状态（歌词跟随实际播放源）。 */
+    const commitSwitch = async (
+        song: PickUpSong,
+        targetIndex: number,
+        playlistName: string,
+        source: PickUpPlaySource,
+        token: number,
+        qualityId?: QualityId,
+        result?: ResolvePlaybackResult | null,
+        preParsedLyric?: LyricData | null,
+    ) => {
+        clearSwitchHintTimer();
+        const engine = getPickupAudioEngine();
+        engine.setLoop(get().loopMode === 'one');
+        const updatedSong: PickUpSong = {
+            ...song,
+            playSrc: (result?.playSrc || song.playSrc || song.originSrc) as PickUpSong['playSrc'],
+            coverUrl: song.coverUrl || undefined,
+        };
+        // 随流歌词（resolve 返回的 lyric）：优先用淡化前已解析好的，缺省时现解析（缓存命中路径 result 为空 → 走异步补歌词）
+        let lyricData: LyricData | null = preParsedLyric ?? null;
+        if (lyricData === null && result?.lyric) {
+            try {
+                const lyricMod = await import('./pickupLyrics');
+                lyricData = lyricMod.parseLyricPayload(result.lyric);
+            } catch { /* ignore */ }
+        }
+        if (token !== playTokenSeq) return;
+        const st = get();
+        const queue = st.queue.map((q) => (q.uid === song.uid ? updatedSong : q));
+        const idx = indexOfUid(queue, song.uid);
+        const qId: QualityId = result?.quality === 'lossless' ? 'lossless' : (result?.quality === 'high' ? 'high' : 'standard');
+        const qLabel = st.qualityLevels.find((l) => l.id === qId)?.label || QUALITY_LABELS[qId];
+        const haveLevels = st.qualityLevels.length > 0;
+        const measuredDur = engine.getDuration();
+        set({
+            queue,
+            currentUid: song.uid,
+            currentSongId: updatedSong.id,
+            currentQueueIndex: idx >= 0 ? idx : targetIndex,
+            currentPlaylistName: playlistName,
+            playSource: source,
+            durationSec: measuredDur > 0 ? measuredDur : (song.sec || 0),
+            positionSec: 0,
+            isPlaying: true,
+            isLoadingTrack: false,
+            pendingSwitch: null,
+            switchingHint: false,
+            switchingTargetName: '',
+            switchingText: '',
+            lyricData,
+            activeLineIndex: -1,
+            lyricStatus: lyricData ? 'ready' : 'loading',
+            ...(result ? {
+                quality: qLabel,
+                playVia: result.via || (result.tier === 'free' ? 'free' : 'account'),
+                playKbps: Number(result.bitrateKbps || 0),
+                qualityProbing: true,
+                ...(haveLevels ? {} : { qualityLevels: [{ id: qId, label: qLabel, kbps: Number(result.bitrateKbps || 0), format: result.audioFormat || '' }] }),
+            } : {}),
+        });
+        syncFoliaPlayerState(true);
+        if (result?.switched && updatedSong.playSrc) {
+            get().pushToast(`已切换来源：${PLATFORMS[updatedSong.playSrc]?.name || updatedSong.playSrc}（歌词已跟随）`);
+        }
+        // 歌词跟随实际播放源：随流歌词缺失时异步补齐（backfillLyricAsync 以 token 校验，连点不串曲）
+        if (!lyricData) {
+            void backfillLyricAsync(song, token, result?.lyricRef);
+        }
+        // 后台探测该曲可用音质档位（同旧逻辑）
+        if (result) {
+            void (async () => {
+                try {
+                    const qr = await pickupDataService.probeQualities(song);
+                    if (token !== playTokenSeq) return;
+                    const rawLevels: any[] = Array.isArray(qr?.levels) ? qr.levels : [];
+                    const levels: QualityLevel[] = rawLevels.map((l: any) => ({ id: l.id as QualityId, label: String(l.label || QUALITY_LABELS[l.id as QualityId] || l.id), kbps: Number(l.kbps || 0), format: String(l.format || '') }));
+                    const uniq: QualityLevel[] = [];
+                    for (const id of QUALITY_ORDER) { const hit = levels.find((l) => l.id === id); if (hit) uniq.push(hit); }
+                    if (uniq.length) set({ qualityLevels: uniq, qualityProbing: false });
+                    else set({ qualityProbing: false });
+                } catch {
+                    if (token === playTokenSeq) set({ qualityProbing: false });
+                }
+            })();
+        }
+    };
+
+    /**
+     * 曲末自动预取：当 durationSec - positionSec < 12s 且 loopMode!=='one' 且队列>1 且无 pendingSwitch 时，
+     * 后台 resolve 下一首并 preload 到 standby deck 缓存（TTL 30s）。不触碰当前曲目状态。
+     */
+    const maybePrefetchNext = () => {
+        const s = get();
+        if (s.pendingSwitch || s.isLoadingTrack) return;
+        if (s.loopMode === 'one') return;
+        if (!s.queue.length || s.queue.length <= 1) return;
+        if (!s.currentUid) return;
+        if (nextPrefetchInFlight) return;
+        if (nextPrefetch && nextPrefetch.queueRef === s.queue && Date.now() - nextPrefetch.at < PREFETCH_TTL_MS) return;
+        const nextIdx = computeNextIndex(s);
+        if (nextIdx < 0 || nextIdx === s.currentQueueIndex) return;
+        const next = s.queue[nextIdx];
+        if (!next) return;
+        const engine = getPickupAudioEngine();
+        if (!engine.hasSource() || engine.isCrossfading()) return;
+        const token = ++nextPrefetchToken;
+        nextPrefetchInFlight = true;
+        const queueRef = s.queue;
+        void (async () => {
+            try {
+                const r = await pickupDataService.resolvePlayback(next, wantedQuality());
+                if (token !== nextPrefetchToken) return;
+                if (!r || !r.ok || !r.url) return;
+                if (get().pendingSwitch || get().queue !== queueRef) return;
+                const pre = await engine.preloadOnStandby(r.url);
+                if (token !== nextPrefetchToken) {
+                    // 预取期间被取消/切歌：若 standby 被这次预取占用则清掉
+                    engine.cancelStandby();
+                    return;
+                }
+                if (!pre.ok) return;
+                nextPrefetch = { song: next, url: r.url, targetIndex: nextIdx, queueRef, playlistName: get().currentPlaylistName, at: Date.now() };
+            } catch { /* 预取失败静默，曲终回退到正常 resolve */ }
+            finally {
+                if (token === nextPrefetchToken) nextPrefetchInFlight = false;
+            }
+        })();
+    };
+
+    /** 曲终续播：优先用曲末预取缓存（standby 已 canplay）直接交叉淡化 0 空窗；否则走正常 startSwitch。 */
+    const onTrackEnded = () => {
+        const s = get();
+        if (s.loopMode === 'one') {
+            // 单曲循环重播当前曲：不走过渡
+            const engine = getPickupAudioEngine();
+            engine.seek(0);
+            void engine.tryPlay();
+            return;
+        }
+        if (s.queue.length <= 1) {
+            set({ isPlaying: false, positionSec: 0 });
+            syncFoliaPlayerState(false);
+            return;
+        }
+        const nextIdx = computeNextIndex(s);
+        const next = s.queue[nextIdx];
+        if (!next) return;
+        const hit = nextPrefetch && nextPrefetch.song.uid === next.uid && nextPrefetch.queueRef === s.queue && Date.now() - nextPrefetch.at < PREFETCH_TTL_MS;
+        const prefUrl = hit ? nextPrefetch!.url : undefined;
+        nextPrefetch = null;
+        nextPrefetchInFlight = false;
+        nextPrefetchToken++;
+        // 曲终续播 reason='auto'：不显示「正在切换」提示（用户没在等），但仍走淡化交接
+        startSwitch(next, s.queue, { targetIndex: nextIdx, reason: 'auto', prefetchedUrl: prefUrl });
+    };
+
+
 const backfillLyricAsync = async (song: PickUpSong, token: number, lyricRef: PickUpSong['lyricRef'] | undefined) => {
     try {
         const l = await withTimeoutMs(pickupDataService.resolveLyric(song, lyricRef), 6000, null);
@@ -699,6 +1249,10 @@ const doResolveAndPlay = async (song: PickUpSong, token: number, startPosSec = 0
         currentUid: '',
         isPlaying: false,
         isLoadingTrack: false,
+        pendingSwitch: null,
+        switchingHint: false,
+        switchingTargetName: '',
+        switchingText: '',
         positionSec: 0,
         durationSec: 0,
         quality: '标准',
@@ -1202,35 +1756,21 @@ const doResolveAndPlay = async (song: PickUpSong, token: number, startPosSec = 0
         playSongAt: (song, list, openPage = false, playlistName, source) => {
             if (!song || !song.title) return;
             const s = get();
-            const queue = (list && list.length ? list : [song]).map((x) => ({ ...x }));
-            let idx = queue.findIndex((x) => x.uid === song.uid);
-            if (idx < 0) {
-                queue.unshift({ ...song });
-                idx = 0;
+            // 第四轮 ②：点歌即预取（旧声不断、状态栏仍显示旧曲），canplay 后 300ms 交叉淡化再一次性提交；
+            // 无活跃音源（首启/空队列）时 startSwitch 内部自动走老路径。
+            // 特别：若目标就是当前正在播的那首（同 uid）且无 pendingSwitch → 不重复取流，直接从头重播（避免过渡到同一首）。
+            if (s.currentUid === song.uid && !s.pendingSwitch && getPickupAudioEngine().hasSource()) {
+                getPickupAudioEngine().seek(0);
+                void getPickupAudioEngine().tryPlay();
+                if (openPage) set({ playerOpen: true, immersiveOpen: false });
+                return;
             }
-            const token = ++playTokenSeq;
-            set({
-                vipNotice: null,
-                queue,
-                currentSongId: song.id,
-                currentUid: song.uid,
-                currentQueueIndex: idx,
-                currentPlaylistName: playlistName || s.currentPlaylistName || '正在播放',
-                // 第四轮 ⑨：未传 source（如 nextSong/prevSong/playFromQueue）沿用原来源；显式传入则覆盖
-                playSource: source === undefined ? s.playSource : source,
-                durationSec: song.sec || 0,
-                positionSec: 0,
-                isPlaying: true,
-                lyricData: null,
-                activeLineIndex: -1,
-                qualityLevels: [],
-                qualityProbing: false,
-                playVia: '',
-                playKbps: 0,
-                ...(openPage ? { playerOpen: true, immersiveOpen: false } : {}),
+            startSwitch(song, list && list.length ? list : [song], {
+                targetIndex: undefined,
+                openPage,
+                playlistName: playlistName || s.currentPlaylistName || '正在播放',
+                source,
             });
-            syncFoliaPlayerState(true);
-            void doResolveAndPlay(song, token);
         },
         playSongs: (list, shuffle = false, source?: PickUpPlaySource) => {
             if (!list || !list.length) {
@@ -1276,19 +1816,20 @@ const doResolveAndPlay = async (song: PickUpSong, token: number, startPosSec = 0
         },
         togglePlay: () => {
             const engine = getPickupAudioEngine();
-            if (!get().currentUid || !engine.el.getAttribute('src')) {
+            // 第四轮 ②：双 deck 下改为读活跃 deck 的方法，不再依赖单一 engine.el
+            if (!get().currentUid || !engine.hasSource()) {
                 // 尚未播放任何歌：播放当前首页热歌第一首（来源不可定位，保持 none）
                 const hot = get().homeData?.hotSongs || get().homeData?.newSongs || [];
                 if (hot.length) get().playSongs(hot);
                 else get().pushToast('请先点选一首歌曲');
                 return;
             }
-            if (engine.el.paused || engine.el.ended) {
+            if (engine.isPaused() || engine.isEnded()) {
                 void engine.tryPlay().then((ok) => {
                     if (!ok && get().isLoadingTrack === false) {
                         const s = get();
                         const cur = s.queue[s.currentQueueIndex];
-                        if (cur) void doResolveAndPlay(cur, ++playTokenSeq, engine.getCurrentTime());
+                        if (cur) legacyPlay(cur, ++playTokenSeq, { startPosSec: engine.getCurrentTime() });
                     }
                 });
             } else {
@@ -1298,13 +1839,25 @@ const doResolveAndPlay = async (song: PickUpSong, token: number, startPosSec = 0
         nextSong: () => {
             const s = get();
             if (!s.queue.length) return;
-            let nextIdx: number;
-            if (s.loopMode === 'one') nextIdx = s.currentQueueIndex;
-            else if (s.loopMode === 'off') nextIdx = Math.floor(Math.random() * s.queue.length);
-            else nextIdx = (s.currentQueueIndex + 1) % s.queue.length;
+            // 单曲循环：重播当前曲，不走过渡（报告踩坑预案 8）
+            if (s.loopMode === 'one') {
+                const engine = getPickupAudioEngine();
+                if (engine.hasSource()) {
+                    engine.seek(0);
+                    void engine.tryPlay();
+                    return;
+                }
+                const cur = s.queue[s.currentQueueIndex];
+                if (cur) get().playSongAt(cur, s.queue, false, s.currentPlaylistName);
+                return;
+            }
+            const nextIdx = s.loopMode === 'off' ? Math.floor(Math.random() * s.queue.length) : (s.currentQueueIndex + 1) % s.queue.length;
             const next = s.queue[nextIdx];
             if (!next) return;
-            get().playSongAt(next, s.queue, false, s.currentPlaylistName);
+            // 曲末预取缓存命中（同一队列、同一首、未过期）→ 跳过 resolve 直接用已预载 URL 交叉淡化
+            const hit = nextPrefetch && nextPrefetch.song.uid === next.uid && nextPrefetch.queueRef === s.queue && Date.now() - nextPrefetch.at < PREFETCH_TTL_MS;
+            const prefUrl = hit ? nextPrefetch!.url : undefined;
+            startSwitch(next, s.queue, { targetIndex: nextIdx, reason: 'user', prefetchedUrl: prefUrl });
         },
         prevSong: () => {
             const s = get();
@@ -1315,7 +1868,7 @@ const doResolveAndPlay = async (song: PickUpSong, token: number, startPosSec = 0
             }
             const prevIdx = s.loopMode === 'off' ? Math.floor(Math.random() * s.queue.length) : (s.currentQueueIndex - 1 + s.queue.length) % s.queue.length;
             const prev = s.queue[prevIdx];
-            if (prev) get().playSongAt(prev, s.queue, false, s.currentPlaylistName);
+            if (prev) startSwitch(prev, s.queue, { targetIndex: prevIdx, reason: 'user' });
         },
         seekTo: (sec) => {
             const clamped = Math.max(0, Math.min(get().durationSec || sec || 0, sec));
@@ -1339,6 +1892,9 @@ const doResolveAndPlay = async (song: PickUpSong, token: number, startPosSec = 0
             set({ quality: label });
             try { safeSet(STORAGE_KEYS.qualityPref, id); } catch { /* ignore */ }
             get().pushToast(`已切换音质：${label}`);
+            // 同曲换音质：报告列为可选优化，本轮保持老路径（直接换源，不走过渡），不影响 ② 验收
+            clearPending();
+            getPickupAudioEngine().cancelStandby();
             const token = ++playTokenSeq;
             await doResolveAndPlay(cur, token, 0, id);
         },
@@ -1421,7 +1977,13 @@ const doResolveAndPlay = async (song: PickUpSong, token: number, startPosSec = 0
         playFromQueue: (index) => {
             const s = get();
             const song = s.queue[index];
-            if (song) get().playSongAt(song, s.queue, false, s.currentPlaylistName);
+            if (!song) return;
+            if (s.currentUid === song.uid && !s.pendingSwitch && getPickupAudioEngine().hasSource()) {
+                getPickupAudioEngine().seek(0);
+                void getPickupAudioEngine().tryPlay();
+                return;
+            }
+            startSwitch(song, s.queue, { targetIndex: index, reason: 'user' });
         },
         shuffleQueue: () => {
             const s = get();
@@ -1468,20 +2030,14 @@ const doResolveAndPlay = async (song: PickUpSong, token: number, startPosSec = 0
                         positionSec: pos,
                         durationSec: dur > 0 ? dur : s.durationSec,
                     }));
+                    // 第四轮 ②：曲末前约 12s 自动预取下一首（后台 resolve + preload 到 standby deck，不触碰当前曲目状态）
+                    const st = get();
+                    if (!st.pendingSwitch && st.durationSec > 0 && st.durationSec - pos <= PREFETCH_BEFORE_END_SEC && st.durationSec - pos > 0.2) {
+                        maybePrefetchNext();
+                    }
                 },
                 onEnded: () => {
-                    const s = get();
-                    if (s.loopMode === 'one') {
-                        engine.seek(0);
-                        void engine.tryPlay();
-                        return;
-                    }
-                    if (s.queue.length > 1) {
-                        s.nextSong();
-                    } else {
-                        set({ isPlaying: false, positionSec: 0 });
-                        syncFoliaPlayerState(false);
-                    }
+                    onTrackEnded();
                 },
                 onError: () => {
                     const s = get();
@@ -1509,12 +2065,14 @@ export const selectCurrentSong = (s: PickUpStoreState): PickUpSong => {
     const idx = s.currentQueueIndex;
     if (idx >= 0 && idx < s.queue.length) {
         const inQueue = s.queue[idx];
-        if (inQueue) return inQueue;
+        if (inQueue && (!s.currentUid || inQueue.uid === s.currentUid)) return inQueue;
     }
     if (s.currentUid) {
         const byUid = s.queue.find((x) => x.uid === s.currentUid);
         if (byUid) return byUid;
     }
+    // 第四轮 ②：换歌单点歌预取期间，旧曲已不在新队列里 → 用 pendingSwitch.keepSong 保持标题/封面/歌手仍是旧曲
+    if (s.pendingSwitch?.keepSong) return s.pendingSwitch.keepSong;
     return defaultEmptySong();
 };
 

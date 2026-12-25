@@ -1,6 +1,6 @@
 // src/components/pickup/pickupBridge.ts
 // PickUp 壳层与真实播放内核的桥接（第二段：真实 <audio> 时钟 + parserCore 歌词 + crossSource 跨源兜底）：
-// - 真实时钟唯一来源：getPickupAudioEngine().el.currentTime（秒）；
+// - 真实时钟唯一来源：getPickupAudioEngine().getCurrentTime() / lyricTime（第四轮 ② 双 deck 下只读「当前活跃 deck」）；
 //   不在此文件累加时间、不写 Folia 的 lyrics 状态（避免 Folia 视觉 RAF 用错行表）；
 // - 仅把当前行号通过 store.activeLineIndex 同步给普通播放页与 classic props；
 // - 歌词 MotionValue 与频段 MotionValue 使用引擎专属实例（pickupLyricCurrentTime / pickupAudioPower / pickupAudioBands），

@@ -340,6 +340,32 @@ export const PickUpShell: React.FC = () => {
             <QueueDrawer />
             <LoginModal />
             <FeedbackLayer />
+            {/* 第四轮 ②：「正在切换 →《下一首》」独立数据挂点（占位，不绑定最终呈现位置）。
+                呈现位置待用户拍板后下一轮决定；本轮只暴露状态与文案数据（data-pk-switching-hint / data-pk-switching-text），
+                视觉隐藏（不占位、不遮挡、不进 Tab 序），供下一轮直接替换为最终形态。 */}
+            <SwitchingHintProbe />
+        </div>
+    );
+};
+
+/** 第四轮 ②：「正在切换」提示的独立数据挂点（占位）。只读 store 的 pending 状态与文案数据，不做最终 UI。 */
+const SwitchingHintProbe: React.FC = () => {
+    const switchingHint = usePickUpStore(s => s.switchingHint);
+    const switchingText = usePickUpStore(s => s.switchingText);
+    const switchingTargetName = usePickUpStore(s => s.switchingTargetName);
+    const pending = usePickUpStore(s => Boolean(s.pendingSwitch));
+    return (
+        <div
+            className="pk-switching-hint-probe"
+            aria-hidden="true"
+            data-pk-switching-hint="probe"
+            data-pk-switching-visible={switchingHint ? '1' : '0'}
+            data-pk-switching-pending={pending ? '1' : '0'}
+            data-pk-switching-target={switchingTargetName}
+            data-pk-switching-text={switchingHint ? switchingText : ''}
+            style={{ display: 'none' }}
+        >
+            {switchingHint ? switchingText : ''}
         </div>
     );
 };
