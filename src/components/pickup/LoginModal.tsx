@@ -1,9 +1,9 @@
 // src/components/pickup/LoginModal.tsx
-// PickUp 平台扫码登录弹层（第二轮反馈修正版：文案精简，去掉所有描述性/补充性说明句）：
+// PickUp 平台扫码登录弹层（第三轮 ⑧：面板收小重排版 + 保留一句凭据说明）：
 // - 四平台扫码：二维码经 backend /api/pickup/auth/qr/start|check 在服务端内存转发上游；
 // - 只有 confirmed 拿到真实 cookie/token 后才写入本浏览器 localStorage（§12.2 键名），服务端不落盘、不共享；
 // - 已登录平台显示昵称与「退出登录」，可切换首页内容归属到任一已登录平台；
-// - 只保留必要操作信息：平台按钮、扫码提示、状态与报错文案；不再出现隐私说明框、页脚提示等解释性文案。
+// - 用户 2026-12-25 17:22 明确：保留唯一一句说明「登录状态只保存此设备浏览器 凭据仅在内存短暂过手、即转即丢」（覆盖 12:57 删描述句约定）。
 
 import React, { useEffect, useRef } from 'react';
 import { usePickUpStore } from './pickupStore';
@@ -122,15 +122,16 @@ export const LoginModal: React.FC = () => {
                             </div>
                         )}
 
+                        <p className="pk-privacy-line" data-pk-privacy-note="true">登录状态只保存此设备浏览器 凭据仅在内存短暂过手、即转即丢</p>
                         <button type="button" className="pk-btn-skip" onClick={skipLogin} data-pk-action="skip-login">暂不登录，直接听歌</button>
                     </div>
                 ) : (
                     <div data-pk-login-step="2">
-                        <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
                             <button type="button" className="pk-icon-btn pk-bordered" onClick={backToPlatSelect} aria-label="返回选择平台">
                                 <Ic id="chev-l" />
                             </button>
-                            <div className="pk-plat-name" style={{ fontSize: 19 }}>{qrInfo.name} 扫码登录</div>
+                            <div className="pk-plat-name pk-qr-heading" style={{ fontSize: 16 }}>{qrInfo.name} 扫码登录</div>
                         </div>
                         <div className="pk-qr-view">
                             <div className="pk-qr-frame" data-pk-qr-status={status}>
@@ -166,8 +167,8 @@ export const LoginModal: React.FC = () => {
                             {status === 'error' && curQr?.error && (
                                 <div style={{ marginTop: 8, fontSize: 12, color: 'var(--text-2)' }}>{curQr.error}</div>
                             )}
-                            <div className="pk-modal-foot-note" style={{ marginTop: 6, fontSize: 13 }}>{curQr?.appHint || qrInfo.qrAppHint}</div>
-                            <div style={{ display: 'flex', gap: 12, marginTop: 20, flexWrap: 'wrap', justifyContent: 'center' }}>
+                            <div className="pk-modal-foot-note" style={{ marginTop: 4, fontSize: 12 }}>{curQr?.appHint || qrInfo.qrAppHint}</div>
+                            <div style={{ display: 'flex', gap: 10, marginTop: 14, flexWrap: 'wrap', justifyContent: 'center' }}>
                                 <button type="button" className="pk-btn-outline" onClick={backToPlatSelect}>换个平台</button>
                                 <button type="button" className="pk-btn-outline" onClick={() => choosePlatformForQr(qrPlatform)}>刷新二维码</button>
                             </div>

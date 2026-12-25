@@ -32,7 +32,8 @@ export const usePickupPlaybackBridge = () => {
         let lastLine = usePickUpStore.getState().activeLineIndex;
         let lastFrame = 0;
         const tick = (now: number) => {
-            const t = engine.getCurrentTime();
+            // 逐句命中读取与逐词高亮完全相同的已偏移歌词时钟（engine.lyricTime），保证逐句/逐词同一轴
+            const t = engine.lyricTime.get();
             if (now - lastFrame >= 80) {
                 lastFrame = now;
                 const ls = usePickUpStore.getState();

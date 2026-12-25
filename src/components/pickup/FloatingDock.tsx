@@ -41,8 +41,8 @@ export const FloatingDock: React.FC = () => {
     const navigate = usePickUpStore(s => s.navigate);
 
     const ratio = durationSec > 0 ? Math.min(1, Math.max(0, positionSec / durationSec)) : 0;
-    const viaText = playVia && playVia !== 'account' ? ' · 免费通道' : '';
-    const switchNote = song.playSrc && song.playSrc !== song.originSrc ? ` · 已切换来源：${PLATFORMS[song.playSrc].short}${viaText}` : viaText;
+    const viaText = playVia && playVia !== 'account' ? ' · 聚合通道' : '';
+    const switchNote = song.playSrc && song.playSrc !== song.originSrc ? ` · 已切换来源：聚合通道` : viaText;
     const hasQualityChoice = qualityLevels.length > 1;
     const [qMenuOpen, setQMenuOpen] = useState(false);
     const [qFocus, setQFocus] = useState(0);

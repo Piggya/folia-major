@@ -17,14 +17,16 @@
     <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
     <title>拾音 PickUp · 静听此刻</title>
     <script src="/runtime-config.js"></script>
-    <!-- 首屏封面（Splash）：内联样式随 HTML 首帧一起绘制，不等 index.css 与 JS bundle。
-         设计来源：豆包 CLI 生成的首屏封面方案 B（居中液态玻璃卡片 + 超大字标 + 声波环），
-         延续液态玻璃规范：低饱和深色底、边缘极淡弥散光晕、玻璃卡片 1px 内高光白边。
-         由 src/utils/appSplash.ts 在 React 挂载后淡出并移除（FADE_OUT_MS 与下方 transition 保持一致）。 -->
+    <!-- 品牌开场页（Splash）：内联样式随 HTML 首帧一起绘制，不等 index.css 与 JS bundle。
+         Q1=A / ① / ⑬ / ⑮：站名字标 44–86px 字距收敛、右侧声波环 28s 旋转 + 呼吸动效、跟随 data-pickup-theme 明暗主题；
+         停留 ≥520ms 后由 src/utils/appSplash.ts 做 PPT 式平滑汇聚过渡（480ms 三段 transform/opacity）并移除。 -->
     <style>
       html,
       body {
         background-color: #0b0c11;
+      }
+      html[data-pickup-theme="light"] body {
+        background-color: #f1f2f5;
       }
 
       #app-splash {
@@ -42,7 +44,19 @@
           linear-gradient(160deg, #12111a 0%, #0b0c11 52%, #0e0d16 100%);
         font-family: 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei UI', 'Microsoft YaHei', 'Noto Sans CJK SC', system-ui, -apple-system, 'Segoe UI', sans-serif;
         color: #f4f4f6;
-        transition: opacity 320ms cubic-bezier(0.22, 1, 0.36, 1);
+        opacity: 1;
+        transition: opacity 480ms cubic-bezier(0.22, 1, 0.36, 1), background-color 280ms cubic-bezier(0.22, 1, 0.36, 1), color 280ms cubic-bezier(0.22, 1, 0.36, 1);
+        /* 不拦底层已渲染页面的交互；汇聚阶段本身即 pointer-events:none */
+      }
+
+      /* 浅色主题：同源三团淡光晕 + 浅米白渐变 + 深灰字标（杜绝浅色首页前出现黑遮罩导致闪黑/闪白） */
+      html[data-pickup-theme="light"] #app-splash {
+        background:
+          radial-gradient(56vw 56vw at 12% 6%, rgba(244, 184, 196, 0.38) 0%, rgba(244, 184, 196, 0.12) 40%, transparent 72%),
+          radial-gradient(60vw 60vw at 92% 16%, rgba(172, 208, 250, 0.42) 0%, rgba(172, 208, 250, 0.14) 42%, transparent 72%),
+          radial-gradient(62vw 62vw at 50% 112%, rgba(248, 206, 166, 0.36) 0%, rgba(248, 206, 166, 0.12) 40%, transparent 72%),
+          linear-gradient(160deg, #f7f8fb 0%, #eef0f6 52%, #f6f4f8 100%);
+        color: #1b1d23;
       }
 
       #app-splash.is-hiding {
@@ -50,24 +64,40 @@
         pointer-events: none;
       }
 
-      /* 声波环装饰（呼应方案 A/B 的同心细线声波环，极淡） */
+      /* 声波环装饰：只动 transform/opacity；右侧 28s 旋转、左侧 6s 呼吸 */
       #app-splash .pickup-splash-rings {
         position: absolute;
         right: -6vw;
         top: 50%;
         width: min(72vw, 860px);
         height: min(72vw, 860px);
-        transform: translateY(-50%);
+        margin-top: min(-36vw, -430px);
+        transform-origin: 50% 50%;
         opacity: 0.5;
         pointer-events: none;
+        animation: pkSplashRingsSpin 28s linear infinite;
+        transition: opacity 280ms cubic-bezier(0.22, 1, 0.36, 1);
       }
       #app-splash .pickup-splash-rings.left {
         right: auto;
         left: -16vw;
         width: min(56vw, 640px);
         height: min(56vw, 640px);
+        margin-top: min(-28vw, -320px);
         opacity: 0.28;
-        transform: translateY(-50%) scaleX(-1);
+        animation: pkSplashRingsBreath 6s cubic-bezier(0.4, 0, 0.2, 1) infinite alternate;
+      }
+      #app-splash .pickup-splash-rings g {
+        transition: stroke 280ms ease, fill 280ms ease;
+      }
+
+      @keyframes pkSplashRingsSpin {
+        from { transform: rotate(0deg); }
+        to { transform: rotate(360deg); }
+      }
+      @keyframes pkSplashRingsBreath {
+        from { transform: scale(0.96); opacity: 0.24; }
+        to { transform: scale(1.04); opacity: 0.34; }
       }
 
       #app-splash .app-splash-inner {
@@ -79,30 +109,32 @@
         gap: 0;
         opacity: 0;
         transform: translateY(10px) scale(0.985);
-        /* 延迟淡入：命中缓存的秒开不会闪一下遮罩内容。 */
-        animation: app-splash-in 520ms cubic-bezier(0.22, 1, 0.36, 1) 140ms forwards;
+        /* 快速淡入：保证 ≥520ms 品牌停留里主体内容清晰可见 */
+        animation: app-splash-in 380ms cubic-bezier(0.22, 1, 0.36, 1) 40ms forwards;
+        transition: opacity 380ms cubic-bezier(0.22, 1, 0.36, 1);
       }
 
-      /* 液态玻璃卡片：深色低饱和玻璃 + 1px 半透明白内高光边 + 柔和弥散阴影 */
+      /* 液态玻璃卡片：低饱和玻璃 + 1px 半透明白内高光边 + 柔和弥散阴影 */
       #app-splash .pickup-splash-card {
         position: relative;
         display: flex;
         flex-direction: column;
         align-items: center;
-        padding: clamp(30px, 5vh, 56px) clamp(44px, 7vw, 104px) clamp(26px, 4vh, 46px);
-        border-radius: clamp(26px, 3.2vw, 44px);
-        background: linear-gradient(135deg, rgba(255, 255, 255, 0.10) 0%, rgba(255, 255, 255, 0.035) 42%, rgba(255, 255, 255, 0.015) 68%, rgba(255, 255, 255, 0.06) 100%), rgba(26, 27, 38, 0.52);
-        border: 1px solid rgba(255, 255, 255, 0.20);
+        padding: clamp(28px, 4.6vh, 48px) clamp(48px, 6.4vw, 92px) clamp(24px, 3.8vh, 40px);
+        border-radius: clamp(24px, 2.8vw, 36px);
+        background: linear-gradient(135deg, rgba(255, 255, 255, 0.14) 0%, rgba(255, 255, 255, 0.045) 42%, rgba(255, 255, 255, 0.02) 68%, rgba(255, 255, 255, 0.08) 100%), rgba(26, 27, 38, 0.42);
+        border: 1px solid rgba(255, 255, 255, 0.24);
         box-shadow:
           inset 0 1px 0 rgba(255, 255, 255, 0.42),
           inset 1px 0 0 rgba(255, 255, 255, 0.10),
           inset 0 -1px 0 rgba(255, 255, 255, 0.08),
-          0 40px 100px -28px rgba(0, 0, 0, 0.72),
-          0 14px 36px -14px rgba(0, 0, 0, 0.5);
-        -webkit-backdrop-filter: blur(28px) saturate(150%);
-        backdrop-filter: blur(28px) saturate(150%);
+          0 40px 100px -28px rgba(0, 0, 0, 0.62),
+          0 14px 36px -14px rgba(0, 0, 0, 0.42);
+        -webkit-backdrop-filter: blur(28px) saturate(170%);
+        backdrop-filter: blur(28px) saturate(170%);
+        transform-origin: 50% 50%;
+        transition: background 280ms ease, border-color 280ms ease, box-shadow 280ms ease;
       }
-      /* 卡片顶部柔光 */
       #app-splash .pickup-splash-card::before {
         content: '';
         position: absolute;
@@ -115,41 +147,111 @@
         opacity: 0.8;
       }
 
+      html[data-pickup-theme="light"] #app-splash .pickup-splash-card {
+        background: linear-gradient(135deg, rgba(255, 255, 255, 0.72) 0%, rgba(255, 255, 255, 0.30) 46%, rgba(255, 255, 255, 0.18) 72%, rgba(255, 255, 255, 0.48) 100%), rgba(255, 255, 255, 0.46);
+        border-color: rgba(255, 255, 255, 0.78);
+        box-shadow:
+          inset 0 1px 0 rgba(255, 255, 255, 0.92),
+          inset 1px 0 0 rgba(255, 255, 255, 0.55),
+          inset 0 -1px 0 rgba(255, 255, 255, 0.4),
+          0 34px 86px -26px rgba(56, 62, 86, 0.22),
+          0 12px 30px -12px rgba(56, 62, 86, 0.12);
+      }
+
       #app-splash .pickup-splash-brand {
-        font-size: clamp(68px, 10.4vw, 148px);
-        font-weight: 800;
-        line-height: 1;
-        letter-spacing: clamp(6px, 1vw, 18px);
-        padding-left: clamp(6px, 1vw, 18px); /* 视觉居中补偿字距 */
+        font-size: clamp(44px, 6.2vw, 86px);
+        font-weight: 700;
+        line-height: 1.06;
+        letter-spacing: clamp(4px, 0.6vw, 10px);
+        padding-left: clamp(4px, 0.6vw, 10px);
         color: #f6f6f8;
-        text-shadow: 0 2px 30px rgba(255, 255, 255, 0.18), 0 12px 46px rgba(0, 0, 0, 0.5);
+        text-shadow: 0 2px 30px rgba(255, 255, 255, 0.16), 0 12px 46px rgba(0, 0, 0, 0.45);
+        transition: color 280ms ease, text-shadow 280ms ease;
+      }
+      html[data-pickup-theme="light"] #app-splash .pickup-splash-brand {
+        color: #191b21;
+        text-shadow: 0 2px 18px rgba(255, 255, 255, 0.7), 0 10px 30px rgba(40, 44, 60, 0.14);
       }
       #app-splash .pickup-splash-en {
-        margin-top: clamp(10px, 1.6vh, 18px);
-        font-size: clamp(16px, 1.9vw, 28px);
+        margin-top: clamp(6px, 1vh, 12px);
+        font-size: clamp(14px, 1.5vw, 20px);
         font-weight: 500;
-        letter-spacing: clamp(8px, 1.2vw, 16px);
-        padding-left: clamp(8px, 1.2vw, 16px);
+        letter-spacing: clamp(5px, 0.7vw, 10px);
+        padding-left: clamp(5px, 0.7vw, 10px);
         color: rgba(244, 244, 246, 0.72);
+        transition: color 280ms ease;
+      }
+      html[data-pickup-theme="light"] #app-splash .pickup-splash-en,
+      html[data-pickup-theme="light"] #app-splash .pickup-splash-sub {
+        color: rgba(25, 27, 33, 0.72);
       }
       #app-splash .pickup-splash-rule {
-        width: clamp(44px, 5vw, 72px);
+        width: clamp(36px, 4vw, 56px);
         height: 1px;
-        margin: clamp(14px, 2.2vh, 22px) 0 clamp(12px, 1.9vh, 18px);
+        margin: clamp(10px, 1.6vh, 16px) 0 clamp(8px, 1.4vh, 12px);
         background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.46), transparent);
       }
+      html[data-pickup-theme="light"] #app-splash .pickup-splash-rule {
+        background: linear-gradient(90deg, transparent, rgba(25, 27, 33, 0.28), transparent);
+      }
       #app-splash .pickup-splash-sub {
-        font-size: clamp(17px, 1.9vw, 26px);
+        font-size: clamp(14px, 1.5vh, 20px);
         font-weight: 400;
-        letter-spacing: clamp(10px, 1.5vw, 22px);
-        padding-left: clamp(10px, 1.5vw, 22px);
+        letter-spacing: clamp(6px, 0.9vw, 14px);
+        padding-left: clamp(6px, 0.9vw, 14px);
         color: rgba(244, 244, 246, 0.80);
+        transition: color 280ms ease;
       }
       #app-splash .pickup-splash-foot {
-        margin-top: clamp(22px, 3.6vh, 40px);
-        font-size: 12px;
+        margin-top: clamp(18px, 3vh, 30px);
+        font-size: 11px;
         letter-spacing: 3px;
         color: rgba(164, 169, 184, 0.72);
+        transition: opacity 280ms ease, color 280ms ease;
+      }
+      html[data-pickup-theme="light"] #app-splash .pickup-splash-foot {
+        color: rgba(90, 96, 114, 0.72);
+      }
+
+      /* 品牌开场页 → 首页 PPT 式平滑汇聚过渡（三段只动 transform / opacity，总 480ms）：
+         0–150ms 卡片轻微蓄力后收拢淡出；40–480ms 声波环向外扩散淡出；内部字标随卡片同步收拢 */
+      #app-splash.is-hiding .pickup-splash-card {
+        animation: pkSplashCardConverge 380ms cubic-bezier(0.4, 0, 0.2, 1) forwards;
+      }
+      #app-splash.is-hiding .app-splash-inner {
+        animation: none;
+        opacity: 1;
+        transform: none;
+        transition: opacity 300ms cubic-bezier(0.4, 0, 0.2, 1), transform 360ms cubic-bezier(0.4, 0, 0.2, 1);
+        opacity: 0;
+        transform: scale(0.94);
+      }
+      #app-splash.is-hiding .pickup-splash-rings {
+        animation: pkSplashRingsExpand 480ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+      }
+      #app-splash.is-hiding .pickup-splash-rings.left {
+        animation: pkSplashRingsExpandLeft 480ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+      }
+      #app-splash.is-hiding .pickup-splash-foot {
+        opacity: 0;
+      }
+      @keyframes pkSplashCardConverge {
+        0% { transform: scale(1); opacity: 1; }
+        32% { transform: scale(1.035); opacity: 0.95; }
+        100% { transform: scale(0.86); opacity: 0; }
+      }
+      @keyframes pkSplashRingsExpand {
+        from { transform: scale(0.96); opacity: 0.5; }
+        to { transform: scale(1.18); opacity: 0; }
+      }
+      @keyframes pkSplashRingsExpandLeft {
+        from { transform: scale(0.96); opacity: 0.3; }
+        to { transform: scale(1.2); opacity: 0; }
+      }
+
+      html[data-pickup-theme="light"] #app-splash .pickup-splash-rings g[stroke],
+      html[data-pickup-theme="light"] #app-splash .pickup-splash-rings g {
+        stroke: rgba(25, 27, 33, 0.18);
       }
 
       @keyframes app-splash-in {
@@ -160,13 +262,47 @@
       }
 
       @media (prefers-reduced-motion: reduce) {
+        #app-splash {
+          transition: opacity 180ms linear !important;
+        }
         #app-splash .app-splash-inner {
           opacity: 1;
           transform: none;
           animation: none;
         }
+        #app-splash .pickup-splash-rings,
+        #app-splash .pickup-splash-rings.left {
+          animation: none !important;
+        }
+        #app-splash.is-hiding .pickup-splash-card,
+        #app-splash.is-hiding .pickup-splash-rings,
+        #app-splash.is-hiding .pickup-splash-rings.left {
+          animation: none !important;
+          transform: none !important;
+        }
+        #app-splash.is-hiding .app-splash-inner {
+          transition: opacity 180ms linear !important;
+          transform: none !important;
+          opacity: 0 !important;
+        }
       }
     </style>
+    <script>
+      (function () {
+        // ⑮ 首屏主题预判：放在 <head> 内联执行，确保首帧样式计算前 <html data-pickup-theme> 已就位（浅色主题零闪黑）。
+        try {
+          var params = new URLSearchParams(window.location.search);
+          var tq = params.get('theme');
+          var saved = null;
+          try { saved = localStorage.getItem('pickup_theme_mode'); } catch (e) { saved = null; }
+          var theme = (tq === 'light' || tq === 'dark') ? tq : (saved === 'light' ? 'light' : 'dark');
+          document.documentElement.dataset.pickupTheme = theme;
+          document.documentElement.style.backgroundColor = theme === 'light' ? '#f1f2f5' : '#0b0c11';
+          var metaTheme = document.querySelector('meta[name="theme-color"]');
+          if (metaTheme) metaTheme.setAttribute('content', theme === 'light' ? '#f1f2f5' : '#0b0c11');
+        } catch (e) { /* ignore */ }
+      })();
+    </script>
   </head>
   <body>
     <!-- [Folia 自部署改动] AGPL-3.0 §13：仅在 ?legacy=1 回退到 Folia 原界面时显示（拾音新壳自带左下角 AGPL 备注） -->
@@ -259,18 +395,16 @@
     <script>
       (function () {
         try {
-          // 需要透明背景的入口不能盖遮罩：OBS 浏览器源会被直接推流捕获，
-          // Electron 的透明播放背景 / 壁纸窗口（main.cjs 传 splash=0）会在桌面上闪一个黑块。
           var params = new URLSearchParams(window.location.search);
-          if (params.get('obs') === '1' || window.location.pathname === '/obs' || params.get('splash') === '0') {
+          // 主题已由 <head> 内联脚本写入 <html data-pickup-theme>；此处处理不需要开场页的入口
+          // 需要透明背景 / 直达弹层与播放页的入口不展示品牌开场页
+          if (params.get('obs') === '1' || window.location.pathname === '/obs' || params.get('splash') === '0' || params.get('legacy') === '1' || params.get('overlay')) {
             var splash = document.getElementById('app-splash');
-            if (splash) {
-              splash.remove();
-            }
+            if (splash) splash.remove();
             return;
           }
         } catch (error) {
-          // 探测失败时保留遮罩，React 挂载后仍会移除它。
+          // 探测失败时保留开场页，React 挂载后仍会移除它。
         }
       })();
     </script>

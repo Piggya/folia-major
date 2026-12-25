@@ -14,6 +14,8 @@ services:
       - /opt/folia/pickup-backend/pickup:/app/pickup:ro
 
   bodian-api:
+    mem_limit: 64m
+    memswap_limit: 96m
     environment:
       BODIAN_STATE_DIR: ""
     volumes:
@@ -22,7 +24,7 @@ services:
       - /opt/folia/sidecar-bodian/web.mjs:/srv/web.mjs:ro
       - /opt/folia/sidecar-bodian/lib/core.mjs:/srv/lib/core.mjs:ro
       - /opt/folia/pickup-sanitize/pickup-log-sanitize.mjs:/opt/pickup-sanitize/pickup-log-sanitize.mjs:ro
-    command: ["node", "--import", "/opt/pickup-sanitize/pickup-log-sanitize.mjs", "server.mjs"]
+    command: ["node", "--max-old-space-size=48", "--import", "/opt/pickup-sanitize/pickup-log-sanitize.mjs", "server.mjs"]
 
   kugou-api:
     volumes:

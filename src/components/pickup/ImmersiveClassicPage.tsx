@@ -15,6 +15,7 @@ import { COVER_PALETTES, fmtTime } from './pickupMockData';
 import { selectCurrentSong, usePickUpStore } from './pickupStore';
 import { getPickupAudioEngine } from './pickupAudioEngine';
 import { Ic } from './PickUpIcons';
+import { formatOffsetSec } from './StandardPlayerPage';
 import type { ClassicTuning, Line } from '../../types';
 
 const IMMERSIVE_THEME: Theme = {
@@ -50,7 +51,13 @@ const ALIGN_OPTIONS: Array<{ id: 'auto' | 'left' | 'center' | 'right'; label: st
     { id: 'center', label: '中' },
     { id: 'right', label: '右' },
 ];
-const FONT_SCALE_STOPS = [0.85, 1.0, 1.15, 1.3, 1.4];
+// Q2=A：歌词字号档位上限 1.4→1.3（最大 93.6px 不再超大），四档命名互不重复（不再两个「特大」）
+const FONT_SCALE_STOPS: Array<{ value: number; label: string }> = [
+    { value: 0.85, label: '小' },
+    { value: 1.0, label: '标准' },
+    { value: 1.15, label: '大' },
+    { value: 1.3, label: '特大' },
+];
 
 export const ImmersiveClassicPage: React.FC<Props> = ({ lines, activeLineIndex }) => {
     const open = usePickUpStore(s => s.immersiveOpen);
@@ -80,6 +87,9 @@ export const ImmersiveClassicPage: React.FC<Props> = ({ lines, activeLineIndex }
     const setLyricFontStyle = usePickUpStore(s => s.setLyricFontStyle);
     const setClassicTuning = usePickUpStore(s => s.setClassicTuning);
     const resetClassicTuning = usePickUpStore(s => s.resetClassicTuning);
+    const lyricOffsetMs = usePickUpStore(s => s.lyricOffsetMs);
+    const adjustLyricOffset = usePickUpStore(s => s.adjustLyricOffset);
+    const resetLyricOffset = usePickUpStore(s => s.resetLyricOffset);
 
     const [isFullscreen, setIsFullscreen] = useState(Boolean(document.fullscreenElement));
     const [idle, setIdle] = useState(false);
@@ -94,8 +104,8 @@ export const ImmersiveClassicPage: React.FC<Props> = ({ lines, activeLineIndex }
     const ratio = durationSec > 0 ? Math.min(1, Math.max(0, positionSec / durationSec)) : 0;
 
     const handleSeekLyric = useCallback((lyricTimeSec: number) => {
-        // classic 点击歌词回调的是歌词轴秒数；lines 的时间戳已按曲长放大为歌曲秒数，直接 seek。
-        seekTo(lyricTimeSec);
+        // classic 回调的是原始歌词行秒数；当前歌词时钟已按 offset 平移，跳回对应音频位置需加回 offsetSec
+        seekTo(getPickupAudioEngine().audioSeekTargetForLyricTime(lyricTimeSec));
     }, [seekTo]);
 
     // 从普通播放页或「沉浸歌词」胶囊一键切入时同步官方 classic 模式设置（保持 classic 视觉模式）
@@ -213,7 +223,7 @@ export const ImmersiveClassicPage: React.FC<Props> = ({ lines, activeLineIndex }
                         seed={`pickup-${song.id}`}
                         paused={!isPlaying}
                         lyricsFontScale={lyricFontScale}
-                        subtitleFontScale={Math.min(1.4, Math.max(0.85, lyricFontScale))}
+                        subtitleFontScale={Math.min(1.3, Math.max(0.85, lyricFontScale))}
                         showSubtitleTranslation
                         hideTranslationSubtitle={false}
                         subtitleContentMode="translation"
@@ -265,7 +275,7 @@ export const ImmersiveClassicPage: React.FC<Props> = ({ lines, activeLineIndex }
                 <div className="pk-im-settings" ref={panelRef} role="dialog" aria-label="歌词调节" data-pk-panel="immersive-settings">
                     <div className="pk-im-settings-head">
                         <span className="pk-im-settings-title">歌词调节</span>
-                        <button type="button" className="pk-im-settings-reset" onClick={() => { resetClassicTuning(); setLyricAlign('center'); setLyricFontScale(1); setLyricFontStyle('sans'); }} title="恢复默认">重置</button>
+                        <button type="button" className="pk-im-settings-reset" onClick={() => { resetClassicTuning(); setLyricAlign('center'); setLyricFontScale(1); setLyricFontStyle('sans'); resetLyricOffset(); }} title="恢复默认">重置</button>
                     </div>
 
                     <div className="pk-im-set-row">
@@ -287,16 +297,25 @@ export const ImmersiveClassicPage: React.FC<Props> = ({ lines, activeLineIndex }
                     <div className="pk-im-set-row">
                         <span className="pk-im-set-label">字号 <em className="pk-num">{Math.round(lyricFontScale * 100)}%</em></span>
                         <div className="pk-im-seg" role="group" aria-label="歌词字号">
-                            {FONT_SCALE_STOPS.map(v => (
+                            {FONT_SCALE_STOPS.map(item => (
                                 <button
-                                    key={v}
+                                    key={item.value}
                                     type="button"
-                                    className={`pk-im-seg-btn ${Math.abs(lyricFontScale - v) < 0.01 ? 'active' : ''}`}
-                                    aria-pressed={Math.abs(lyricFontScale - v) < 0.01}
-                                    onClick={() => setLyricFontScale(v)}
-                                    data-pk-font-scale={v}
-                                >{v <= 0.85 ? '小' : v >= 1.3 ? '特大' : v >= 1.15 ? '大' : '标准'}</button>
+                                    className={`pk-im-seg-btn ${Math.abs(lyricFontScale - item.value) < 0.01 ? 'active' : ''}`}
+                                    aria-pressed={Math.abs(lyricFontScale - item.value) < 0.01}
+                                    onClick={() => setLyricFontScale(item.value)}
+                                    data-pk-font-scale={item.value}
+                                >{item.label}</button>
                             ))}
+                        </div>
+                    </div>
+
+                    <div className="pk-im-set-row pk-im-offset-row">
+                        <span className="pk-im-set-label">歌词微调 <em className="pk-num" data-pk-offset-value="true">{formatOffsetSec(lyricOffsetMs)}</em></span>
+                        <div className="pk-im-offset-ctrl" role="group" aria-label="歌词时间偏移" data-pk-lyric-offset-control="immersive">
+                            <button type="button" className="pk-im-offset-btn" onClick={() => adjustLyricOffset(-100)} title="歌词提前 0.1s" data-pk-offset-action="minus">−0.1s</button>
+                            <button type="button" className="pk-im-offset-btn" onClick={() => adjustLyricOffset(100)} title="歌词延后 0.1s" data-pk-offset-action="plus">+0.1s</button>
+                            <button type="button" className="pk-im-offset-btn reset" onClick={resetLyricOffset} title="偏移归零" data-pk-offset-action="reset">归零</button>
                         </div>
                     </div>
 

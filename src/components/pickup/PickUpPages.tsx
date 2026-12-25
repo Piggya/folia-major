@@ -5,7 +5,8 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { usePickUpStore } from './pickupStore';
 import { EXPLORE_CATS, PLATFORMS, PLATFORM_ORDER } from './pickupMockData';
-import type { PickUpPlaylist, PickUpSong, SearchTab } from './pickupTypes';
+import type { PickUpPlaylist, PickUpSong, PlatformId, SearchTab } from './pickupTypes';
+import { pickupDataService } from './pickupDataService';
 import { ChartCard, CoverArt, MiniSongRow, PlaylistCard, StateBox, TrackTable } from './PickUpShared';
 import { Ic } from './PickUpIcons';
 
@@ -63,42 +64,23 @@ export const HomePage: React.FC = () => {
 
     return (
         <section className="pk-page" aria-label="首页" data-pk-page="home" data-pk-home-source={homeData?.source || 'loading'}>
-            {/* 首屏封面（豆包方案 B 液态玻璃卡片版式落地）：大字标「拾音 PickUp」+ slogan「静听此刻」+ 声波环 + 液态玻璃卡 */}
-            <div className="pk-hero-cover" data-pk-region="hero-cover" data-pk-hero-variant="B-glass-card">
-                <svg className="pk-hero-rings" viewBox="0 0 800 800" fill="none" aria-hidden="true">
-                    <g stroke="rgba(255,255,255,0.20)" strokeWidth="1">
-                        <circle cx="400" cy="400" r="96" />
-                        <circle cx="400" cy="400" r="140" strokeDasharray="3 7" />
-                        <circle cx="400" cy="400" r="186" />
-                        <circle cx="400" cy="400" r="236" strokeDasharray="2 10" />
-                        <circle cx="400" cy="400" r="292" />
-                        <circle cx="400" cy="400" r="352" strokeDasharray="4 12" />
-                    </g>
-                    <g fill="rgba(255,255,255,0.5)">
-                        <circle cx="400" cy="108" r="2.4" /><circle cx="636" cy="400" r="1.8" /><circle cx="400" cy="692" r="2" /><circle cx="164" cy="400" r="1.6" />
-                    </g>
-                </svg>
-                <div className="pk-hero-cover-card">
-                    <h1 className="pk-hero-brand" aria-label="拾音 PickUp">拾音</h1>
-                    <div className="pk-hero-en">PickUp</div>
-                    <div className="pk-hero-rule" />
-                    <div className="pk-hero-slogan">静听此刻</div>
+            {/* Q1=A：首页顶部不再出现站名大字 banner（站名只在品牌开场页出现一次）；改为 28px 标题行，保留问候语与「随便听听」 */}
+            <div className="pk-home-titlebar" data-pk-region="home-titlebar">
+                <div className="pk-home-title-left">
+                    <h1 className="pk-home-title">今天听点什么</h1>
+                    <div className="pk-home-tagline">{isLogged && profName ? profName.homeTag : '好歌正在路上'}</div>
                 </div>
-                <div className="pk-hero-cover-side">
-                    <div className="pk-hero-cover-tag">{isLogged && profName ? profName.homeTag : '好歌正在路上'}</div>
-                </div>
-                <div className="pk-hero-cover-actions">
-                    <button
-                        type="button"
-                        className="pk-btn-outline pk-hero-btn"
-                        onClick={() => {
-                            if (hotSongs.length) playSongs(hotSongs, true);
-                            else pushToast('正在为你准备今日好歌，请稍候');
-                        }}
-                    >
-                        <Ic id="shuffle" size={15} />随便听听
-                    </button>
-                </div>
+                <button
+                    type="button"
+                    className="pk-btn-outline pk-hero-btn pk-home-shuffle"
+                    onClick={() => {
+                        if (hotSongs.length) playSongs(hotSongs, true);
+                        else pushToast('正在为你准备今日好歌，请稍候');
+                    }}
+                    data-pk-action="home-shuffle"
+                >
+                    <Ic id="shuffle" size={14} />随便听听
+                </button>
             </div>
 
             <div className="pk-quick-cards">
@@ -371,20 +353,20 @@ export const LibraryPage: React.FC = () => {
     const likedFocusSeq = usePickUpStore(s => s.likedFocusSeq);
     const likedRef = useRef<HTMLDivElement>(null);
     const [likedFlash, setLikedFlash] = useState(false);
+    const isLikedFocus = route.name === 'library' && Boolean(route.focusLiked);
     useEffect(() => {
-        // 点侧栏「我喜欢的音乐」：滚到「我喜欢的音乐」区块并短暂高亮（即使已经在 library 页也生效）
-        if (route.name !== 'library' || !route.focusLiked) return;
-        const id = window.setTimeout(() => {
-            const el = likedRef.current;
-            if (el) {
-                el.scrollIntoView({ behavior: 'smooth', block: 'start' });
-                setLikedFlash(true);
-                window.setTimeout(() => setLikedFlash(false), 1600);
-            }
-        }, 60);
-        return () => window.clearTimeout(id);
+        // 点「我喜欢的音乐」：只显示我喜欢的音乐区块并高亮提示，不调用 scrollIntoView（杜绝整页抬高与平滑滚动抖动）
+        if (!isLikedFocus) return;
+        const contentEl = document.querySelector('.pk-content') as HTMLElement | null;
+        if (contentEl && contentEl.scrollTop !== 0) contentEl.scrollTop = 0;
+        setLikedFlash(true);
+        const off = window.setTimeout(() => setLikedFlash(false), 1600);
+        return () => { window.clearTimeout(off); setLikedFlash(false); };
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [likedFocusSeq, route.name]);
+    }, [likedFocusSeq, isLikedFocus]);
+    const navigate = usePickUpStore(s => s.navigate);
+    const libraryError = usePickUpStore(s => s.libraryError);
+    const libraryErrorCode = usePickUpStore(s => s.libraryErrorCode);
     const platform = usePickUpStore(s => s.platform);
     const likedIds = usePickUpStore(s => s.likedIds);
     const likedSongsLocal = usePickUpStore(s => s.likedSongs);
@@ -407,6 +389,45 @@ export const LibraryPage: React.FC = () => {
 
     const localCollected = Object.values(collectedItems);
 
+    const likedBlock = (
+        <div ref={likedRef} id="pk-liked-section" className={`pk-liked-section ${likedFlash ? 'flash' : ''}`} data-pk-section="liked" data-pk-liked-focus={isLikedFocus ? likedFocusSeq : 0}>
+            <div className="pk-section-head" style={isLikedFocus ? { marginTop: 4 } : undefined}>
+                <div className="pk-section-title">我喜欢的音乐 <small className="pk-num">{likedSongs.length}</small></div>
+                {likedSongs.length > 0 && (
+                    <button type="button" className="pk-btn-primary" style={{ padding: '8px 18px', fontSize: 13 }} onClick={() => playSongs(likedSongs)}>
+                        <Ic id="play" size={15} />播放全部
+                    </button>
+                )}
+            </div>
+            {likedSongs.length > 0
+                ? <TrackTable songs={likedSongs} playlistName="我喜欢的音乐" />
+                : <StateBox type="empty" title="还没有喜欢的歌曲" desc="在任意曲目行点击心形，即可加入「我喜欢的音乐」。" btnText="去首页发现好歌" onClick={() => navigate({ name: 'home' })} />}
+        </div>
+    );
+
+    if (isLikedFocus) {
+        return (
+            <section className="pk-page" aria-label="我喜欢的音乐" data-pk-page="library-liked" data-pk-liked-only="true">
+                <div className="pk-hero-row" style={{ marginBottom: 8 }}>
+                    <div>
+                        <div className="pk-eyebrow">我的音乐</div>
+                        <h1 className="pk-hero-title" style={{ fontSize: 28 }}>我喜欢的音乐</h1>
+                    </div>
+                    <button type="button" className="pk-btn-outline" style={{ padding: '7px 15px', fontSize: 12 }} onClick={() => navigate({ name: 'library' })} data-pk-action="back-all-library">
+                        查看我的歌单与全部
+                    </button>
+                </div>
+                {libraryError && (
+                    <div className="pk-lib-error" role="alert" data-pk-library-error={libraryErrorCode || 'error'}>
+                        <span>{libraryError}</span>
+                        {platform && <button type="button" className="pk-chip-btn" onClick={() => openLogin(platform)}>重新扫码</button>}
+                    </div>
+                )}
+                {likedBlock}
+            </section>
+        );
+    }
+
     return (
         <section className="pk-page" aria-label="我的" data-pk-page="library">
             <div className="pk-hero-row">
@@ -415,6 +436,16 @@ export const LibraryPage: React.FC = () => {
                     <h1 className="pk-hero-title">我的歌单与喜欢</h1>
                 </div>
             </div>
+
+            {libraryError && (
+                <div className="pk-lib-error" role="alert" data-pk-library-error={libraryErrorCode || 'error'}>
+                    <span>{libraryError}</span>
+                    <div style={{ display: 'flex', gap: 8 }}>
+                        {platform && <button type="button" className="pk-chip-btn" onClick={() => void loadLibrary()}>重试</button>}
+                        <button type="button" className="pk-chip-btn" onClick={() => openLogin(platform || 'bodian')}>重新扫码</button>
+                    </div>
+                </div>
+            )}
 
             {!platform ? (
                 <div className="pk-login-banner">
@@ -503,19 +534,7 @@ export const LibraryPage: React.FC = () => {
                 </div>
             )}
 
-            <div ref={likedRef} id="pk-liked-section" className={`pk-liked-section ${likedFlash ? 'flash' : ''}`} data-pk-section="liked" data-pk-liked-focus={likedFocusSeq}>
-                <div className="pk-section-head">
-                    <div className="pk-section-title">我喜欢的音乐 <small className="pk-num">{likedSongs.length}</small></div>
-                    {likedSongs.length > 0 && (
-                        <button type="button" className="pk-btn-primary" style={{ padding: '8px 18px', fontSize: 13 }} onClick={() => playSongs(likedSongs)}>
-                            <Ic id="play" size={15} />播放全部
-                        </button>
-                    )}
-                </div>
-                {likedSongs.length > 0
-                    ? <TrackTable songs={likedSongs} playlistName="我喜欢的音乐" />
-                    : <StateBox type="empty" title="还没有喜欢的歌曲" desc="在任意曲目行点击心形，即可加入「我喜欢的音乐」。" btnText="去首页发现好歌" onClick={() => usePickUpStore.getState().navigate({ name: 'home' })} />}
-            </div>
+            {likedBlock}
 
             {localCollected.length > 0 && (
                 <>
@@ -544,9 +563,14 @@ export const SearchPage: React.FC<{ kw: string; tab: SearchTab }> = ({ kw, tab }
 
     const tabs: Array<{ id: SearchTab; label: string }> = [
         { id: 'song', label: '单曲' },
+        { id: 'artist', label: '歌手' },
         { id: 'playlist', label: '歌单' },
         { id: 'album', label: '专辑' },
     ];
+
+    // 从聚合结果提取歌手候选：按「歌手名（全角/半角与空格归一）+ 平台」分组，不做跨平台同名合并
+    const openArtist = usePickUpStore(s => s.openArtist);
+    const artistGroups = useMemo(() => buildArtistGroups(songs, kw), [songs, kw]);
 
     const hitPlatforms = matched?.platforms?.length ? matched.platforms : PLATFORM_ORDER;
     const showInitialLoading = searchLoading || (!matched && !searchError);
@@ -581,6 +605,24 @@ export const SearchPage: React.FC<{ kw: string; tab: SearchTab }> = ({ kw, tab }
             ) : tab === 'song' ? (
                 songs.length ? (
                     <>
+                        {artistGroups.length > 0 && (
+                            <div className="pk-artist-strip" data-pk-artist-strip="true">
+                                <span className="pk-artist-strip-label">相关歌手</span>
+                                {artistGroups.slice(0, 8).map(g => (
+                                    <button
+                                        key={`${g.platform}-${g.norm}`}
+                                        type="button"
+                                        className="pk-artist-chip"
+                                        onClick={() => openArtist(g.name, g.platform)}
+                                        data-pk-artist-chip={g.name}
+                                        data-pk-artist-chip-platform={g.platform}
+                                    >
+                                        <span>{g.name}</span>
+                                        <em>{PLATFORMS[g.platform]?.short || g.platform}</em>
+                                    </button>
+                                ))}
+                            </div>
+                        )}
                         <div className="pk-search-meta">
                             <div style={{ lineHeight: 1.6 }}>
                                 <b style={{ color: 'var(--text-1)' }}>全站搜歌</b> · 已汇总网易云音乐、QQ音乐、酷狗音乐、波点音乐的相关结果（含你已登录的平台）
@@ -598,6 +640,43 @@ export const SearchPage: React.FC<{ kw: string; tab: SearchTab }> = ({ kw, tab }
                 ) : (
                     <StateBox type="empty" title={`没有找到与「${kw}」相关的歌曲`} desc="试试缩短关键词、检查错别字，或直接搜索歌手名。" btnText="搜索热门「周杰伦」" onClick={() => doSearch('周杰伦', 'song')} />
                 )
+            ) : tab === 'artist' ? (
+                <>
+                    <div className="pk-search-meta">
+                        <div>
+                            <b style={{ color: 'var(--text-1)' }}>搜歌手「{kw}」</b> · 按歌手名 + 平台徽章区分同名（同名不跨平台合并），点击歌手查看其歌曲列表
+                        </div>
+                        <div className="pk-search-meta-chips">
+                            <span className="pk-search-meta-chip">共 {artistGroups.length} 位歌手</span>
+                        </div>
+                    </div>
+                    {artistGroups.length ? (
+                        <div className="pk-artist-grid" data-pk-artist-grid="true">
+                            {artistGroups.map(g => (
+                                <button
+                                    key={`${g.platform}-${g.norm}`}
+                                    type="button"
+                                    className="pk-artist-card"
+                                    onClick={() => openArtist(g.name, g.platform)}
+                                    data-pk-artist-card={g.name}
+                                    data-pk-artist-platform={g.platform}
+                                >
+                                    <div className="pk-artist-avatar"><CoverArt ci={g.cover} label={g.name} srcUrl={g.coverUrl} /></div>
+                                    <div className="pk-artist-info">
+                                        <div className="pk-artist-name">{g.name}</div>
+                                        <div className="pk-artist-meta">
+                                            <span className="pk-src-tag"><i className="pk-src-dot" />{PLATFORMS[g.platform]?.short || g.platform}</span>
+                                            <span>{g.count} 首相关歌曲</span>
+                                        </div>
+                                        {g.albums.length > 0 && <div className="pk-artist-albums">{g.albums.slice(0, 2).join(' · ')}</div>}
+                                    </div>
+                                </button>
+                            ))}
+                        </div>
+                    ) : (
+                        <StateBox type="empty" title={`没有找到与「${kw}」相关的歌手`} desc="换个歌手名试试，或到单曲标签查看同名歌曲。" btnText="搜索「周杰伦」" onClick={() => doSearch('周杰伦', 'artist')} />
+                    )}
+                </>
             ) : tab === 'playlist' ? (
                 <>
                     <div className="pk-search-meta">
@@ -623,6 +702,239 @@ export const SearchPage: React.FC<{ kw: string; tab: SearchTab }> = ({ kw, tab }
                 ) : (
                     <StateBox type="empty" title="没有找到相关专辑" desc="换个关键词试试。" btnText="搜索「周杰伦」" onClick={() => doSearch('周杰伦', 'album')} />
                 )
+            )}
+        </section>
+    );
+};
+
+/* ------------------------------------------------------------ 歌手 / 专辑筛选（Q4=A：歌手名 + 平台徽章 + 专辑名 + URL 带参消歧） */
+
+const fullToHalf = (s: string): string => s.replace(/[\uFF01-\uFF5E]/g, (ch) => String.fromCharCode(ch.charCodeAt(0) - 0xFEE0)).replace(/\u3000/g, ' ');
+export const normArtistText = (s: string): string => fullToHalf(String(s || '')).toLowerCase().replace(/\s+/g, '');
+
+/** 把「周杰伦/杨瑞代」等串拆成单个歌手名（与后端 util.splitArtists 同口径）。 */
+const splitArtistNames = (raw: string): string[] =>
+    String(raw || '').split(/[\/、,，&]/).map((x) => fullToHalf(x).trim()).filter(Boolean);
+
+interface ArtistGroup {
+    name: string;
+    norm: string;
+    platform: PlatformId;
+    count: number;
+    albums: string[];
+    coverUrl?: string;
+    cover: number;
+}
+
+function buildArtistGroups(songs: PickUpSong[], kw: string): ArtistGroup[] {
+    const kwNorm = normArtistText(kw);
+    const map = new Map<string, ArtistGroup>();
+    for (const s of songs) {
+        const names = splitArtistNames(s.artist);
+        const matchedNames = names.length ? names : [s.artist].filter(Boolean);
+        for (const name of matchedNames) {
+            const norm = normArtistText(name);
+            if (!norm) continue;
+            // 搜索页歌手候选：优先保留与关键词相关（互相包含）的歌手，避免合唱曲中不相关嘉宾刷屏
+            if (kwNorm && !(norm.includes(kwNorm) || kwNorm.includes(norm))) continue;
+            const plat: PlatformId = s.originSrc || 'netease';
+            const key = `${plat}|${norm}`;
+            const cur = map.get(key);
+            if (cur) {
+                cur.count += 1;
+                if (s.album && !cur.albums.includes(s.album)) cur.albums.push(s.album);
+                if (!cur.coverUrl && s.coverUrl) { cur.coverUrl = s.coverUrl; cur.cover = s.cover; }
+            } else {
+                map.set(key, { name, norm, platform: plat, count: 1, albums: s.album ? [s.album] : [], coverUrl: s.coverUrl, cover: s.cover });
+            }
+        }
+    }
+    return [...map.values()].sort((a, b) => {
+        const ae = kwNorm && a.norm === kwNorm ? 1 : 0;
+        const be = kwNorm && b.norm === kwNorm ? 1 : 0;
+        if (ae !== be) return be - ae;
+        const ap = kwNorm && a.norm.startsWith(kwNorm) ? 1 : 0;
+        const bp = kwNorm && b.norm.startsWith(kwNorm) ? 1 : 0;
+        if (ap !== bp) return bp - ap;
+        return b.count - a.count;
+    });
+}
+
+export const ArtistPage: React.FC<{ nameStr: string; platform?: PlatformId | ''; album?: string }> = ({ nameStr, platform = '', album = '' }) => {
+    const openArtist = usePickUpStore(s => s.openArtist);
+    const playSongs = usePickUpStore(s => s.playSongs);
+    const [songs, setSongs] = useState<PickUpSong[]>([]);
+    const [loading, setLoading] = useState(true);
+    const [error, setError] = useState('');
+    const [seq, setSeq] = useState(0);
+
+    useEffect(() => {
+        let cancelled = false;
+        const kw = album ? `${nameStr} ${album}` : nameStr;
+        setLoading(true);
+        setError('');
+        pickupDataService.searchSongs(kw)
+            .then((r) => { if (!cancelled) { setSongs(r.items || []); setLoading(false); } })
+            .catch((e) => { if (!cancelled) { setError(e instanceof Error ? e.message : '加载失败'); setLoading(false); } });
+        return () => { cancelled = true; };
+    }, [nameStr, album, seq]);
+
+    const targetNorm = normArtistText(nameStr);
+    const matchedAll = useMemo(() => songs.filter((s) => {
+        const names = splitArtistNames(s.artist);
+        const okName = names.some((n) => {
+            const nn = normArtistText(n);
+            return nn === targetNorm || nn.includes(targetNorm) || targetNorm.includes(nn);
+        }) || normArtistText(s.artist).includes(targetNorm);
+        if (!okName) return false;
+        if (album && normArtistText(s.album) !== normArtistText(album)) return false;
+        return true;
+    }), [songs, targetNorm, album]);
+
+    const filtered = useMemo(() => (platform ? matchedAll.filter((s) => s.originSrc === platform) : matchedAll), [matchedAll, platform]);
+
+    // 该歌手在聚合结果中出现的平台分布（供同名消歧切换，不做跨平台同名合并）
+    const platCounts = useMemo(() => {
+        const m = new Map<PlatformId, number>();
+        for (const s of matchedAll) m.set(s.originSrc, (m.get(s.originSrc) || 0) + 1);
+        return PLATFORM_ORDER.filter((p) => m.has(p)).map((p) => ({ id: p, count: m.get(p) || 0 }));
+    }, [matchedAll, PLATFORM_ORDER]);
+
+    const displayName = nameStr.trim() || '歌手';
+
+    return (
+        <section
+            className="pk-page"
+            aria-label={`歌手 ${displayName}`}
+            data-pk-page="artist"
+            data-pk-artist-name={displayName}
+            data-pk-artist-platform={platform || 'all'}
+            data-pk-artist-count={filtered.length}
+        >
+            <div className="pk-hero-row" style={{ marginBottom: 12 }}>
+                <div style={{ minWidth: 0 }}>
+                    <div className="pk-eyebrow">歌手筛选</div>
+                    <h1 className="pk-hero-title" style={{ fontSize: 28, display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+                        <span>{displayName}</span>
+                        {platform && <span className="pk-src-tag" style={{ fontSize: 12, padding: '3px 10px' }} data-pk-artist-badge={platform}><i className="pk-src-dot" />{PLATFORMS[platform]?.name || platform}</span>}
+                        <span style={{ fontSize: 13, fontWeight: 400, color: 'var(--text-3)' }} className="pk-num">命中 {filtered.length} 首</span>
+                    </h1>
+                    <p className="pk-hero-sub" style={{ marginTop: 6 }}>
+                        歌手名 + 来源平台双重筛选，同名歌手不跨平台合并{album ? ` · 当前限定专辑「${album}」` : ''}
+                    </p>
+                </div>
+                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                    {filtered.length > 0 && (
+                        <button type="button" className="pk-btn-primary" style={{ padding: '8px 18px', fontSize: 13 }} onClick={() => playSongs(filtered, false)}>
+                            <Ic id="play" size={15} />播放全部
+                        </button>
+                    )}
+                    {album && <button type="button" className="pk-btn-outline" style={{ padding: '7px 14px', fontSize: 12 }} onClick={() => openArtist(displayName, platform)}>清除专辑限定</button>}
+                </div>
+            </div>
+
+            <div className="pk-plat-filter-bar" data-pk-artist-platform-tabs="true">
+                <button
+                    type="button"
+                    className={`pk-chip-btn pk-plat-filter-chip ${!platform ? 'active' : ''}`}
+                    onClick={() => openArtist(displayName, '', album || undefined)}
+                    data-pk-artist-filter-platform="all"
+                >全部平台（仅查看，不合并同名）</button>
+                {platCounts.map((pc) => (
+                    <button
+                        key={pc.id}
+                        type="button"
+                        className={`pk-chip-btn pk-plat-filter-chip ${platform === pc.id ? 'active' : ''}`}
+                        onClick={() => openArtist(displayName, pc.id, album || undefined)}
+                        data-pk-artist-filter-platform={pc.id}
+                    ><i className="pk-src-dot" />{PLATFORMS[pc.id]?.short || pc.id} <em className="pk-num">{pc.count}</em></button>
+                ))}
+            </div>
+
+            {error ? (
+                <StateBox type="error" title="歌手歌曲加载失败" desc={error} btnText="重试" onClick={() => setSeq((x) => x + 1)} />
+            ) : loading ? (
+                <TableSkeleton n={8} />
+            ) : filtered.length ? (
+                <TrackTable songs={filtered} showOrig playlistName={`${displayName}${platform ? `（${PLATFORMS[platform]?.short || ''}）` : ''}`} />
+            ) : (
+                <StateBox
+                    type="empty"
+                    title={`未找到「${displayName}」${platform ? `在${PLATFORMS[platform]?.short}` : ''}的匹配歌曲`}
+                    desc={platform && matchedAll.length ? `该歌手在其他平台有 ${matchedAll.length} 条结果，可点上方平台徽章切换查看（同名不合并）。` : '换个歌手名或清除专辑限定试试。'}
+                    btnText={platform ? '切换全部平台' : '重新搜索'}
+                    onClick={() => platform ? openArtist(displayName, '', album || undefined) : setSeq((x) => x + 1)}
+                />
+            )}
+        </section>
+    );
+};
+
+export const AlbumFilterPage: React.FC<{ title: string; albumId?: string; platform?: PlatformId | '' }> = ({ title, albumId, platform }) => {
+    const openPlaylist = usePickUpStore(s => s.openPlaylist);
+    const playSongs = usePickUpStore(s => s.playSongs);
+    const [songs, setSongs] = useState<PickUpSong[]>([]);
+    const [loading, setLoading] = useState(true);
+    const [error, setError] = useState('');
+    const [seq, setSeq] = useState(0);
+
+    useEffect(() => {
+        if (albumId) {
+            // 若外部直接带 albumId 打开列表页，先跳到已有专辑详情页（与 Q4=A 一致）
+            openPlaylist(albumId);
+            return;
+        }
+        let cancelled = false;
+        setLoading(true);
+        setError('');
+        pickupDataService.searchSongs(title)
+            .then((r) => { if (!cancelled) { setSongs(r.items || []); setLoading(false); } })
+            .catch((e) => { if (!cancelled) { setError(e instanceof Error ? e.message : '加载失败'); setLoading(false); } });
+        return () => { cancelled = true; };
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [title, albumId, seq]);
+
+    const targetNorm = normArtistText(title);
+    const filtered = useMemo(() => songs.filter((s) => {
+        const al = normArtistText(s.album);
+        const okAl = Boolean(al) && (al === targetNorm || al.includes(targetNorm) || targetNorm.includes(al));
+        if (!okAl) return false;
+        if (platform && s.originSrc !== platform) return false;
+        return true;
+    }), [songs, targetNorm, platform]);
+
+    return (
+        <section
+            className="pk-page"
+            aria-label={`专辑 ${title}`}
+            data-pk-page="album-filter"
+            data-pk-album-title={title}
+            data-pk-album-count={filtered.length}
+        >
+            <div className="pk-hero-row" style={{ marginBottom: 12 }}>
+                <div>
+                    <div className="pk-eyebrow">专辑筛选</div>
+                    <h1 className="pk-hero-title" style={{ fontSize: 28, display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+                        <span>{title}</span>
+                        {platform && <span className="pk-src-tag" style={{ fontSize: 12, padding: '3px 10px' }}><i className="pk-src-dot" />{PLATFORMS[platform]?.short}</span>}
+                        <span style={{ fontSize: 13, fontWeight: 400, color: 'var(--text-3)' }} className="pk-num">命中 {filtered.length} 首</span>
+                    </h1>
+                    <p className="pk-hero-sub" style={{ marginTop: 6 }}>按专辑名匹配聚合结果中的专辑字段（每条保留原唱/翻唱版本与平台来源标签）</p>
+                </div>
+                {filtered.length > 0 && (
+                    <button type="button" className="pk-btn-primary" style={{ padding: '8px 18px', fontSize: 13 }} onClick={() => playSongs(filtered, false)}>
+                        <Ic id="play" size={15} />播放全部
+                    </button>
+                )}
+            </div>
+            {error ? (
+                <StateBox type="error" title="专辑歌曲加载失败" desc={error} btnText="重试" onClick={() => setSeq((x) => x + 1)} />
+            ) : loading ? (
+                <TableSkeleton n={8} />
+            ) : filtered.length ? (
+                <TrackTable songs={filtered} showOrig playlistName={`专辑「${title}」`} />
+            ) : (
+                <StateBox type="empty" title={`未找到专辑「${title}」的曲目`} desc="该专辑可能未公开专辑字段，试试搜索专辑内单曲。" btnText="去搜索" onClick={() => usePickUpStore.getState().doSearch(title)} />
             )}
         </section>
     );

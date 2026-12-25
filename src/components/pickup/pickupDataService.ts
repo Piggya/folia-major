@@ -166,6 +166,63 @@ export const buildBodianSessionHeader = (): string => {
     return uid && token ? `uid=${uid}; token=${token}` : '';
 };
 
+/** 波点请求专用头：session/device/client/nickname 全部放自定义头，不进 URL query。 */
+export const buildBodianDirectHeaders = (): Record<string, string> => {
+    const h: Record<string, string> = { Accept: 'application/json' };
+    const s = buildBodianSessionHeader();
+    if (s) h['X-Bodian-Session'] = s;
+    h['X-Bodian-Client-Id'] = getBodianClientId();
+    h['X-Bodian-Device-Id'] = getBodianDeviceId();
+    const nick = lsGet('online_provider:bodian:nickname') || getStoredProfiles().bodian?.nickname || '';
+    if (nick) h['X-Bodian-Nickname'] = encodeURIComponent(nick);
+    return h;
+};
+
+export class PickupSessionError extends Error {
+    code: string;
+    platform: PlatformId;
+    constructor(code: string, message: string, platform: PlatformId) {
+        super(message);
+        this.name = 'PickupSessionError';
+        this.code = code;
+        this.platform = platform;
+    }
+}
+
+const isBodianSessionExpiredPayload = (body: any): boolean => {
+    const code = String(body?.code || body?.error?.code || '');
+    const msg = String(body?.message || body?.error?.message || '');
+    return code === 'session-expired' || code === 'auth-required' || /登录失效|code\s+-101/.test(msg);
+};
+
+/** 波点侧车歌曲 → 与后端 catalog.songFromBodian 完全一致的中间结构（供 mapBackendSong 消费）。 */
+const bodianSongToBackendShape = (raw: any): any => {
+    const id = String(raw?.id || '').replace(/^bd:/, '');
+    const artists = Array.isArray(raw?.artists) ? raw.artists.map((a: any) => a?.name || a).join('/') : String(raw?.artist || '');
+    const albumName = typeof raw?.album === 'string' ? raw.album : (raw?.album?.name || '');
+    const albumIdRaw = typeof raw?.album === 'object' && raw?.album?.id ? String(raw.album.id) : '';
+    const albumId = albumIdRaw && !albumIdRaw.startsWith('bodian.album.') ? albumIdRaw : '';
+    const durMs = Number(raw?.durationMs || raw?.duration || 0);
+    return {
+        id: `bd:${id}`,
+        idNum: stableNumericId(`bd:${id}`),
+        platform: 'bodian',
+        originSrc: 'bodian',
+        playSrc: '',
+        mediaId: id,
+        title: String(raw?.title || raw?.name || ''),
+        artist: artists,
+        album: albumName,
+        albumId,
+        albumAudioId: '',
+        coverUrl: raw?.coverUrl || raw?.cover || '',
+        durationMs: durMs > 0 && durMs < 10000 ? durMs * 1000 : durMs,
+        restricted: Boolean(raw?.restricted),
+        preview: Boolean(raw?.preview),
+        cover: 3,
+    };
+};
+
 /** 本地候选登录平台（仅表示浏览器有凭据；内容归属「已验证登录」用 verified 列表，由 auth/status 实测校验后给出）。 */
 export const getLocalLoggedPlatforms = (): PlatformId[] => (['netease', 'qq', 'kugou', 'bodian'] as PlatformId[]).filter(hasLocalCredential);
 
@@ -477,6 +534,11 @@ export const pickupDataService = {
     },
 
     async getLibrary(platform: PlatformId): Promise<PickUpLibraryData & { profile: ProfileInfo | null }> {
+        // 波点：直连同源网关 /bodian/*（透传至 bodian sidecar），读取侧车原始错误（session-expired / -101），
+        // 不经过 backend 的 safe(..., []) 吞错层；波点登录已失效时抛 PickupSessionError('session-expired') 供 store 引导重扫。
+        if (platform === 'bodian') {
+            return this.getBodianLibraryDirect();
+        }
         const r = await fetchJson(`/api/pickup/library?platform=${encodeURIComponent(platform)}`, {}, 24000);
         if (!r || !r.ok) throw new Error(r?.message || '我的歌单加载失败');
         return {
@@ -487,6 +549,62 @@ export const pickupDataService = {
             likedSongs: (r.likedSongs || []).map(mapBackendSong),
             dailySongs: (r.dailySongs || []).map(mapBackendSong),
             expired: Boolean(r.expired),
+        };
+    },
+
+    async getBodianLibraryDirect(): Promise<PickUpLibraryData & { profile: ProfileInfo | null }> {
+        const headers = buildBodianDirectHeaders();
+        if (!headers['X-Bodian-Session']) {
+            throw new PickupSessionError('auth-required', '波点未登录，请扫码登录', 'bodian');
+        }
+        const fetchBd = async (path: string): Promise<any> => {
+            const ctrl = new AbortController();
+            const timer = window.setTimeout(() => ctrl.abort(), 20000);
+            try {
+                const res = await fetch(`/bodian${path}`, { headers, credentials: 'omit', cache: 'no-store', signal: ctrl.signal });
+                const body = await res.json().catch(() => null);
+                if (isBodianSessionExpiredPayload(body)) {
+                    throw new PickupSessionError('session-expired', '登录已失效，请重新扫码', 'bodian');
+                }
+                if (!res.ok || body?.error) {
+                    throw new Error(String(body?.error?.message || body?.message || `波点服务请求失败（${res.status}）`));
+                }
+                return body;
+            } finally {
+                window.clearTimeout(timer);
+            }
+        };
+        // 先真实探活（userCreate），通过后再拉歌单与红心；探活失败直接透传原因，绝不显示空歌单假正常
+        const st = await fetchBd('/login/status');
+        if (!st?.linked) {
+            throw new PickupSessionError(st?.code === 'session-expired' ? 'session-expired' : 'auth-required', st?.message || '登录已失效，请重新扫码', 'bodian');
+        }
+        const [plRes, lkRes] = await Promise.all([
+            fetchBd('/user/playlists').catch((e: unknown) => { if (e instanceof PickupSessionError) throw e; return { items: [] }; }),
+            fetchBd('/user/liked-songs?limit=100').catch((e: unknown) => { if (e instanceof PickupSessionError) throw e; return { items: [] }; }),
+        ]);
+        const playlists = (plRes.items || []).map((p: any) => mapBackendPlaylist({
+            id: `bd:${p.id}`,
+            platform: 'bodian', originSrc: 'bodian', kind: 'playlist',
+            name: String(p.name || ''), coverUrl: p.coverUrl || '', author: '波点音乐',
+            count: Number(p.count || 0), plays: '', tags: [], desc: '', cover: 3,
+        })).filter((p: PickUpPlaylist) => p.name);
+        const likedSongs = (lkRes.items || []).map((s: any) => mapBackendSong(bodianSongToBackendShape(s))).filter((s: PickUpSong) => s.title && s.mediaId);
+        const profile: ProfileInfo = {
+            id: String(st.id || ''),
+            nickname: String(st.name || getStoredProfiles().bodian?.nickname || '波点用户'),
+            avatarUrl: st.avatarUrl || '',
+            vipType: 0,
+        };
+        lsSet('online_provider:bodian:nickname', profile.nickname);
+        return {
+            platform: 'bodian',
+            profile,
+            vip: false,
+            playlists,
+            likedSongs,
+            dailySongs: [],
+            expired: false,
         };
     },
 
@@ -560,27 +678,45 @@ export const pickupDataService = {
     async verifyAllLocalLogins(): Promise<{ verified: PlatformId[]; profiles: Partial<Record<PlatformId, ProfileInfo>> }> {
         const candidates = getLocalLoggedPlatforms();
         if (!candidates.length) return { verified: [], profiles: {} };
-        try {
-            const r = await fetchJson('/api/pickup/auth/status', { method: 'POST', body: '{}' }, 15000, true);
-            const verified: PlatformId[] = [];
-            const profiles: Partial<Record<PlatformId, ProfileInfo>> = {};
-            for (const p of candidates) {
-                const acc = r?.accounts?.[p];
-                if (acc && (acc.nickname || acc.id)) {
-                    verified.push(p);
-                    profiles[p] = { id: String(acc.id || ''), nickname: String(acc.nickname || PLATFORMS[p].name), avatarUrl: acc.avatarUrl || '', vipType: Number(acc.vipType || 0) };
+        const others = candidates.filter((p) => p !== 'bodian');
+        const verified: PlatformId[] = [];
+        const profiles: Partial<Record<PlatformId, ProfileInfo>> = {};
+        const tasks: Array<Promise<void>> = [];
+        if (others.length) {
+            tasks.push((async () => {
+                try {
+                    const r = await fetchJson('/api/pickup/auth/status', { method: 'POST', body: '{}' }, 15000, true);
+                    for (const p of others) {
+                        const acc = r?.accounts?.[p];
+                        if (acc && (acc.nickname || acc.id)) {
+                            verified.push(p);
+                            profiles[p] = { id: String(acc.id || ''), nickname: String(acc.nickname || PLATFORMS[p].name), avatarUrl: acc.avatarUrl || '', vipType: Number(acc.vipType || 0) };
+                        }
+                    }
+                } catch {
+                    const cached = getStoredProfiles();
+                    others.forEach((p) => { if (cached[p]) { verified.push(p); profiles[p] = cached[p]; } });
                 }
-            }
-            const prev = getStoredProfiles();
-            lsSet('pickup_local_profiles', JSON.stringify({ ...prev, ...profiles }));
-            return { verified, profiles };
-        } catch {
-            const cached = getStoredProfiles();
-            const fallback = candidates.filter((p) => Boolean(cached[p]));
-            const out: Partial<Record<PlatformId, ProfileInfo>> = {};
-            fallback.forEach((p) => { out[p] = cached[p]; });
-            return { verified: fallback, profiles: out };
+            })());
         }
+        if (candidates.includes('bodian')) {
+            // 波点使用侧车真实登录态探活（userCreate），避免「fond 免登录返回 200 → 假阳性已登录」
+            tasks.push((async () => {
+                try {
+                    const res = await fetch('/bodian/login/status', { headers: buildBodianDirectHeaders(), credentials: 'omit', cache: 'no-store' });
+                    const st = await res.json().catch(() => null);
+                    if (st && st.linked === true && st.id) {
+                        verified.push('bodian');
+                        profiles.bodian = { id: String(st.id), nickname: String(st.name || '波点用户'), avatarUrl: st.avatarUrl || '', vipType: 0 };
+                        lsSet('online_provider:bodian:nickname', profiles.bodian.nickname);
+                    }
+                } catch { /* 网络异常不冒充已验证 */ }
+            })());
+        }
+        await Promise.all(tasks);
+        const prev = getStoredProfiles();
+        lsSet('pickup_local_profiles', JSON.stringify({ ...prev, ...profiles }));
+        return { verified: candidates.filter((p) => verified.includes(p)), profiles };
     },
 
     async resolveLyric(song: PickUpSong, lyricRef?: PickUpSong['lyricRef']): Promise<ResolvePlaybackResult['lyric']> {
@@ -644,6 +780,19 @@ export const pickupDataService = {
     /** 查询某平台凭据在服务端上游是否仍有效（内存转发，服务端不存）；返回真实资料。 */
     async verifyPlatformLogin(platform: PlatformId): Promise<ProfileInfo | null> {
         if (!hasLocalCredential(platform)) return null;
+        if (platform === 'bodian') {
+            try {
+                const res = await fetch('/bodian/login/status', { headers: buildBodianDirectHeaders(), credentials: 'omit', cache: 'no-store' });
+                const st = await res.json().catch(() => null);
+                if (st && st.linked === true && st.id) {
+                    const info: ProfileInfo = { id: String(st.id), nickname: String(st.name || '波点用户'), avatarUrl: st.avatarUrl || '', vipType: 0 };
+                    saveProfile('bodian', info);
+                    lsSet('online_provider:bodian:nickname', info.nickname);
+                    return info;
+                }
+            } catch { /* fallthrough */ }
+            return null;
+        }
         try {
             const r = await fetchJson('/api/pickup/auth/status', { method: 'POST', body: '{}' }, 12000, true);
             const acc = r?.accounts?.[platform];
@@ -669,7 +818,7 @@ export const pickupDataService = {
             // 设备 dfid 保留浏览器维度设备号，不删 mid/webgl
         }
         if (platform === 'bodian') {
-            ['online_provider:bodian:session', 'online_provider:bodian:nickname'].forEach(lsRemove);
+            ['online_provider:bodian:session', 'online_provider:bodian:nickname', 'online_provider:bodian:uid', 'online_provider:bodian:token'].forEach(lsRemove);
         }
         saveProfile(platform, null);
         lsSet('online_provider:' + platform + '_user_home_snapshot', '');

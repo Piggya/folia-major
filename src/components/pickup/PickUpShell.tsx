@@ -11,7 +11,8 @@ import { usePickUpStore } from './pickupStore';
 import { PLATFORMS } from './pickupMockData';
 import { Ic, PICKUP_LOGO_SVG, PickUpIconSprite } from './PickUpIcons';
 import { CoverArt } from './PickUpShared';
-import { ChartsPage, ExplorePage, HomePage, LibraryPage, PlaylistPage, SearchPage } from './PickUpPages';
+import { AlbumFilterPage, ArtistPage, ChartsPage, ExplorePage, HomePage, LibraryPage, PlaylistPage, SearchPage } from './PickUpPages';
+import { hideAppSplash } from '../../utils/appSplash';
 import { FloatingDock } from './FloatingDock';
 import { StandardPlayerPage } from './StandardPlayerPage';
 import { ImmersiveClassicPage } from './ImmersiveClassicPage';
@@ -69,10 +70,17 @@ export const PickUpShell: React.FC = () => {
         st.__bindAudioEngine();
 
         // 冷启动：校验本机凭据（通过则归属该平台，否则保持未登录网易云公共归属），加载真实首页
-        if (st.loggedPlatforms.length > 0) {
+        const cur0 = usePickUpStore.getState().route;
+        if (cur0.name === 'home') {
+            const homePromise = st.loggedPlatforms.length > 0 ? st.refreshLoginVerification() : st.loadHome(true);
+            // 首页数据就绪即可开始退场（appSplash 内部保证 ≥580ms 品牌停留 + 480ms 平滑汇聚 + 2600ms 兜底）
+            void homePromise.then(() => hideAppSplash()).catch(() => hideAppSplash());
+        } else if (st.loggedPlatforms.length > 0) {
             void st.refreshLoginVerification();
+            window.setTimeout(() => hideAppSplash(), 640);
         } else {
             void st.loadHome(true);
+            window.setTimeout(() => hideAppSplash(), 640);
         }
 
         // 若是 URL 直达 search/playlist 等子路由，加载对应数据
@@ -82,19 +90,46 @@ export const PickUpShell: React.FC = () => {
         else if (cur.name === 'explore') void st.loadExplore();
         else if (cur.name === 'charts') void st.loadCharts();
 
-        // 首屏登录引导：进入站点约 1 秒后再首次弹出，避免遮住首屏封面与内容
+        // 首屏登录引导：进站约 1 秒后再首次弹出，且与品牌开场页（580ms 停留 + 480ms 汇聚 ≈ 1.06s）错开时序，
+        // 确保不在 splash 上方叠弹窗、进站约 1.0–1.4s 内弹出。
         let loginTimer = 0;
         if (st.shouldAutoLoginLater) {
+            const elapsed = typeof performance !== 'undefined' ? performance.now() : 0;
+            const splashRemaining = Math.max(0, 580 + 480 - elapsed) + 120;
+            const delay = Math.max(1000, splashRemaining);
             loginTimer = window.setTimeout(() => {
                 const now = usePickUpStore.getState();
                 if (!now.loginOpen && now.shouldAutoLoginLater) now.openLogin(null);
-            }, 1000);
+            }, delay);
         }
         return () => { if (loginTimer) window.clearTimeout(loginTimer); };
     }, []);
 
+    // 路由切换复位滚动容器 scrollTop（instant，避免 CSS scroll-behavior:smooth 造成「整页抬高」观感）
+    useEffect(() => {
+        const el = contentRef.current;
+        if (el) {
+            const prevBehavior = el.style.scrollBehavior;
+            el.style.scrollBehavior = 'auto';
+            el.scrollTop = 0;
+            el.style.scrollBehavior = prevBehavior;
+        }
+        if (window.scrollY !== 0) window.scrollTo(0, 0);
+        setScrolled(false);
+    }, [route.name, route.name === 'library' ? route.focusLiked : false, route.name === 'playlist' ? route.pid : '', route.name === 'search' ? route.kw : '']);
+
+    useEffect(() => {
+        const onPop = () => usePickUpStore.getState().handlePopState();
+        window.addEventListener('popstate', onPop);
+        return () => window.removeEventListener('popstate', onPop);
+    }, []);
+
     useEffect(() => {
         document.documentElement.dataset.pickupTheme = theme;
+        document.documentElement.style.backgroundColor = theme === 'light' ? '#f1f2f5' : '#0b0c11';
+        if (document.body) document.body.style.backgroundColor = theme === 'light' ? '#f1f2f5' : '#0b0c11';
+        const metaTheme = document.querySelector('meta[name="theme-color"]');
+        if (metaTheme) metaTheme.setAttribute('content', theme === 'light' ? '#f1f2f5' : '#0b0c11');
     }, [theme]);
 
     // 统一键盘快捷键（capture 阶段；处理成功一律 stopImmediatePropagation，杜绝与 Folia 原桥或其他监听双触发）
@@ -282,6 +317,8 @@ export const PickUpShell: React.FC = () => {
                         {route.name === 'playlist' && <PlaylistPage key={route.pid} pid={route.pid} />}
                         {route.name === 'library' && <LibraryPage />}
                         {route.name === 'search' && <SearchPage key={`${route.kw}-${route.tab || 'song'}`} kw={route.kw} tab={route.tab || 'song'} />}
+                        {route.name === 'artist' && <ArtistPage key={`${route.nameStr}-${route.platform || ''}-${route.album || ''}`} nameStr={route.nameStr} platform={route.platform} album={route.album} />}
+                        {route.name === 'albumFilter' && <AlbumFilterPage key={`${route.title}-${route.albumId || ''}-${route.platform || ''}`} title={route.title} albumId={route.albumId} platform={route.platform} />}
                     </main>
                 </div>
             </div>

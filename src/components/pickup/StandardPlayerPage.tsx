@@ -48,6 +48,11 @@ export const StandardPlayerPage: React.FC<Props> = ({ lines, activeLineIndex }) 
     const selectQuality = usePickUpStore(s => s.selectQuality);
     const openImmersive = usePickUpStore(s => s.openImmersive);
     const setQueueOpen = usePickUpStore(s => s.setQueueOpen);
+    const lyricOffsetMs = usePickUpStore(s => s.lyricOffsetMs);
+    const adjustLyricOffset = usePickUpStore(s => s.adjustLyricOffset);
+    const resetLyricOffset = usePickUpStore(s => s.resetLyricOffset);
+    const openArtist = usePickUpStore(s => s.openArtist);
+    const openAlbumFromSong = usePickUpStore(s => s.openAlbumFromSong);
     const lyricTimeMotion = getPickupAudioEngine().lyricTime;
     // 逐词高亮进度直接读真实 <audio> MotionValue（避免 React 200ms 粒度跳变）
     const [lyricNow, setLyricNow] = useState(() => lyricTimeMotion.get());
@@ -112,20 +117,40 @@ export const StandardPlayerPage: React.FC<Props> = ({ lines, activeLineIndex }) 
     }, [qualityMenuOpen]);
     const userUntilRef = useRef<number>(0);
     const [showBackCurrent, setShowBackCurrent] = useState(false);
+    // 滚轮浏览偏移（px）：保持 overflow:hidden 与 transform 架构，滚轮时累加 manualOffset，2.6s 无操作或点「回到当前行」归零
+    const manualOffsetRef = useRef<number>(0);
+    const wheelResumeTimerRef = useRef<number>(0);
 
     const pal = COVER_PALETTES[song.cover % 12];
     const ratio = durationSec > 0 ? Math.min(1, Math.max(0, positionSec / durationSec)) : 0;
     const loopIcon = loopMode === 'one' ? 'repeat-one' : 'repeat';
 
-    // 歌词行轨道位移（translate3d，不重建 innerHTML）
-    const centerTrack = () => {
+    const baseTyPx = (): number => {
         const vp = viewportRef.current;
         const track = trackRef.current;
-        if (!vp || !track || activeLineIndex < 0) return;
-        const el = track.children[activeLineIndex] as HTMLElement | undefined;
-        if (!el) return;
-        const ty = Math.round(vp.clientHeight / 2 - (el.offsetTop + el.offsetHeight / 2));
-        track.style.transform = `translate3d(0, ${ty}px, 0)`;
+        if (!vp || !track) return 0;
+        const activeIdx = activeLineIndex >= 0 ? activeLineIndex : 0;
+        const el = track.children[activeIdx] as HTMLElement | undefined;
+        if (!el) return Math.round(vp.clientHeight / 2);
+        return Math.round(vp.clientHeight / 2 - (el.offsetTop + el.offsetHeight / 2));
+    };
+
+    const applyTrackOffset = (manualPx: number) => {
+        const vp = viewportRef.current;
+        const track = trackRef.current;
+        if (!vp || !track) return;
+        const base = baseTyPx();
+        const maxTy = Math.round(vp.clientHeight * 0.62);
+        const minTy = Math.min(maxTy - 120, vp.clientHeight - track.scrollHeight - Math.round(vp.clientHeight * 0.2));
+        const totalTy = Math.max(minTy, Math.min(maxTy, base + manualPx));
+        track.style.transform = `translate3d(0, ${Math.round(totalTy)}px, 0)`;
+        vp.setAttribute('data-pk-manual-offset', String(Math.round(totalTy - base)));
+    };
+
+    // 歌词行轨道位移（translate3d，不重建 innerHTML）
+    const centerTrack = () => {
+        manualOffsetRef.current = 0;
+        applyTrackOffset(0);
     };
 
     useEffect(() => {
@@ -149,15 +174,62 @@ export const StandardPlayerPage: React.FC<Props> = ({ lines, activeLineIndex }) 
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [open]);
 
-    const handleWheel = () => {
+    // 原生 wheel 监听（passive:false）：preventDefault 阻止滚轮冒泡带动背后页面，只平移歌词轨道
+    useEffect(() => {
+        if (!open) return;
+        const vp = viewportRef.current;
+        if (!vp) return;
+        const onWheelNative = (e: WheelEvent) => {
+            e.preventDefault();
+            e.stopPropagation();
+            userUntilRef.current = Date.now() + 2600;
+            setShowBackCurrent(true);
+            const dy = Math.max(-120, Math.min(120, e.deltaY));
+            manualOffsetRef.current -= dy;
+            applyTrackOffset(manualOffsetRef.current);
+            window.clearTimeout(wheelResumeTimerRef.current);
+            wheelResumeTimerRef.current = window.setTimeout(() => {
+                if (Date.now() >= userUntilRef.current - 20) resumeFollow();
+            }, 2650);
+        };
+        vp.addEventListener('wheel', onWheelNative, { passive: false });
+        return () => {
+            vp.removeEventListener('wheel', onWheelNative);
+            window.clearTimeout(wheelResumeTimerRef.current);
+        };
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [open, activeLineIndex, lines.length]);
+
+    const touchStartYRef = useRef<number | null>(null);
+    const handleTouchStart = (e: React.TouchEvent<HTMLDivElement>) => {
+        touchStartYRef.current = e.touches[0]?.clientY ?? null;
+    };
+    const handleTouchMove = (e: React.TouchEvent<HTMLDivElement>) => {
+        if (touchStartYRef.current === null) return;
+        const y = e.touches[0]?.clientY ?? touchStartYRef.current;
+        const dy = touchStartYRef.current - y;
+        touchStartYRef.current = y;
         userUntilRef.current = Date.now() + 2600;
         setShowBackCurrent(true);
+        manualOffsetRef.current += dy;
+        applyTrackOffset(manualOffsetRef.current);
+        window.clearTimeout(wheelResumeTimerRef.current);
+        wheelResumeTimerRef.current = window.setTimeout(() => {
+            if (Date.now() >= userUntilRef.current - 20) resumeFollow();
+        }, 2650);
     };
 
     const resumeFollow = () => {
         userUntilRef.current = 0;
+        window.clearTimeout(wheelResumeTimerRef.current);
         setShowBackCurrent(false);
         centerTrack();
+    };
+
+    const handleLyricLineClick = (l: Line) => {
+        resumeFollow();
+        // 行时间戳在原始歌词轴上；偏移后 lyricTime = audio - offset，故音频跳到 startTime + offsetSec 才落在该行起点
+        seekTo(getPickupAudioEngine().audioSeekTargetForLyricTime(l.startTime));
     };
 
     const seekFromProgress = (e: React.MouseEvent<HTMLDivElement>) => {
@@ -228,11 +300,46 @@ export const StandardPlayerPage: React.FC<Props> = ({ lines, activeLineIndex }) 
                         </div>
                     </div>
                     <div className="pk-p-song-title">{song.title}</div>
-                    <div className="pk-p-song-sub">{song.artist}{song.album ? ` · ${song.album}` : ''} <TagBadge tag={song.tag} /></div>
-                    {song.playSrc && song.playSrc !== song.originSrc ? (
-                        <div className="pk-p-src-note" data-pk-play-via={playVia || 'free'}><i className="pk-src-dot" />已切换来源：{PLATFORMS[song.playSrc]?.name || song.playSrc}{playVia && playVia !== 'account' ? ` · ${viaLabel(playVia)}` : ''}{playKbps > 0 ? ` · ${Math.round(playKbps)}kbps` : ''}</div>
-                    ) : (isLoadingTrack || !song.uid.startsWith('empty:')) && (
-                        <div className="pk-p-src-note" data-pk-play-via={playVia || ''}><i className="pk-src-dot" />{isLoadingTrack ? '正在解析音源与歌词…' : `播放来源：${PLATFORMS[song.playSrc || song.originSrc]?.name || ''}${playVia && playVia !== 'account' ? ` · ${viaLabel(playVia)}` : ''}${playKbps > 0 ? ` · ${Math.round(playKbps)}kbps` : ''}`}</div>
+                    <div className="pk-p-song-sub" data-pk-song-sub="true">
+                        <span className="pk-p-artist-links" data-pk-artist-links="true">
+                            {String(song.artist || '').split('/').map(s => s.trim()).filter(Boolean).slice(0, 3).map((a, ai, arr) => (
+                                <React.Fragment key={`${a}-${ai}`}>
+                                    {ai > 0 && <span className="pk-p-dot"> / </span>}
+                                    <button
+                                        type="button"
+                                        className="pk-p-link"
+                                        title={`查看歌手「${a}」（${PLATFORMS[song.originSrc]?.short || ''}）的歌`}
+                                        data-pk-open-artist={a}
+                                        data-pk-artist-platform={song.originSrc}
+                                        onClick={() => openArtist(a, song.originSrc)}
+                                    >{a}</button>
+                                    {ai === arr.length - 1 && null}
+                                </React.Fragment>
+                            ))}
+                            {!song.artist && <span>{song.artist}</span>}
+                        </span>
+                        {song.album ? (
+                            <>
+                                <span className="pk-p-dot"> · </span>
+                                <button
+                                    type="button"
+                                    className="pk-p-link"
+                                    title={`查看专辑「${song.album}」`}
+                                    data-pk-open-album={song.album}
+                                    data-pk-album-id={song.albumId || ''}
+                                    onClick={() => openAlbumFromSong(song)}
+                                >{song.album}</button>
+                            </>
+                        ) : null}
+                        {' '}<TagBadge tag={song.tag} />
+                    </div>
+                    {(isLoadingTrack || !song.uid.startsWith('empty:')) && (
+                        <div className="pk-p-src-note" data-pk-play-via={playVia || 'free'}>
+                            <i className="pk-src-dot" />
+                            {isLoadingTrack
+                                ? '正在解析音源与歌词…'
+                                : `来源：${viaLabel(playVia || 'free')}${playVia && playVia !== 'account' ? '' : ` · ${PLATFORMS[song.playSrc || song.originSrc]?.name || ''}`}${playKbps > 0 ? ` · ${Math.round(playKbps)}kbps` : ''}`}
+                        </div>
                     )}
                     <div className="pk-p-action-row">
                         {song.id > 0 && <HeartButton id={song.id} size={20} />}
@@ -280,13 +387,21 @@ export const StandardPlayerPage: React.FC<Props> = ({ lines, activeLineIndex }) 
                             </div>
                         )}
                     </div>
-                    <div className="pk-p-hint">点击歌词跳转 · 滚轮浏览后可一键回到当前行</div>
+                    <div className="pk-offset-bar" data-pk-lyric-offset-control="player" role="group" aria-label="歌词时间偏移">
+                        <span className="pk-offset-label">歌词偏移</span>
+                        <button type="button" className="pk-offset-btn" onClick={() => adjustLyricOffset(-100)} title="歌词提前 0.1s（正向歌词更晚出现）" aria-label="歌词提前 0.1 秒" data-pk-offset-action="minus">−0.1s</button>
+                        <span className="pk-offset-val pk-num" data-pk-offset-value="true">{formatOffsetSec(lyricOffsetMs)}</span>
+                        <button type="button" className="pk-offset-btn" onClick={() => adjustLyricOffset(100)} title="歌词延后 0.1s" aria-label="歌词延后 0.1 秒" data-pk-offset-action="plus">+0.1s</button>
+                        <button type="button" className="pk-offset-btn pk-offset-reset" onClick={resetLyricOffset} title="一键归零" data-pk-offset-action="reset">归零</button>
+                    </div>
+                    <div className="pk-p-hint">点击歌词跳转 · 滚轮上下滑动浏览后可一键回到当前行</div>
                 </div>
 
                 <div
                     ref={viewportRef}
                     className="pk-p-lyrics-viewport"
-                    onWheel={handleWheel}
+                    onTouchStart={handleTouchStart}
+                    onTouchMove={handleTouchMove}
                     data-pk-lyrics-viewport="true"
                 >
                     <div ref={trackRef} className="pk-p-lyrics-track" data-pk-lyric-status={lyricStatus}>
@@ -302,11 +417,11 @@ export const StandardPlayerPage: React.FC<Props> = ({ lines, activeLineIndex }) 
                                 <div
                                     key={`${i}-${l.startTime}`}
                                     className={`pk-lyric-line ${active ? 'active' : ''} ${near ? 'near' : ''}`}
+                                    data-pk-line-index={i}
+                                    data-pk-line-start={l.startTime.toFixed(3)}
+                                    {...(active ? { 'data-pk-active-line-index': activeLineIndex, 'data-pk-lyric-now': lyricNow.toFixed(3) } : {})}
                                     style={active ? { fontSize: 26, transform: 'scale(1.02)', padding: '18px 12px', color: 'var(--lyric-hi)' } : undefined}
-                                    onClick={() => {
-                                        userUntilRef.current = 0;
-                                        seekTo(l.startTime);
-                                    }}
+                                    onClick={() => handleLyricLineClick(l)}
                                 >
                                     {l.words.map((w, wi) => {
                                         const prev = wi > 0 ? l.words[wi - 1].text : '';
@@ -375,10 +490,14 @@ export const StandardPlayerPage: React.FC<Props> = ({ lines, activeLineIndex }) 
     );
 };
 
-/** 如实标注实际取流通道（界面不出现内部技术源名）。 */
-function viaLabel(via: string): string {
-    if (via === 'aggregate') return '免费通道 · 聚合';
-    if (via === 'lx') return '免费通道 · 洛雪';
-    if (via === 'free') return '免费通道';
-    return '账号取流';
+/** 统一界面源标注：aggregate / lx / free 一律显示「聚合通道」，账号取流如实显示「账号取流」。 */
+export function viaLabel(via: string): string {
+    if (via === 'account') return '账号取流';
+    return '聚合通道';
+}
+
+export function formatOffsetSec(ms: number): string {
+    const s = Math.round(ms) / 1000;
+    const fixed = Math.abs(s) < 0.05 ? (0).toFixed(1) : s.toFixed(1);
+    return `${s > 0.05 ? '+' : ''}${fixed}s`;
 }

@@ -43,6 +43,8 @@ class PickupAudioEngine {
     private lastStoreSyncAt = 0;
     private expectPlay = false;
     private disposed = false;
+    /** 歌词时间轴偏移（秒）：正数 = 歌词更晚出现（lyricTime = 音频时钟 - offsetSec）。 */
+    private lyricOffsetSec = 0;
 
     constructor() {
         this.el = document.createElement('audio');
@@ -106,6 +108,23 @@ class PickupAudioEngine {
 
     getCurrentTime(): number {
         return Number.isFinite(this.el.currentTime) ? this.el.currentTime : 0;
+    }
+
+    /** 设置歌词偏移（毫秒）：只平移歌词时钟 lyricTime，绝不改音频时钟/进度条/seek 范围。 */
+    setLyricOffsetMs(ms: number): void {
+        this.lyricOffsetSec = Number.isFinite(ms) ? ms / 1000 : 0;
+        // 暂停时 RAF 不刷新 lyricTime，立即同步一次保证暂停调节也实时生效
+        this.lyricTime.set(this.getLyricTime());
+    }
+
+    /** 当前已平移的歌词时钟秒数（逐词高亮与逐句命中共用同一时钟）。 */
+    getLyricTime(): number {
+        return this.getCurrentTime() - this.lyricOffsetSec;
+    }
+
+    /** 点击原始歌词行时间戳 S 时，换算回应跳转的音频时钟秒数（使 lyricTime = S）。 */
+    audioSeekTargetForLyricTime(lyricTimeSec: number): number {
+        return lyricTimeSec + this.lyricOffsetSec;
     }
 
     getDuration(): number {
@@ -174,7 +193,7 @@ class PickupAudioEngine {
             this.el.currentTime = target;
         } catch { /* ignore */ }
         this.playTime.set(target);
-        this.lyricTime.set(target);
+        this.lyricTime.set(this.getLyricTime());
         this.handlers.onTimeUpdate?.(target, dur);
     }
 
@@ -195,7 +214,7 @@ class PickupAudioEngine {
             if (dur > 0) this.handlers.onLoadedMetadata?.(dur);
             const t = this.getCurrentTime();
             this.playTime.set(t);
-            this.lyricTime.set(t);
+            this.lyricTime.set(this.getLyricTime());
         });
         this.el.addEventListener('canplay', () => {
             if (this.expectPlay && this.el.paused) {
@@ -205,7 +224,7 @@ class PickupAudioEngine {
         this.el.addEventListener('seeked', () => {
             const t = this.getCurrentTime();
             this.playTime.set(t);
-            this.lyricTime.set(t);
+            this.lyricTime.set(this.getLyricTime());
         });
         this.el.addEventListener('ended', () => {
             if (!this.el.loop) {
@@ -239,7 +258,7 @@ class PickupAudioEngine {
             if (playing) {
                 const t = this.getCurrentTime();
                 this.playTime.set(t);
-                this.lyricTime.set(t);
+                this.lyricTime.set(this.getLyricTime());
             }
             if (playing && this.analyser && this.freqData) {
                 this.analyser.getByteFrequencyData(this.freqData);

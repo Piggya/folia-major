@@ -9,9 +9,11 @@ export type PickUpRoute =
     | { name: 'charts' }
     | { name: 'playlist'; pid: string }
     | { name: 'library'; focusLiked?: boolean }
-    | { name: 'search'; kw: string; tab?: SearchTab };
+    | { name: 'search'; kw: string; tab?: SearchTab }
+    | { name: 'artist'; nameStr: string; platform?: PlatformId | ''; album?: string }
+    | { name: 'albumFilter'; title: string; albumId?: string; platform?: PlatformId | '' };
 
-export type SearchTab = 'song' | 'playlist' | 'album';
+export type SearchTab = 'song' | 'playlist' | 'album' | 'artist';
 
 export type SongTag = 'vip' | 'try' | '';
 
@@ -112,6 +114,8 @@ export interface PickUpLibraryData {
     likedSongs: PickUpSong[];
     dailySongs?: PickUpSong[];
     expired?: boolean;
+    authCode?: string;
+    authMessage?: string;
 }
 
 export interface QrSessionState {

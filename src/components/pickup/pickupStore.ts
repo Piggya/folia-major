@@ -31,7 +31,7 @@ import {
     PLATFORMS,
     fallbackPlaylistMeta,
 } from './pickupMockData';
-import { pickupDataService, getLocalLoggedPlatforms, type ProfileInfo } from './pickupDataService';
+import { pickupDataService, getLocalLoggedPlatforms, PickupSessionError, type ProfileInfo } from './pickupDataService';
 import { getPickupAudioEngine } from './pickupAudioEngine';
 
 export type PickupThemeMode = 'dark' | 'light';
@@ -53,7 +53,17 @@ export const STORAGE_KEYS = {
     lyricFontStyle: 'pickup_lyric_font_style',
     classicTuning: 'pickup_classic_tuning',
     qualityPref: 'pickup_quality_pref',
+    lyricOffsetMs: 'pickup_lyric_offset_ms',
 } as const;
+
+/** 歌词时间偏移：范围 ±5000ms，步进 100ms；正数 = 歌词更晚出现（与上游 Folia 语义一致）。 */
+export const LYRIC_OFFSET_LIMIT_MS = 5000;
+export const LYRIC_OFFSET_STEP_MS = 100;
+const readLyricOffsetMs = (): number => {
+    const n = Number(safeGet(STORAGE_KEYS.lyricOffsetMs) || 0);
+    if (!Number.isFinite(n)) return 0;
+    return Math.min(LYRIC_OFFSET_LIMIT_MS, Math.max(-LYRIC_OFFSET_LIMIT_MS, Math.round(n / LYRIC_OFFSET_STEP_MS) * LYRIC_OFFSET_STEP_MS));
+};
 
 const QUALITY_LABELS: Record<QualityId, string> = { standard: '标准', high: '高', lossless: '无损' };
 const QUALITY_ORDER: QualityId[] = ['standard', 'high', 'lossless'];
@@ -74,7 +84,7 @@ const readLyricAlign = (): LyricAlign => {
 };
 const readLyricFontScale = (): number => {
     const n = parseFloat(safeGet(STORAGE_KEYS.lyricFontScale) || '');
-    return Number.isFinite(n) ? Math.min(1.4, Math.max(0.85, n)) : 1;
+    return Number.isFinite(n) ? Math.min(1.3, Math.max(0.85, n)) : 1;
 };
 const readLyricFontStyle = (): 'sans' | 'serif' | 'mono' => {
     const v = safeGet(STORAGE_KEYS.lyricFontStyle);
@@ -128,15 +138,66 @@ const writeActiveProviderLocal = (p: PlatformId | '') => {
     } catch { /* ignore */ }
 };
 
-const initialRoute = (): PickUpRoute => {
+const validPlatParam = (v: string | null): PlatformId | '' =>
+    (v === 'netease' || v === 'qq' || v === 'kugou' || v === 'bodian') ? v : '';
+
+export const initialRoute = (): PickUpRoute => {
     const params = new URLSearchParams(window.location.search);
     const page = params.get('page');
     if (page === 'playlist') return { name: 'playlist', pid: params.get('pid') || '' };
-    if (page === 'search') return { name: 'search', kw: params.get('kw') || '周杰伦', tab: 'song' };
+    if (page === 'search') {
+        const t = params.get('tab');
+        const tab: SearchTab = t === 'playlist' || t === 'album' || t === 'artist' ? t : 'song';
+        return { name: 'search', kw: params.get('kw') || '周杰伦', tab };
+    }
     if (page === 'explore') return { name: 'explore', cat: params.get('cat') || '推荐' };
     if (page === 'charts') return { name: 'charts' };
-    if (page === 'library') return { name: 'library' };
+    if (page === 'library') return params.get('liked') === '1' ? { name: 'library', focusLiked: true } : { name: 'library' };
+    if (page === 'artist') {
+        return {
+            name: 'artist',
+            nameStr: params.get('name') || '',
+            platform: validPlatParam(params.get('platform')),
+            album: params.get('album') || undefined,
+        };
+    }
+    if (page === 'album') {
+        return {
+            name: 'albumFilter',
+            title: params.get('title') || '',
+            albumId: params.get('albumId') || undefined,
+            platform: validPlatParam(params.get('platform')) || undefined,
+        };
+    }
     return { name: 'home' };
+};
+
+/** 把当前路由写进 URL（replace/push），刷新或分享链接可精确还原页面与「我喜欢的音乐」焦点。 */
+const writeRouteUrl = (r: PickUpRoute, mode: 'push' | 'replace'): void => {
+    try {
+        const url = new URL(window.location.href);
+        const params = url.searchParams;
+        ['page', 'pid', 'kw', 'tab', 'cat', 'liked', 'name', 'platform', 'album', 'title', 'albumId'].forEach((k) => params.delete(k));
+        if (r.name === 'playlist' && r.pid) { params.set('page', 'playlist'); params.set('pid', r.pid); }
+        else if (r.name === 'search' && r.kw) { params.set('page', 'search'); params.set('kw', r.kw); params.set('tab', r.tab || 'song'); }
+        else if (r.name === 'explore') { params.set('page', 'explore'); if (r.cat) params.set('cat', r.cat); }
+        else if (r.name === 'charts') { params.set('page', 'charts'); }
+        else if (r.name === 'library') { params.set('page', 'library'); if (r.focusLiked) params.set('liked', '1'); }
+        else if (r.name === 'artist' && r.nameStr) {
+            params.set('page', 'artist');
+            params.set('name', r.nameStr);
+            if (r.platform) params.set('platform', r.platform);
+            if (r.album) params.set('album', r.album);
+        } else if (r.name === 'albumFilter' && r.title) {
+            params.set('page', 'album');
+            params.set('title', r.title);
+            if (r.albumId) params.set('albumId', r.albumId);
+            if (r.platform) params.set('platform', r.platform);
+        }
+        url.search = params.toString();
+        if (mode === 'push') window.history.pushState(null, '', url.toString());
+        else window.history.replaceState(null, '', url.toString());
+    } catch { /* ignore history restrictions */ }
 };
 
 const shouldAutoOpenLogin = (): boolean => {
@@ -233,7 +294,10 @@ export interface PickUpStoreState {
     playlistError: string;
     libraryData: (PickUpLibraryData & { profile: ProfileInfo | null }) | null;
     libraryLoading: boolean;
-    /** 我喜欢的音乐锚点：每次点击侧栏「我喜欢的音乐」自增，驱动 LibraryPage 滚动并高亮该区块 */
+    /** 波点等平台账号歌单同步失败/会话失效原因（不再被吞成「空歌单」） */
+    libraryError: string;
+    libraryErrorCode: string;
+    /** 我喜欢的音乐锚点：每次点击侧栏「我喜欢的音乐」自增，驱动 LibraryPage 容器内高亮提示 */
     likedFocusSeq: number;
     /** 歌单卡「直接播放」状态：正在取详情的 pid 与错误提示 */
     playlistPlayPending: string;
@@ -242,6 +306,8 @@ export interface PickUpStoreState {
     lyricAlign: LyricAlign;
     lyricFontScale: number;
     lyricFontStyle: 'sans' | 'serif' | 'mono';
+    /** 歌词时间轴偏移（毫秒，正数 = 歌词更晚出现；只平移歌词时钟，不动音频时钟与行时间戳） */
+    lyricOffsetMs: number;
     classicWordRotation: boolean;
     classicWordSpacing: number;
     classicBreathing: number;
@@ -310,6 +376,12 @@ export interface PickUpStoreState {
     setLyricAlign: (a: LyricAlign) => void;
     setLyricFontScale: (v: number) => void;
     setLyricFontStyle: (s: 'sans' | 'serif' | 'mono') => void;
+    adjustLyricOffset: (deltaMs: number) => void;
+    setLyricOffsetMs: (ms: number) => void;
+    resetLyricOffset: () => void;
+    openArtist: (name: string, platform?: PlatformId | '', album?: string) => void;
+    openAlbumFromSong: (song: PickUpSong) => void;
+    handlePopState: () => void;
     setClassicTuning: (patch: { enableWordRotation?: boolean; wordSpacing?: number; breathingFloatMultiplier?: number; useLegacyLayout?: boolean; avoidOverlap?: boolean }) => void;
     resetClassicTuning: () => void;
 
@@ -336,6 +408,7 @@ export interface PickUpStoreState {
 let toastSeq = 1;
 let playTokenSeq = 0;
 let searchTokenSeq = 0;
+let libraryTokenSeq = 0;
 let homeTokenSeq = 0;
 let engineBound = false;
 let qrTimer: number | null = null;
@@ -436,6 +509,9 @@ export const usePickUpStore = create<PickUpStoreState>((set, get) => {
                         set({ loginOpen: false, loginStep: 1, loginPreferred: null, qrStatus: 'waiting' });
                         get().pushToast(`已登录 ${PLATFORMS[platform].name}（凭据仅保存在本机浏览器）`);
                     }
+                    // 扫码成功后重拉该平台歌单（会话失效重扫场景立即自愈）
+                    void get().loadLibrary();
+                    if (get().platform === platform) void get().loadHome(true);
                 }
             } catch {
                 // 单次轮询网络失败不中断状态机，等待下一轮
@@ -464,7 +540,7 @@ const backfillLyricAsync = async (song: PickUpSong, token: number, lyricRef: Pic
             if (token === playTokenSeq) set({ lyricStatus: get().lyricData ? get().lyricStatus : 'empty' });
             return;
         }
-        const curT = getPickupAudioEngine().getCurrentTime();
+        const curT = getPickupAudioEngine().getLyricTime();
         const lines = lyricData.lines || [];
         let idx = -1;
         for (let i = 0; i < lines.length; i++) { if (lines[i].startTime <= curT) idx = i; else break; }
@@ -645,12 +721,15 @@ const doResolveAndPlay = async (song: PickUpSong, token: number, startPosSec = 0
         playlistError: '',
         libraryData: null,
         libraryLoading: false,
+        libraryError: '',
+        libraryErrorCode: '',
         likedFocusSeq: 0,
         playlistPlayPending: '',
         playlistPlayError: '',
         lyricAlign: readLyricAlign(),
         lyricFontScale: readLyricFontScale(),
         lyricFontStyle: readLyricFontStyle(),
+        lyricOffsetMs: readLyricOffsetMs(),
         classicWordRotation: readClassicTuningLocal().enableWordRotation,
         classicWordSpacing: readClassicTuningLocal().wordSpacing,
         classicBreathing: readClassicTuningLocal().breathingFloatMultiplier,
@@ -676,9 +755,12 @@ const doResolveAndPlay = async (song: PickUpSong, token: number, startPosSec = 0
         navigate: (r) => {
             const s = get();
             set({ route: r, history: [...s.history.slice(-19), s.route] });
+            writeRouteUrl(r, 'push');
             if (r.name === 'search') {
                 set({ searchInput: r.kw });
                 void get().runSearch(r.kw, r.tab || 'song');
+            } else if (r.name === 'artist' || r.name === 'albumFilter') {
+                set({ libraryError: '' });
             } else if (r.name === 'explore') {
                 set({ exploreCat: r.cat || '推荐' });
                 void get().loadExplore();
@@ -692,15 +774,27 @@ const doResolveAndPlay = async (song: PickUpSong, token: number, startPosSec = 0
                 if (!s.homeData || s.homeData.source !== (s.platform || 'netease')) void get().loadHome();
             }
         },
+        handlePopState: () => {
+            const r = initialRoute();
+            set({ route: r });
+            if (r.name === 'search') { set({ searchInput: r.kw }); void get().runSearch(r.kw, r.tab || 'song'); }
+            else if (r.name === 'playlist') void get().loadPlaylistDetail(r.pid);
+            else if (r.name === 'library') void get().loadLibrary();
+            else if (r.name === 'explore') void get().loadExplore();
+            else if (r.name === 'charts') void get().loadCharts();
+        },
         goBack: () => {
             const h = get().history;
             if (!h.length) {
                 set({ route: { name: 'home' } });
+                writeRouteUrl({ name: 'home' }, 'replace');
                 return;
             }
             const prev = h[h.length - 1];
             set({ route: prev, history: h.slice(0, -1) });
+            writeRouteUrl(prev, 'replace');
             if (prev.name === 'playlist') void get().loadPlaylistDetail(prev.pid);
+            else if (prev.name === 'library') void get().loadLibrary();
         },
         setSearchInput: (s) => set({ searchInput: s }),
         setExploreCat: (cat) => {
@@ -712,17 +806,44 @@ const doResolveAndPlay = async (song: PickUpSong, token: number, startPosSec = 0
             const word = (typeof kw === 'string' ? kw : s.searchInput).trim();
             if (!word) return;
             const effTab = tab || (s.route.name === 'search' ? (s.route.tab || 'song') : 'song');
-            set({ searchInput: word, route: { name: 'search', kw: word, tab: effTab } });
+            const r: PickUpRoute = { name: 'search', kw: word, tab: effTab };
+            set({ searchInput: word, route: r });
+            writeRouteUrl(r, 'push');
             void get().runSearch(word, effTab);
         },
         openPlaylist: (pid) => get().navigate({ name: 'playlist', pid }),
         openLibraryLiked: () => {
-            // 修复：此前 navigate({name:'library'}) 在已在 library 页时不会重新渲染/滚动，点击「我喜欢的音乐」看起来毫无反应。
-            // 现在统一：1) 记录历史；2) 切到 library 并带 focusLiked；3) likedFocusSeq 自增，由 LibraryPage 滚到「我喜欢的音乐」区块并短暂高亮。
+            // 「我喜欢的音乐」进入专用 focusLiked 视图（只渲染我喜欢区块、不整页滚动、scrollTop=0），URL 写 ?page=library&liked=1 刷新可还原
             const s = get();
-            const history = s.route.name === 'library' ? s.history : [...s.history.slice(-19), s.route];
-            set({ route: { name: 'library', focusLiked: true }, history, likedFocusSeq: s.likedFocusSeq + 1 });
+            const r: PickUpRoute = { name: 'library', focusLiked: true };
+            const history = s.route.name === 'library' && s.route.focusLiked ? s.history : [...s.history.slice(-19), s.route];
+            set({ route: r, history, likedFocusSeq: s.likedFocusSeq + 1 });
+            writeRouteUrl(r, 'push');
             if (s.platform) void get().loadLibrary();
+        },
+        openArtist: (name, platform, album) => {
+            const cleanName = String(name || '').trim();
+            if (!cleanName) return;
+            get().navigate({ name: 'artist', nameStr: cleanName, platform: platform || '', album: album || undefined });
+        },
+        openAlbumFromSong: (song) => {
+            const title = String(song?.album || '').trim();
+            if (!title) return;
+            const platform: PlatformId | '' = song.originSrc === 'qq' || song.originSrc === 'netease' ? song.originSrc : (song.playSrc || '');
+            // 专辑有可用 albumId（网易/QQ，后端 playlist?id=al-ne:... / al-qq:... 支持详情）→ 直接跳已有详情页；
+            // 无可用 albumId（酷狗/波点等）→ 跳按专辑筛选的聚合歌曲列表页
+            let albumId = '';
+            if (song.albumId) {
+                const raw = String(song.albumId);
+                if (/^al-(ne|qq):/.test(raw)) albumId = raw;
+                else if (platform === 'netease' && /^\d+$/.test(raw)) albumId = `al-ne:${raw}`;
+                else if (platform === 'qq' && /^[a-zA-Z0-9]+$/.test(raw) && !/^\d+$/.test(raw)) albumId = `al-qq:${raw}`;
+            }
+            if (albumId) {
+                get().navigate({ name: 'playlist', pid: albumId });
+            } else {
+                get().navigate({ name: 'albumFilter', title, platform: platform || undefined });
+            }
         },
 
         shouldAutoLoginLater,
@@ -952,27 +1073,55 @@ const doResolveAndPlay = async (song: PickUpSong, token: number, startPosSec = 0
         },
         loadLibrary: async () => {
             const p = get().platform;
+            const seq = ++libraryTokenSeq;
             if (!p || (!get().verifiedPlatforms.includes(p) && !get().loggedPlatforms.includes(p))) {
-                set({ libraryData: null, libraryLoading: false });
+                set({ libraryData: null, libraryLoading: false, libraryError: '', libraryErrorCode: '' });
                 return;
             }
-            set({ libraryLoading: true });
+            set({ libraryLoading: true, libraryError: '', libraryErrorCode: '' });
             try {
                 const d = await pickupDataService.getLibrary(p);
+                if (seq !== libraryTokenSeq) return;
                 set({ libraryData: { ...d, profile: d.profile as ProfileInfo | null }, libraryLoading: false });
                 if (d.profile) {
                     set((s) => ({ profiles: { ...s.profiles, [p]: d.profile as ProfileInfo } }));
                 }
                 if (d.expired) {
-                    // 凭据失效：只从 verified 移除，不直接弹窗骚扰
+                    // 凭据失效：从 verified 移除；波点额外提示登录已失效并引导重新扫码
                     set((s) => ({
                         verifiedPlatforms: s.verifiedPlatforms.filter((x) => x !== p),
                         platform: s.platform === p ? '' : s.platform,
+                        libraryError: p === 'bodian' ? '波点登录已失效，请重新扫码' : '',
+                        libraryErrorCode: p === 'bodian' ? 'session-expired' : '',
                     }));
                     writeActiveProviderLocal(get().platform);
+                    if (p === 'bodian') {
+                        get().pushToast('波点登录已失效，请重新扫码');
+                        get().openLogin('bodian');
+                    }
                 }
-            } catch {
-                set({ libraryLoading: false });
+            } catch (e) {
+                if (seq !== libraryTokenSeq) return;
+                if (e instanceof PickupSessionError) {
+                    // 会话失效（-101 等）：不再吞成空歌单，保留原因展示，并从已验证列表移除、弹扫码窗引导重扫
+                    set((s) => ({
+                        libraryLoading: false,
+                        libraryData: null,
+                        libraryError: e.code === 'session-expired' ? '登录已失效，请重新扫码' : e.message,
+                        libraryErrorCode: e.code,
+                        verifiedPlatforms: s.verifiedPlatforms.filter((x) => x !== e.platform),
+                        platform: s.platform === e.platform ? '' : s.platform,
+                    }));
+                    writeActiveProviderLocal(get().platform);
+                    get().pushToast(e.code === 'session-expired' ? '波点登录已失效，请重新扫码' : e.message);
+                    if (!get().loginOpen) {
+                        get().openLogin(e.platform);
+                        if (e.platform) get().choosePlatformForQr(e.platform);
+                    }
+                } else {
+                    const msg = e instanceof Error ? e.message : '我的歌单加载失败';
+                    set({ libraryLoading: false, libraryError: msg, libraryErrorCode: 'upstream-error' });
+                }
             }
         },
         runSearch: async (kw, tab) => {
@@ -981,7 +1130,8 @@ const doResolveAndPlay = async (song: PickUpSong, token: number, startPosSec = 0
             const seq = ++searchTokenSeq;
             set({ searchLoading: true, searchError: '' });
             try {
-                if (tab === 'song') {
+                if (tab === 'song' || tab === 'artist') {
+                    // 歌手搜索：上游契约只有 keyword（无 artist 维度），按报告方案用聚合搜索结果归一聚合出歌手候选（含平台徽章消歧）
                     const r = await pickupDataService.searchSongs(word);
                     if (seq !== searchTokenSeq) return;
                     set({ searchResult: { kw: word, tab, songs: r.items, playlists: [], albums: [], platforms: r.platforms }, searchLoading: false });
@@ -1146,7 +1296,7 @@ const doResolveAndPlay = async (song: PickUpSong, token: number, startPosSec = 0
             set({ lyricAlign: a });
         },
         setLyricFontScale: (v) => {
-            const next = Math.min(1.4, Math.max(0.85, Math.round(v * 100) / 100));
+            const next = Math.min(1.3, Math.max(0.85, Math.round(v * 100) / 100));
             safeSet(STORAGE_KEYS.lyricFontScale, String(next));
             set({ lyricFontScale: next });
         },
@@ -1154,6 +1304,16 @@ const doResolveAndPlay = async (song: PickUpSong, token: number, startPosSec = 0
             safeSet(STORAGE_KEYS.lyricFontStyle, st);
             set({ lyricFontStyle: st });
         },
+        setLyricOffsetMs: (ms) => {
+            const clamped = Math.min(LYRIC_OFFSET_LIMIT_MS, Math.max(-LYRIC_OFFSET_LIMIT_MS, Math.round(ms / LYRIC_OFFSET_STEP_MS) * LYRIC_OFFSET_STEP_MS));
+            safeSet(STORAGE_KEYS.lyricOffsetMs, String(clamped));
+            set({ lyricOffsetMs: clamped });
+            getPickupAudioEngine().setLyricOffsetMs(clamped);
+        },
+        adjustLyricOffset: (deltaMs) => {
+            get().setLyricOffsetMs(get().lyricOffsetMs + deltaMs);
+        },
+        resetLyricOffset: () => get().setLyricOffsetMs(0),
         setClassicTuning: (patch) => {
             const cur = readClassicTuningLocal();
             const next = {
@@ -1240,9 +1400,10 @@ const doResolveAndPlay = async (song: PickUpSong, token: number, startPosSec = 0
         dismissVipNotice: () => set({ vipNotice: null }),
 
         __bindAudioEngine: () => {
+            const engine = getPickupAudioEngine();
+            engine.setLyricOffsetMs(get().lyricOffsetMs);
             if (engineBound) return;
             engineBound = true;
-            const engine = getPickupAudioEngine();
             engine.setHandlers({
                 onPlayStateChange: (playing) => {
                     if (get().isPlaying !== playing) set({ isPlaying: playing });

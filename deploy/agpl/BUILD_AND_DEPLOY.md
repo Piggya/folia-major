@@ -86,20 +86,33 @@ curl -sk https://music.xyspace.asia/api/pickup/healthz   # 期望 {"ok":true,"se
 
 ## 4.1 第二轮用户反馈修正要点（提交 ef5153a 及后续修正）
 
-- **首屏封面**：`index.html` 内联 `#app-splash` 改为豆包 CLI 生成方案 B（居中液态玻璃卡片 + 超大「拾音」字标 + PickUp + 静听此刻 + 声波环）；首页 hero 区（`PickUpPages.tsx` `.pk-hero-cover`）落地同一版式。
-- **登录弹层**：`PickUpShell.tsx` 在挂载后 `setTimeout(1000)` 才首次调用 `openLogin`；`LoginModal.tsx` 删除所有描述性/补充性说明句，仅保留平台按钮、扫码提示、状态与报错。
+- **首屏品牌开场页（第三轮 ①②⑬⑮ 更新）**：`index.html` 内联 `#app-splash` 升级为品牌开场页（字标 `clamp(44px,6.2vw,86px)`、收敛字距、右侧声波环 28s 旋转 + 左侧 6s 呼吸、`<head>` 内联脚本首帧前写入 `<html data-pickup-theme>` 跟随明暗主题）；最短停留 580ms、首页数据就绪后经 `src/utils/appSplash.ts` 做 480ms PPT 式平滑汇聚退场（只动 transform/opacity，`prefers-reduced-motion` 降级纯淡入淡出，2600ms 强制兜底）。首页原 `.pk-hero-cover` 大 banner 已删除，改为 28px 标题行「今天听点什么」（保留问候语与「随便听听」），站名在首屏只出现一次。
+- **登录弹层（第三轮 ⑧/Q2 更新）**：`PickUpShell.tsx` 在开场页汇聚退场后首次调用 `openLogin`（不早于进站 1000ms、与 splash 错开时序）；`LoginModal.tsx` 面板收小（容器 560→460px、标题 28→21px、平台卡图标 44→36px、二维码框 204→176px），并按用户 17:22 最新要求保留唯一一句提示「登录状态只保存此设备浏览器 凭据仅在内存短暂过手、即转即丢」（`[data-pk-privacy-note]`）。
 - **侧边栏**：`PickUpShell.tsx` 的 `sideLists` 只取当前登录平台账号歌单（`libraryData.playlists`）或本机收藏歌单（`collectedItems`），未登录/无歌单显示简洁空态，不再出现「精选歌单/推荐」。
-- **我喜欢的音乐**：`pickupStore.openLibraryLiked` 改为 `likedFocusSeq` 自增 + `route.focusLiked`，`LibraryPage` 监听后滚动到 `#pk-liked-section` 并高亮。
+- **我喜欢的音乐（第三轮 ④ 更新）**：`openLibraryLiked` 进入专用 `focusLiked` 视图，`LibraryPage` 只渲染「我喜欢的音乐」区块（不再 `scrollIntoView` 滚整页、不再抬高页面），短暂高亮闪烁 1.6s；`navigate`/`doSearch`/`openLibraryLiked` 通过 `history.pushState` 写 URL（`?page=library&liked=1`、`?page=artist&name=…&platform=…` 等），`initialRoute` 解析 URL 刷新可精确还原，路由切换时复位 `.pk-content.scrollTop=0`。
 - **Logo 与 favicon**：左上角 Logo 24→36px（`.pk-brand-logo`），字标/副标间距重调；`public/` 下新增拾音自己的 `icon.svg`、`favicon.ico`、`favicon-16/32/48`、`apple-touch-icon.png`、`icon-192/512.png`、`icon-maskable-512.png`（由豆包图标方案 1 提取图形重绘，去水印），`index.html` 与 `manifest.webmanifest` 正确引用。
-- **VIP 曲走聚合/免费通道**：`deploy/docker/backend/pickup/playback.mjs` 的 `resolveAudio` 第③段不再对 `restricted/VIP` 曲短路，会员曲同样并发竞速 `aggregate`（gksm/qijieya）、`aggregate-search`、`lx`（洛雪 23 脚本）、`anon`；只有 ①②③ 全部失败才返回 `subscription-required`；结果新增 `via`（account/aggregate/lx/free）、`freeLane`、`bitrateKbps`、`audioFormat`，前端如实标注「免费通道」。
+- **VIP 曲走聚合/免费通道**：`deploy/docker/backend/pickup/playback.mjs` 的 `resolveAudio` 第③段不再对 `restricted/VIP` 曲短路，会员曲同样并发竞速 `aggregate`（gksm/qijieya）、`aggregate-search`、`lx`（洛雪 23 脚本）、`anon`；只有 ①②③ 全部失败才返回 `subscription-required`；结果新增 `via`（account/aggregate/lx/free）、`freeLane`、`bitrateKbps`、`audioFormat`，前端第三轮 ⑤ 起统一标注「聚合通道」（account 显示「账号取流」，内部字段 `via`/`playVia` 与 `data-pk-play-via` 值不变）。
 - **过渡动画**：`pickupTheme.css` 统一 `--dur-in: 260ms / --dur-out: 180ms / --ease: cubic-bezier(.22,1,.36,1)`，全部只动 transform/opacity，相邻元素错开 ≤168ms；`@media (prefers-reduced-motion: reduce)` 关闭非必要动画。
 - **广场封面清晰**：后端 `util.mjs` 新增 `coverHd`（网易云封面统一 `?param=500y500`，QQ `T002R300→R500`，酷狗 `{size}→500`），`catalog.mjs` 全量套用；前端 `pickupDataService.hdCover` 兜底并清空旧 `home_v2` 缓存（升 `home_v3`）；`CoverArt` 加载完成后 280ms 淡入高清图，避免空白跳动。
 - **搜索框黑框**：`pickupTheme.css` 取消 `:focus-visible` 的深色 `outline: 2px solid var(--accent)`，改为 2px 半透明浅色外发光 + 极淡内高光（`--focus-halo`），鼠标点击无描边、键盘 Tab 可见。
 - **歌单卡直接播放**：`pickupStore.playPlaylist(pid)` 先取 `/api/pickup/playlist` 详情拿 `tracks` 再入队；区分「歌单为空」与「加载失败」提示；`PlaylistCard` 播放按钮绑定 `playPlaylist` 并显示 pending 转圈。
 - **音质切换**：删除装饰性 `cycleQuality` 循环；新增 `POST /api/pickup/playback/qualities`（按 standard/high/lossless 重新取流并以真实码率比较，单档时 `levels.length===1` 前端不显示按钮）；`StandardPlayerPage.tsx` / `FloatingDock.tsx` 改为向上展开的液态玻璃下拉菜单（Esc/外部点击关闭、↑↓ 选择、Enter 确认，选中后按该档重新取流并提示「已切换音质：XX」）。
-- **沉浸层可调项**：`ImmersiveClassicPage.tsx` 新增「调节」面板：歌词对齐（自动/左/中/右，经 `ClassicTuning.lyricAlign` 传入 Folia classic `Visualizer.tsx` 真正影响 `justifyContent`）、字号（0.85–1.4）、字体（黑/宋/等宽）、逐字旋转、排版模式（自适应/旧版）、呼吸浮动、单词间距、防止文字重叠；`tuning.ts`/`settingsPanels.tsx`/`zh-CN.ts` 同步补齐。
+- **沉浸层可调项（第三轮 ⑥ 更新）**：`ImmersiveClassicPage.tsx`「调节」面板：歌词对齐（自动/左/中/右，经 `ClassicTuning.lyricAlign` 传入 Folia classic `Visualizer.tsx` 真正影响 `justifyContent`）、字号（Q2=A 收敛为四档 0.85/1.0/1.15/1.3 = 小/标准/大/特大，`pickupStore` 上限同步 1.3，消除两个「特大」重名与歌词 100.8px 超大字号）、字体（黑/宋/等宽）、歌词微调（歌词偏移）、逐字旋转、排版模式、呼吸浮动、单词间距、防止文字重叠。面板宽 300px、净宽 270px，字号行标签+4 枚 `white-space:nowrap` 按钮总宽 < 净宽，不再出现竖排。
 
 - **外网回归中补抓并修复的细节**：① `pickupStore.toggleLike` 补全搜索结果/首页/榜单等曲对象查找来源并以 `likedSongs` 推导 `likedIds`，修复搜索结果页点喜欢后「角标 1、列表 0」的问题；② `PickUpShell.tsx` 全局 Escape 让位给已打开的音质下拉菜单与沉浸层调节面板（按 Esc 先关子层而不退出底层播放页或沉浸层，子层关闭后再按 Esc 才关闭底层页）；③ 音质当前标签与探测档位标签保持一致（避免菜单当前勾选丢失、按钮显示与菜单不一致）；④ `pickupTheme.css` 清除第 541 行字面量 `\n` 残留；⑤ 音质菜单键盘 ↑↓ 使用 ref 避免 useEffect 重置焦点、Dock 菜单上移 40px 不压播放条；⑥ `backdrop-filter` 统一 `-webkit-` 在前、标准属性在后，确保 lightningcss 压缩后 Chrome 毛玻璃生效。
+
+## 4.2 第三轮用户反馈修正要点（③④⑤⑥⑦⑧⑨⑩⑪⑫⑬⑭⑮ + Q1–Q5）
+
+- **③ 波点三处缺陷（Q5=A）**：
+  1. 侧车 `deploy/sidecar-bodian/server.mjs` `/login/status` 不再用免登录的 `fond`（`liked_songs`）探活，改用包内签名客户端 `createBodianClient` 直连 `service/playlist/userCreate` 真实鉴权；命中 `-101`/`11012` 或 `auth-required` 返回 `{linked:false, code:'session-expired', message:'登录已失效，请重新扫码'}`；`/user/liked-songs` 也先探活再拉红心，杜绝空数组冒充正常。
+  2. `-101` 透传：侧车对会话失效统一返回结构化 `code:'session-expired'`，并对上游拒绝打不含凭据的结构化日志（`route`/`code`/`upstreamCode`）；前端 `pickupDataService.getLibrary('bodian')` 与 `verifyAllLocalLogins` 直连同源网关 `/bodian/*`（透传至侧车），**绕过 backend 的 `safe(..., [])` 吞错层**（因此无需修改 backend 胶水层、无需重建 backend 容器），遇到 `session-expired` 抛 `PickupSessionError`，store 从 `verifiedPlatforms` 移除、弹出提示「登录已失效，请重新扫码」并打开波点扫码页；扫码确认成功后自动重拉 `library` 与首页。
+  3. deviceId 一致：侧车 `qrApiFor(clientId, deviceId)` 使用请求头 `X-Bodian-Device-Id`（与业务请求同一个浏览器稳定 32 位 hex）创建扫码实例，一个扫码上下文内复用同一 `createBodianApi` 实例（包内 `qrSessions` 闭包绑定实例，不能中途重建），杜绝「扫码随机设备号、业务浏览器设备号」不一致。另透传 `X-Bodian-Nickname` 显示昵称。
+  4. 真实波点账号下是否仍触发 `-101` 无法代测，需用户本人扫码复测。
+- **⑦ 歌词时间偏移（Q3=A）**：store 新增 `lyricOffsetMs`（−5000~+5000ms、步进 100ms、`localStorage['pickup_lyric_offset_ms']` 持久化；正数 = 歌词更晚出现）。两处注入共用一条已平移歌词轴：`pickupAudioEngine.ts` 统一 `lyricTime.set(getLyricTime())`（= 音频 `currentTime - offsetSec`，覆盖 RAF / seek / seeked / loadedmetadata / `setLyricOffsetMs`），`pickupBridge.ts` 逐句命中改读 `engine.lyricTime.get()`。**不改 Line/Word 原始时间戳、不动音频时钟**，进度条与 `seek` 不受影响；点击歌词跳转经 `audioSeekTargetForLyricTime(startTime)` 换算，使落点仍在该行。入口在普通播放页「歌词偏移」条（−0.1s / 当前值 / +0.1s / 归零）与沉浸层调节面板「歌词微调」行。
+- **⑫ 播放页歌词滚轮滑动**：保持 `overflow:hidden` + `mask-image` + `translate3d` 架构，在 `.pk-p-lyrics-viewport` 注册 `passive:false` 原生 wheel 监听并 `preventDefault()/stopPropagation()`（不带动背后页面滚动），累加 `manualOffsetPx` 写入轨道位移；2.6s 无操作或点「回到当前行」自动归零恢复当前行跟随；移动端补 `touch-action:pan-y` 与触摸滑动支持。
+- **⑩⑪ 歌手/专辑可点与搜歌手（Q4=A）**：`StandardPlayerPage` 歌手与专辑拆为独立按钮 `.pk-p-link`；专辑有可用 `albumId`（网易云/QQ）直接 `navigate({name:'playlist', pid:'al-ne:…'/'al-qq:…'})` 进已有详情页，无可用 id 进按专辑筛选的聚合歌曲列表 `AlbumFilterPage`；歌手进 `ArtistPage`（`route.name='artist'`，URL `?page=artist&name=…&platform=…`），列表头显示歌手名 + 平台徽章 + 命中歌曲数，提供平台筛选 chip，同名歌手不做跨平台合并。搜索栏保留「搜歌手」：`SearchTab` 增加 `'artist'` 标签（复用聚合 `/api/pickup/search` 结果按「歌手名归一 + 平台」分组生成歌手卡，单曲结果顶部另有「相关歌手」chip），上游接口契约仅有 `keyword`、无 artist 维度，故采用该可行方案实现（后端零改动）。
+- **⑨ AGPL 备注**：`.pk-agpl-line` 12px→10px、行高 1.4→1.3、字距 .2px→.1px、`left:14px`、`bottom:calc(var(--bb-h) + 14px)`，颜色暗 `#6b7280` / 亮 `#8a90a0`（保留可点击 `/source/` 与 hover 提亮）。
+- **⑭ 液态玻璃加强（Q2=A）**：`--glass-blur:20px→28px`、`--glass-sat:150%→170%`、圆角 `22/26→24/28px`，暗色卡底 `.52→.40`、rim `.20→.28`、specular `.34→.44`、sheen 提升、阴影加深，亮色卡底 `.55→.46`、rim `.70→.78`；弥散光晕透明度 +.08、尺寸 ×1.12、`blur` 60→72px / 50→60px；原写死的面板 `backdrop-filter` 字面量统一收敛为 `var(--glass-blur)`/`var(--glass-sat)`（遮罩层 6px/10px 除外），保持 `-webkit-backdrop-filter` 在前、标准属性在后。
 
 ## 5. 凭据与许可证边界
 

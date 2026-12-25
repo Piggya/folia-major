@@ -25,6 +25,8 @@ import { fetchWithTimeout, toHttps } from './lib/core.mjs';
 
 const require = createRequire(import.meta.url);
 const { createBodianApi } = require('bodian-music-api');
+// 直接调用包内签名客户端做真实登录态探活，可读 upstreamCode（-101 / 11012），避免包层把 -101 归为 invalid-response。
+const { createBodianClient } = require(path.join(path.dirname(require.resolve('bodian-music-api')), 'src', 'http.cjs'));
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const PORT = Number(process.env.PORT || 3000);
@@ -90,9 +92,16 @@ function sessionOf(req) {
   return p.uid && p.token ? { uid: String(p.uid), token: String(p.token) } : null;
 }
 
-function deviceIdOf(req) {
-  const d = String(req.headers['x-bodian-device-id'] || '').trim();
-  return /^[a-f0-9]{32}$/.test(d) ? d : fallbackDeviceId;
+function normalizeDeviceId(raw) {
+  const d = String(raw || '').trim().toLowerCase();
+  return /^[a-f0-9]{32}$/.test(d) ? d : '';
+}
+
+function deviceIdOf(req, url) {
+  // 与后续业务请求使用同一浏览器稳定 deviceId：请求头优先，兼容 URL deviceId 参数（非凭据）。
+  return normalizeDeviceId(req.headers['x-bodian-device-id'])
+    || normalizeDeviceId(url ? url.searchParams.get('deviceId') : '')
+    || fallbackDeviceId;
 }
 
 function clientIdOf(req, url) {
@@ -114,7 +123,71 @@ function createStatelessApi(req) {
   return createBodianApi({ deviceId: deviceIdOf(req), sessions });
 }
 
-function qrApiFor(clientId) {
+/* ------------------------------------------------------------ 登录态真实校验与 -101 透传 */
+
+// 会话失效判定：上游 -101（登录失效）、11012（token 无效）或包层 auth-required。
+function isSessionExpiredError(err) {
+  if (!err) return false;
+  const code = String(err.code || '');
+  const upCode = Number(err.upstreamCode || 0);
+  const msg = String(err.message || '');
+  return (
+    code === 'auth-required' ||
+    code === 'session-expired' ||
+    upCode === -101 ||
+    upCode === 11012 ||
+    /code\s+(-101|11012)\b/.test(msg) ||
+    /登录失效/.test(msg)
+  );
+}
+
+// 无凭据结构化日志：只打路由常量与错误码/上游码，绝不打印 uid、token、deviceId 或请求头值。
+function logUpstreamReject(route, err) {
+  const up = Number(err?.upstreamCode || (String(err?.message || '').match(/code\s+(-?\d+)/) || [])[1] || 0);
+  const code = String(err?.code || 'unknown').replace(/[^a-z0-9-]/gi, '').slice(0, 32);
+  console.warn(`[folia-bodian-source] upstream reject route=${route} code=${code} upstreamCode=${up}`);
+}
+
+function sessionExpiredJson(res, route, upstreamCode) {
+  if (upstreamCode) {
+    console.warn(`[folia-bodian-source] upstream reject route=${route} code=session-expired upstreamCode=${upstreamCode}`);
+  }
+  return json(res, {
+    linked: false,
+    ok: false,
+    code: 'session-expired',
+    message: '登录已失效，请重新扫码',
+    error: { code: 'session-expired', message: '登录已失效，请重新扫码' },
+  });
+}
+
+// 用「必须登录的自建歌单接口 userCreate」单次探活（不依赖免登录的 fond，杜绝已登录假阳性）。
+async function probeBodianSession(req) {
+  const s = sessionOf(req);
+  if (!s) return { ok: false, expired: false, unauthenticated: true };
+  const sessions = { get: () => ({ uid: s.uid, token: s.token }), set: () => {}, clear: () => {} };
+  const client = createBodianClient({ deviceId: deviceIdOf(req), getSession: () => sessions.get(), now: Date.now });
+  try {
+    const r = await client.call('/api/service/playlist/userCreate', { params: { userId: s.uid, fromUid: s.uid } });
+    if (Number(r?.code) === 200) return { ok: true, expired: false };
+    const err = { code: Number(r?.code) === 11012 ? 'auth-required' : 'invalid-response', upstreamCode: Number(r?.code || 0), message: `code ${r?.code}` };
+    if (isSessionExpiredError(err)) return { ok: false, expired: true, upstreamCode: err.upstreamCode };
+    return { ok: false, expired: false, upstreamCode: err.upstreamCode, message: '上游歌单接口暂不可用' };
+  } catch (e) {
+    if (isSessionExpiredError(e)) return { ok: false, expired: true, upstreamCode: Number(e.upstreamCode || -101) };
+    return { ok: false, expired: false, message: '波点服务暂时不可用，请稍后重试' };
+  }
+}
+
+function nicknameOf(req) {
+  try {
+    const raw = String(req.headers['x-bodian-nickname'] || '').trim();
+    if (raw) return decodeURIComponent(raw).slice(0, 40) || '波点用户';
+  } catch { /* ignore */ }
+  return '波点用户';
+}
+
+function qrApiFor(clientId, deviceId) {
   const cid = clientId || crypto.randomBytes(8).toString('hex');
   let ctx = qrContexts.get(cid);
   if (!ctx || ctx.receipt || (Date.now() - ctx.lastAt > QR_CONTEXT_TTL_MS)) {
@@ -125,14 +198,18 @@ function qrApiFor(clientId) {
       clear: () => { captured = null; },
       revision: 0,
     };
+    // 扫码阶段与后续业务请求使用同一个浏览器 deviceId（来自 X-Bodian-Device-Id）。
+    // 注意：bodian-music-api 的 qrSessions 闭包绑定在 createBodianApi 实例内，一个扫码上下文生命周期内必须复用同一个 api 实例。
     ctx = {
-      api: createBodianApi({ deviceId: crypto.randomBytes(16).toString('hex'), sessions }),
+      deviceId: normalizeDeviceId(deviceId) || crypto.randomBytes(16).toString('hex'),
+      api: null,
       lastAt: Date.now(),
       keys: new Set(),
       capturedRef: () => captured,
       receipt: null,
       receiptAt: 0,
     };
+    ctx.api = createBodianApi({ deviceId: ctx.deviceId, sessions });
     qrContexts.set(cid, ctx);
     while (qrContexts.size > QR_CONTEXT_MAX) {
       const oldest = qrContexts.keys().next().value;
@@ -238,7 +315,7 @@ const server = http.createServer(async (req, res) => {
     res.writeHead(204, {
       'Access-Control-Allow-Origin': '*',
       'Access-Control-Allow-Methods': 'GET,POST,OPTIONS',
-      'Access-Control-Allow-Headers': 'Content-Type, X-Bodian-Session, X-Bodian-Client-Id, X-Bodian-Device-Id',
+      'Access-Control-Allow-Headers': 'Content-Type, X-Bodian-Session, X-Bodian-Client-Id, X-Bodian-Device-Id, X-Bodian-Nickname',
     });
     res.end();
     return;
@@ -352,16 +429,12 @@ const server = http.createServer(async (req, res) => {
     }
 
     if (route === '/login/status') {
+      const probe = await (async () => { await gate(); return probeBodianSession(req); })();
+      if (probe.unauthenticated) return json(res, { linked: false, code: 'not-logged-in' });
+      if (probe.expired) return sessionExpiredJson(res, '/login/status', probe.upstreamCode || -101);
+      if (!probe.ok) return json(res, { linked: false, code: 'upstream-unavailable', message: probe.message || '波点服务暂时不可用，请稍后重试' });
       const s = sessionOf(req);
-      if (!s) return json(res, { linked: false });
-      await gate();
-      const result = await createStatelessApi(req).request('liked_songs', { limit: 1, offset: 0 });
-      if (!result.ok) {
-        if (result.error.code === 'auth-required') return json(res, { linked: false });
-        return fail(res, result.error.code, result.error.message);
-      }
-      const nick = clean(String(req.headers['x-bodian-nickname'] || '').trim() || '波点用户');
-      return json(res, { linked: true, id: s.uid, name: nick, avatarUrl: null });
+      return json(res, { linked: true, id: s.uid, name: nicknameOf(req), avatarUrl: null });
     }
 
     /* ---------------- 扫码登录：按 clientId 隔离内存句柄，confirmed 即把 uid/token 交给浏览器 ---------------- */
@@ -380,7 +453,7 @@ const server = http.createServer(async (req, res) => {
         return fail(res, 'unavailable', 'the QR code expired');
       }
       await gate();
-      const { ctx, cid } = qrApiFor(clientId);
+      const { ctx, cid } = qrApiFor(clientId, deviceIdOf(req, url));
       const keyRes = await ctx.api.request('login_qr_key', {});
       if (!keyRes.ok) return fail(res, keyRes.error.code, keyRes.error.message);
       const image = await ctx.api.request('login_qr_create', { key: keyRes.data.key });
@@ -414,7 +487,10 @@ const server = http.createServer(async (req, res) => {
       await gate();
       if (!foundCtx.api) return json(res, { state: 'expired' });
       const result = await foundCtx.api.request('login_qr_check', { key });
-      if (!result.ok) return fail(res, result.error.code, result.error.message);
+      if (!result.ok) {
+        logUpstreamReject('/login/qr/check', result.error);
+        return fail(res, result.error.code, result.error.message);
+      }
 
       if (result.data.state === 'confirmed') {
         const cred = foundCtx.capturedRef();
@@ -464,18 +540,27 @@ const server = http.createServer(async (req, res) => {
       if (!sessionOf(req)) return fail(res, 'auth-required', '波点未登录');
       await gate();
       const result = await createStatelessApi(req).request('user_playlists', { limit: 50 });
-      if (!result.ok) return fail(res, result.error.code, result.error.message);
+      if (!result.ok) {
+        if (isSessionExpiredError(result.error)) return sessionExpiredJson(res, '/user/playlists');
+        logUpstreamReject('/user/playlists', result.error);
+        return fail(res, result.error.code, result.error.message);
+      }
+      // user_playlists 内部并发 userCreate/fond/collect：包层 Promise.all 会在任一拒绝时整体失败（上面已处理），
+      // 但若上游把空会话错误包在 data 内则这里 owned/liked/collected 全空，做一次轻量真实探活兜底。
+      const probe = await (async () => { await gate(); return probeBodianSession(req); })();
+      if (probe.expired) return sessionExpiredJson(res, '/user/playlists', probe.upstreamCode || -101);
       const d = result.data || {};
       const rawLists = [];
       const pushList = (arr) => { if (Array.isArray(arr)) for (const x of arr) if (x && (x.id || x.pid) && (x.name || x.title)) rawLists.push(x); };
-      pushList(d.owned); pushList(d.owned?.list); pushList(d.owned?.playLists);
-      pushList(d.liked ? [d.liked] : null); pushList(d.liked?.list);
+      pushList(Array.isArray(d.owned) ? d.owned : (d.owned?.playLists || d.owned?.list || []));
+      if (d.liked && typeof d.liked === 'object') pushList(Array.isArray(d.liked) ? d.liked : [d.liked]);
+      pushList(d.liked?.list);
       pushList(d.collected?.playLists); pushList(d.collected?.list);
       const seen = new Set();
       const items = [];
       for (const x of rawLists) {
         const pid = String(x.id || x.pid);
-        if (seen.has(pid)) continue;
+        if (!pid || pid === 'undefined' || seen.has(pid)) continue;
         seen.add(pid);
         items.push({ id: pid, name: clean(x.name || x.title), coverUrl: clean(x.pic || x.img || x.coverUrl || ''), count: Number(x.musicNum || x.total || x.songnum || 0) || undefined });
       }
@@ -484,10 +569,19 @@ const server = http.createServer(async (req, res) => {
 
     if (route === '/user/liked-songs') {
       if (!sessionOf(req)) return fail(res, 'auth-required', '波点未登录');
+      // liked_songs 首步 fond 对任意 uid 都可能返回空 data，先用 userCreate 确认会话真实有效，再拉红心曲目
+      await gate();
+      const probe = await probeBodianSession(req);
+      if (probe.expired) return sessionExpiredJson(res, '/user/liked-songs', probe.upstreamCode || -101);
+      if (!probe.ok) return fail(res, 'unavailable', probe.message || '波点服务暂时不可用，请稍后重试');
       const limit = Math.min(100, Math.max(1, Number(url.searchParams.get('limit')) || 50));
       await gate();
       const result = await createStatelessApi(req).request('liked_songs', { limit, offset: 0 });
-      if (!result.ok) return fail(res, result.error.code, result.error.message);
+      if (!result.ok) {
+        if (isSessionExpiredError(result.error)) return sessionExpiredJson(res, '/user/liked-songs');
+        logUpstreamReject('/user/liked-songs', result.error);
+        return fail(res, result.error.code, result.error.message);
+      }
       const list = Array.isArray(result.data?.list) ? result.data.list : [];
       return json(res, { items: list.map(toSong).filter((s) => s.id).map(songJson) });
     }
