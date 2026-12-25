@@ -1,0 +1,694 @@
+{
+  "startedAt": "2026-12-25T07:36:44.870Z",
+  "base": "https://music.xyspace.asia",
+  "playNetease": {
+    "clicked": {
+      "idx": 12,
+      "title": "刀马旦",
+      "tag": "",
+      "src": "网易云",
+      "dur": "03:12"
+    },
+    "triedBefore": [],
+    "snaps": [
+      {
+        "sample": 0,
+        "src": "/api/pickup/stream?ticket=yRtl2qFvOcuas76DI4m_yD",
+        "srcIsSameOriginTicket": true,
+        "currentTime": 0.502,
+        "duration": 192.73,
+        "readyState": 4,
+        "paused": false,
+        "error": null
+      },
+      {
+        "sample": 1,
+        "src": "/api/pickup/stream?ticket=yRtl2qFvOcuas76DI4m_yD",
+        "srcIsSameOriginTicket": true,
+        "currentTime": 1.719,
+        "duration": 192.73,
+        "readyState": 4,
+        "paused": false,
+        "error": null
+      },
+      {
+        "sample": 2,
+        "src": "/api/pickup/stream?ticket=yRtl2qFvOcuas76DI4m_yD",
+        "srcIsSameOriginTicket": true,
+        "currentTime": 2.923,
+        "duration": 192.73,
+        "readyState": 4,
+        "paused": false,
+        "error": null
+      },
+      {
+        "sample": 3,
+        "src": "/api/pickup/stream?ticket=yRtl2qFvOcuas76DI4m_yD",
+        "srcIsSameOriginTicket": true,
+        "currentTime": 4.133,
+        "duration": 192.73,
+        "readyState": 4,
+        "paused": false,
+        "error": null
+      },
+      {
+        "sample": 4,
+        "src": "/api/pickup/stream?ticket=yRtl2qFvOcuas76DI4m_yD",
+        "srcIsSameOriginTicket": true,
+        "currentTime": 5.355,
+        "duration": 192.73,
+        "readyState": 4,
+        "paused": false,
+        "error": null
+      }
+    ],
+    "monotonicIncreasing": true,
+    "allReadyState4": true,
+    "noAudioError": true,
+    "ui": {
+      "dockTitle": "刀马旦",
+      "dockArtist": "李玟/周杰伦 · Promise · 已切换来源：QQ音乐 · 免费通道",
+      "playIcon": "#pk-i-pause",
+      "playingRow": "播放 刀马旦",
+      "srcNote": "",
+      "vipVisible": "0",
+      "toasts": []
+    },
+    "player": {
+      "active": true,
+      "title": "刀马旦",
+      "srcNote": "已切换来源：QQ音乐 · 免费通道 · 129kbps",
+      "playVia": "free",
+      "hasQualityBtn": false,
+      "qualityText": "",
+      "lyricLines": 60
+    },
+    "streamResponses": [
+      {
+        "status": 206,
+        "contentRange": "bytes 0-3085128/3085129",
+        "contentType": "audio/mpeg"
+      }
+    ],
+    "apiCalls": [
+      "/api/pickup/playback/resolve",
+      "/api/pickup/playback/qualities"
+    ],
+    "jsErrors": [],
+    "badResponses": []
+  },
+  "playQQ": {
+    "clicked": {
+      "idx": 1,
+      "title": "晴天",
+      "tag": "",
+      "src": "QQ音乐",
+      "dur": "01:56"
+    },
+    "triedBefore": [],
+    "snaps": [
+      {
+        "sample": 0,
+        "src": "/api/pickup/stream?ticket=-810zCgBFQfbwMfWIAd0Yb",
+        "srcIsSameOriginTicket": true,
+        "currentTime": 0.514,
+        "duration": 116.32,
+        "readyState": 4,
+        "paused": false,
+        "error": null
+      },
+      {
+        "sample": 1,
+        "src": "/api/pickup/stream?ticket=-810zCgBFQfbwMfWIAd0Yb",
+        "srcIsSameOriginTicket": true,
+        "currentTime": 1.743,
+        "duration": 116.32,
+        "readyState": 4,
+        "paused": false,
+        "error": null
+      },
+      {
+        "sample": 2,
+        "src": "/api/pickup/stream?ticket=-810zCgBFQfbwMfWIAd0Yb",
+        "srcIsSameOriginTicket": true,
+        "currentTime": 2.954,
+        "duration": 116.32,
+        "readyState": 4,
+        "paused": false,
+        "error": null
+      },
+      {
+        "sample": 3,
+        "src": "/api/pickup/stream?ticket=-810zCgBFQfbwMfWIAd0Yb",
+        "srcIsSameOriginTicket": true,
+        "currentTime": 4.153,
+        "duration": 116.32,
+        "readyState": 4,
+        "paused": false,
+        "error": null
+      },
+      {
+        "sample": 4,
+        "src": "/api/pickup/stream?ticket=-810zCgBFQfbwMfWIAd0Yb",
+        "srcIsSameOriginTicket": true,
+        "currentTime": 5.361,
+        "duration": 116.32,
+        "readyState": 4,
+        "paused": false,
+        "error": null
+      }
+    ],
+    "monotonicIncreasing": true,
+    "allReadyState4": true,
+    "noAudioError": true,
+    "ui": {
+      "dockTitle": "晴天",
+      "dockArtist": "周杰伦 · · 免费通道",
+      "playIcon": "#pk-i-pause",
+      "playingRow": "播放 晴天",
+      "srcNote": "",
+      "vipVisible": "0",
+      "toasts": []
+    },
+    "player": {
+      "active": true,
+      "title": "晴天",
+      "srcNote": "播放来源：QQ音乐 · 免费通道 · 128kbps",
+      "playVia": "free",
+      "hasQualityBtn": false,
+      "qualityText": "",
+      "lyricLines": 36
+    },
+    "streamResponses": [
+      {
+        "status": 206,
+        "contentRange": "bytes 0-1862180/1862181",
+        "contentType": "audio/mpeg"
+      }
+    ],
+    "apiCalls": [
+      "/api/pickup/playback/resolve",
+      "/api/pickup/playback/qualities"
+    ],
+    "jsErrors": [],
+    "badResponses": []
+  },
+  "playKugou": {
+    "clicked": {
+      "idx": 3,
+      "title": "海阔天空",
+      "tag": "",
+      "src": "酷狗",
+      "dur": "03:48"
+    },
+    "triedBefore": [
+      {
+        "idx": 1,
+        "title": "海阔天空",
+        "tag": "",
+        "src": "酷狗",
+        "dur": "04:14"
+      },
+      {
+        "idx": 2,
+        "title": "海阔天空",
+        "tag": "",
+        "src": "酷狗",
+        "dur": "05:16"
+      }
+    ],
+    "snaps": [
+      {
+        "sample": 0,
+        "src": "/api/pickup/stream?ticket=ocp-gTp4yFSCG_Hio7m2Nf",
+        "srcIsSameOriginTicket": true,
+        "currentTime": 1.091,
+        "duration": 228.1,
+        "readyState": 4,
+        "paused": false,
+        "error": null
+      },
+      {
+        "sample": 1,
+        "src": "/api/pickup/stream?ticket=ocp-gTp4yFSCG_Hio7m2Nf",
+        "srcIsSameOriginTicket": true,
+        "currentTime": 2.312,
+        "duration": 228.1,
+        "readyState": 4,
+        "paused": false,
+        "error": null
+      },
+      {
+        "sample": 2,
+        "src": "/api/pickup/stream?ticket=ocp-gTp4yFSCG_Hio7m2Nf",
+        "srcIsSameOriginTicket": true,
+        "currentTime": 3.528,
+        "duration": 228.1,
+        "readyState": 4,
+        "paused": false,
+        "error": null
+      },
+      {
+        "sample": 3,
+        "src": "/api/pickup/stream?ticket=ocp-gTp4yFSCG_Hio7m2Nf",
+        "srcIsSameOriginTicket": true,
+        "currentTime": 4.751,
+        "duration": 228.1,
+        "readyState": 4,
+        "paused": false,
+        "error": null
+      },
+      {
+        "sample": 4,
+        "src": "/api/pickup/stream?ticket=ocp-gTp4yFSCG_Hio7m2Nf",
+        "srcIsSameOriginTicket": true,
+        "currentTime": 5.96,
+        "duration": 228.1,
+        "readyState": 4,
+        "paused": false,
+        "error": null
+      }
+    ],
+    "monotonicIncreasing": true,
+    "allReadyState4": true,
+    "noAudioError": true,
+    "ui": {
+      "dockTitle": "海阔天空",
+      "dockArtist": "BEYOND · 怀念经典金曲 · 已切换来源：网易云 · 免费通道",
+      "playIcon": "#pk-i-pause",
+      "playingRow": "播放 海阔天空",
+      "srcNote": "",
+      "vipVisible": "0",
+      "toasts": []
+    },
+    "player": {
+      "active": true,
+      "title": "海阔天空",
+      "srcNote": "已切换来源：网易云音乐 · 免费通道 · 洛雪 · 128kbps",
+      "playVia": "lx",
+      "hasQualityBtn": true,
+      "qualityText": "标准 128k",
+      "lyricLines": 0
+    },
+    "streamResponses": [
+      {
+        "status": 206,
+        "contentRange": "bytes 0-3650732/3650733",
+        "contentType": "audio/mpeg"
+      }
+    ],
+    "apiCalls": [
+      "/api/pickup/playback/resolve",
+      "/api/pickup/playback/qualities"
+    ],
+    "jsErrors": [],
+    "badResponses": []
+  },
+  "playVipViaFree": {
+    "clicked": {
+      "idx": 4,
+      "title": "晴天",
+      "tag": "VIP",
+      "src": "QQ音乐",
+      "dur": "04:29"
+    },
+    "triedBefore": [],
+    "snaps": [
+      {
+        "sample": 0,
+        "src": "/api/pickup/stream?ticket=LMcIuW7PF93hkI2CI6utmi",
+        "srcIsSameOriginTicket": true,
+        "currentTime": 0.731,
+        "duration": 269.75,
+        "readyState": 4,
+        "paused": false,
+        "error": null
+      },
+      {
+        "sample": 1,
+        "src": "/api/pickup/stream?ticket=LMcIuW7PF93hkI2CI6utmi",
+        "srcIsSameOriginTicket": true,
+        "currentTime": 1.945,
+        "duration": 269.75,
+        "readyState": 4,
+        "paused": false,
+        "error": null
+      },
+      {
+        "sample": 2,
+        "src": "/api/pickup/stream?ticket=LMcIuW7PF93hkI2CI6utmi",
+        "srcIsSameOriginTicket": true,
+        "currentTime": 3.159,
+        "duration": 269.75,
+        "readyState": 4,
+        "paused": false,
+        "error": null
+      },
+      {
+        "sample": 3,
+        "src": "/api/pickup/stream?ticket=LMcIuW7PF93hkI2CI6utmi",
+        "srcIsSameOriginTicket": true,
+        "currentTime": 4.374,
+        "duration": 269.75,
+        "readyState": 4,
+        "paused": false,
+        "error": null
+      },
+      {
+        "sample": 4,
+        "src": "/api/pickup/stream?ticket=LMcIuW7PF93hkI2CI6utmi",
+        "srcIsSameOriginTicket": true,
+        "currentTime": 5.584,
+        "duration": 269.75,
+        "readyState": 4,
+        "paused": false,
+        "error": null
+      }
+    ],
+    "monotonicIncreasing": true,
+    "allReadyState4": true,
+    "noAudioError": true,
+    "ui": {
+      "dockTitle": "晴天 VIP",
+      "dockArtist": "周杰伦 · 叶惠美 · 已切换来源：网易云 · 免费通道",
+      "playIcon": "#pk-i-pause",
+      "playingRow": "播放 晴天",
+      "srcNote": "",
+      "vipVisible": "0",
+      "toasts": []
+    },
+    "player": {
+      "active": true,
+      "title": "晴天",
+      "srcNote": "已切换来源：网易云音乐 · 免费通道 · 洛雪 · 128kbps",
+      "playVia": "lx",
+      "hasQualityBtn": true,
+      "qualityText": "标准 128k",
+      "lyricLines": 0
+    },
+    "streamResponses": [
+      {
+        "status": 206,
+        "contentRange": "bytes 0-4317291/4317292",
+        "contentType": "audio/mpeg"
+      }
+    ],
+    "apiCalls": [
+      "/api/pickup/playback/resolve",
+      "/api/pickup/playback/qualities"
+    ],
+    "jsErrors": [],
+    "badResponses": []
+  },
+  "playVipViaFreeNote": "若点击后 audioSrc 为空且提示 VIP 视为失败；成功时 ui.vipVisible 应为 0，srcNote/player.srcNote 含「免费通道」",
+  "playVipAccountFailFallback": {
+    "clicked": {
+      "idx": 4,
+      "title": "晴天",
+      "src": "QQ音乐",
+      "dur": "04:29",
+      "tag": "VIP"
+    },
+    "credsHeadersSeen": [
+      {
+        "hasQQ": true,
+        "hasNetease": true
+      }
+    ],
+    "ok": true,
+    "snaps": [
+      {
+        "sample": 0,
+        "src": "/api/pickup/stream?ticket=oUzqV8HvEyJw7EyM24jzBg",
+        "srcIsSameOriginTicket": true,
+        "currentTime": 0.395,
+        "duration": 269.75,
+        "readyState": 4,
+        "paused": false,
+        "error": null
+      },
+      {
+        "sample": 1,
+        "src": "/api/pickup/stream?ticket=oUzqV8HvEyJw7EyM24jzBg",
+        "srcIsSameOriginTicket": true,
+        "currentTime": 1.593,
+        "duration": 269.75,
+        "readyState": 4,
+        "paused": false,
+        "error": null
+      },
+      {
+        "sample": 2,
+        "src": "/api/pickup/stream?ticket=oUzqV8HvEyJw7EyM24jzBg",
+        "srcIsSameOriginTicket": true,
+        "currentTime": 2.822,
+        "duration": 269.75,
+        "readyState": 4,
+        "paused": false,
+        "error": null
+      },
+      {
+        "sample": 3,
+        "src": "/api/pickup/stream?ticket=oUzqV8HvEyJw7EyM24jzBg",
+        "srcIsSameOriginTicket": true,
+        "currentTime": 4.034,
+        "duration": 269.75,
+        "readyState": 4,
+        "paused": false,
+        "error": null
+      },
+      {
+        "sample": 4,
+        "src": "/api/pickup/stream?ticket=oUzqV8HvEyJw7EyM24jzBg",
+        "srcIsSameOriginTicket": true,
+        "currentTime": 5.242,
+        "duration": 269.75,
+        "readyState": 4,
+        "paused": false,
+        "error": null
+      }
+    ],
+    "monotonicIncreasing": true,
+    "allReadyState4": true,
+    "noAudioError": true,
+    "ui": {
+      "dockTitle": "晴天 VIP",
+      "dockArtist": "周杰伦 · 叶惠美 · 已切换来源：网易云 · 免费通道",
+      "playIcon": "#pk-i-pause",
+      "vipVisible": "0"
+    },
+    "resolveResponses": [
+      {
+        "ok": true,
+        "branch": "lx",
+        "via": "lx",
+        "freeLane": true,
+        "bitrateKbps": 128.4,
+        "audioFormat": "mp3",
+        "hasAudioUrl": false
+      }
+    ],
+    "jsErrors": [],
+    "badResponses": []
+  },
+  "playVipKugou": {
+    "failed": "no playable candidate",
+    "tried": [
+      {
+        "idx": 11,
+        "title": "海阔天空",
+        "tag": "VIP",
+        "src": "酷狗",
+        "dur": "07:08"
+      },
+      {
+        "idx": 12,
+        "title": "海阔天空",
+        "tag": "VIP",
+        "src": "酷狗",
+        "dur": "06:09"
+      }
+    ],
+    "jsErrors": [],
+    "badResponses": []
+  },
+  "playVipKugouNote": "酷狗 VIP 07:08 版在聚合/洛雪均无同版本匹配时如实回退 VIP 提示（不换歌、不拿翻唱顶替），属既定规则；QQ VIP 晴天 04:29 已由洛雪通道出声。",
+  "playlistCardPlay": {
+    "firstCard": {
+      "name": "欧美热播2025 | 霉霉解锁2025年度流行高光时刻",
+      "id": "ne:17450262371"
+    },
+    "earlyToast": [],
+    "ok": false,
+    "snaps": [],
+    "monotonicIncreasing": false,
+    "allReadyState4": false,
+    "noAudioError": false,
+    "ui": {
+      "dockTitle": "The Fate of Ophelia VIP",
+      "dockArtist": "Taylor Swift · The Life of a Showgirl",
+      "toasts": [],
+      "pendingFab": false,
+      "playlistPage": "explore"
+    },
+    "apiCallsAfterClick": [
+      "/api/pickup/home",
+      "/api/pickup/explore",
+      "/api/pickup/playlist",
+      "/api/pickup/playback/resolve"
+    ],
+    "streamResponses": [],
+    "jsErrors": [],
+    "badResponses": []
+  },
+  "qualityMulti": {
+    "clicked": {
+      "idx": 4,
+      "title": "晴天",
+      "src": "QQ音乐",
+      "dur": "04:29",
+      "tag": "VIP"
+    },
+    "beforeMenu": {
+      "hasBtn": true,
+      "btnText": "标准",
+      "audioT": 0.44
+    },
+    "menu": {
+      "open": true,
+      "options": [
+        {
+          "id": "standard",
+          "text": "标准 MP3 128kbps · 当前",
+          "active": true
+        },
+        {
+          "id": "high",
+          "text": "高 MP3 321kbps",
+          "active": false
+        }
+      ],
+      "opensUpward": true,
+      "backdrop": "blur(28px) saturate(1.6)",
+      "borderRadius": "18px"
+    },
+    "keyboard": {
+      "closedByEsc": true,
+      "focusBefore": "standard",
+      "focusAfter": "high",
+      "focusBack": "standard",
+      "menuGap": {
+        "menuTop": 677,
+        "menuBottom": 787,
+        "btnTop": 827,
+        "gapAboveBtn": 40,
+        "dockTop": 798,
+        "clearsQualityButton": true,
+        "clearsDockTop": true
+      }
+    },
+    "afterSelect": {
+      "targetId": "high",
+      "toast": [
+        "已切换音质：高",
+        "已切换来源：网易云音乐（歌词已跟随）"
+      ],
+      "ok": true,
+      "snaps": [
+        {
+          "sample": 0,
+          "src": "/api/pickup/stream?ticket=L8NU636OW7iR8YZc_KJNou",
+          "srcIsSameOriginTicket": true,
+          "currentTime": 2.133,
+          "duration": 269.75,
+          "readyState": 4,
+          "paused": false,
+          "error": null
+        },
+        {
+          "sample": 1,
+          "src": "/api/pickup/stream?ticket=L8NU636OW7iR8YZc_KJNou",
+          "srcIsSameOriginTicket": true,
+          "currentTime": 3.323,
+          "duration": 269.75,
+          "readyState": 4,
+          "paused": false,
+          "error": null
+        },
+        {
+          "sample": 2,
+          "src": "/api/pickup/stream?ticket=L8NU636OW7iR8YZc_KJNou",
+          "srcIsSameOriginTicket": true,
+          "currentTime": 4.34,
+          "duration": 269.75,
+          "readyState": 4,
+          "paused": false,
+          "error": null
+        },
+        {
+          "sample": 3,
+          "src": "/api/pickup/stream?ticket=L8NU636OW7iR8YZc_KJNou",
+          "srcIsSameOriginTicket": true,
+          "currentTime": 5.355,
+          "duration": 269.75,
+          "readyState": 4,
+          "paused": false,
+          "error": null
+        }
+      ],
+      "monotonicIncreasing": true,
+      "allReadyState4": true,
+      "noAudioError": true,
+      "btnText": "高",
+      "audioBeforeT": 3.741,
+      "audioAfterT": 5.355,
+      "menuOpenAfter": false
+    },
+    "playerQuality": {
+      "hasBtn": true,
+      "btnText": "高 321k"
+    },
+    "playerMenuDetail": {
+      "focusBefore": "high",
+      "focusAfterDown": "standard",
+      "geo": {
+        "menuBottom": 600,
+        "btnTop": 606,
+        "opensAboveButton": true
+      },
+      "afterEscPlayer": {
+        "menuOpen": false,
+        "playerStillOpen": true
+      },
+      "afterEnter": {
+        "menuOpen": false,
+        "btnText": "标准 128k",
+        "toasts": []
+      },
+      "playerStillActiveEnd": true
+    },
+    "jsErrors": [],
+    "badResponses": []
+  },
+  "qualitySingle": {
+    "clicked": {
+      "idx": 12,
+      "title": "刀马旦",
+      "tag": "",
+      "src": "网易云"
+    },
+    "ok": true,
+    "dockHasQualityBtn": false,
+    "dockQualityChip": null,
+    "dockTitle": "刀马旦",
+    "dockArtist": "李玟/周杰伦 · Promise · 已切换来源：QQ音乐 · 免费通道",
+    "player": {
+      "hasBtn": false,
+      "srcNote": "已切换来源：QQ音乐 · 免费通道 · 129kbps",
+      "playVia": "free"
+    },
+    "jsErrors": [],
+    "badResponses": []
+  },
+  "finishedAt": "2026-12-25T07:40:35.642Z"
+}
