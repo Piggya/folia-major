@@ -5,7 +5,7 @@
 // - 某栏平台不支持或返回为空时，以「整张歌单/整个榜单/整个栏目列表」为单位回退网易云公共——绝不把不同平台的曲目混进同一张列表；
 // - 界面只展示平台名（originSrc: netease/qq/kugou/bodian），不暴露技术源名。
 
-import { cleanText, artistText, httpsUrl, toInt, splitArtists } from './util.mjs';
+import { cleanText, artistText, httpsUrl, toInt, splitArtists, coverHd } from './util.mjs';
 import * as up from './upstream.mjs';
 
 const nid = (v) => `ne:${String(v)}`;
@@ -44,7 +44,7 @@ export const songFromNetease = (s, origin = 'netease') => {
         album: cleanText(obj.al?.name ?? obj.album?.name ?? ''),
         albumId: String(obj.al?.id ?? obj.album?.id ?? ''),
         albumAudioId: '',
-        coverUrl: httpsUrl(obj.al?.picUrl ?? obj.album?.picUrl ?? obj.picUrl ?? ''),
+        coverUrl: coverHd(obj.al?.picUrl ?? obj.album?.picUrl ?? obj.picUrl ?? ''),
         durationMs: toInt(obj.dt ?? obj.duration),
         restricted,
         preview: false,
@@ -92,7 +92,7 @@ export const songFromKugouList = (s, origin = 'kugou') => {
         album: cleanText(s.album_name || s.AlbumName || s.albuminfo?.name || s.album_info?.name || s.albumName || ''),
         albumId: String(s.album_id || s.AlbumID || s.albuminfo?.id || ''),
         albumAudioId: albumAudioId && albumAudioId !== '0' ? albumAudioId : '',
-        coverUrl: httpsUrl(String(coverRaw).replace('{size}', '480')),
+        coverUrl: coverHd(String(coverRaw).replace('{size}', '500')),
         durationMs: dur,
         restricted,
         preview: false,
@@ -120,7 +120,7 @@ export const songFromQQ = (s, origin = 'qq') => {
         album: cleanText(s.album?.name || s.albumname || s.album_name || ''),
         albumId: String(albMid),
         albumAudioId: '',
-        coverUrl: httpsUrl(s.album?.picUrl || s.cover || (albMid ? `https://y.gtimg.cn/music/photo_new/T002R300x300M000${albMid}.jpg` : '')),
+        coverUrl: coverHd(s.album?.picUrl || s.cover || (albMid ? `https://y.gtimg.cn/music/photo_new/T002R300x300M000${albMid}.jpg` : '')),
         durationMs: interval > 0 ? interval * 1000 : toInt(s.durationMs || (toInt(s.duration) < 10000 ? toInt(s.duration) * 1000 : s.duration)),
         restricted,
         preview: false,
@@ -182,7 +182,7 @@ export const playlistFromNetease = (p) => ({
     platform: 'netease',
     kind: 'playlist',
     name: cleanText(p.name),
-    coverUrl: httpsUrl(p.coverImgUrl || p.picUrl || ''),
+    coverUrl: coverHd(p.coverImgUrl || p.picUrl || ''),
     author: cleanText(p.creator?.nickname || p.copywriter || p.author || '网易云音乐'),
     count: toInt(p.trackCount) ? `${toInt(p.trackCount)}首` : '',
     trackCount: toInt(p.trackCount),
@@ -201,7 +201,7 @@ export const playlistFromKugou = (p) => {
         platform: 'kugou',
         kind: 'playlist',
         name: cleanText(p.specialname || p.name || p.listname || ''),
-        coverUrl: httpsUrl(String(p.flexible_cover || p.imgurl || p.pic || '').replace('{size}', '480')),
+        coverUrl: coverHd(String(p.flexible_cover || p.imgurl || p.pic || '').replace('{size}', '500')),
         author: cleanText(p.nickname || p.list_create_username || '酷狗音乐'),
         count: tc ? `${tc}首` : '',
         trackCount: tc,
@@ -623,7 +623,7 @@ export async function albumDetailPayload(id, creds, signal) {
         if (list.length) {
             return {
                 id, platform: 'qq', originSrc: 'qq', kind: 'album',
-                name: cleanText(cd.name || cd.albumname || '专辑'), coverUrl: httpsUrl(`https://y.gtimg.cn/music/photo_new/T002R300x300M000${rawId}.jpg`), author: artistText(cd.singer || cd.singername || ''),
+                name: cleanText(cd.name || cd.albumname || '专辑'), coverUrl: coverHd(`https://y.gtimg.cn/music/photo_new/T002R300x300M000${rawId}.jpg`), author: artistText(cd.singer || cd.singername || ''),
                 count: `${list.length}首`, plays: '', tags: ['专辑'], desc: '', updateFrequency: '', cover: 2,
                 tracks: list.map((s) => songFromQQ({ ...s, album: s.album || { mid: rawId, name: cd.name } }, 'qq')).filter((s) => s.title),
             };
@@ -675,7 +675,7 @@ export async function searchAlbumsPayload(keyword, signal) {
         out.push({
             id: `al-qq:${a.albummid}`,
             platform: 'qq', originSrc: 'qq', kind: 'album',
-            name: cleanText(a.name || a.albumname), coverUrl: a.albummid ? `https://y.gtimg.cn/music/photo_new/T002R300x300M000${a.albummid}.jpg` : httpsUrl(a.pic || ''),
+            name: cleanText(a.name || a.albumname), coverUrl: a.albummid ? coverHd(`https://y.gtimg.cn/music/photo_new/T002R300x300M000${a.albummid}.jpg`) : httpsUrl(a.pic || ''),
             author: artistText(a.singer || ''), count: `${toInt(a.song_num || a.songnum)}首`, plays: '', tags: ['专辑'], desc: cleanText(a.description || ''), cover: 2,
         });
     }

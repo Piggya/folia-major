@@ -19,7 +19,7 @@ import {
     searchPlaylistsPayload, searchAlbumsPayload, myPayload,
 } from './catalog.mjs';
 import { searchSongs } from './search.mjs';
-import { resolveAudio, resolveLyric } from './playback.mjs';
+import { resolveAudio, resolveLyric, probeQualities } from './playback.mjs';
 
 export const PICKUP_PLATFORMS = ['netease', 'qq', 'kugou', 'bodian'];
 
@@ -337,11 +337,26 @@ export function mountPickupRoutes(app, { jsonBody }) {
             tier: result.tier,
             branch: result.branch,
             quality: result.quality,
+            bitrateKbps: result.bitrateKbps || 0,
+            audioFormat: result.audioFormat || '',
+            via: result.via || '',
+            freeLane: Boolean(result.freeLane),
             preview: false,
             switched: result.switched,
             lyricRef: result.lyricRef,
             lyric,
         });
+    }));
+
+    // 音质档位探测：以同一首歌按 high/lossless 重新取流并以真实码率比较，返回实际可用档位（单档时前端不显示切换按钮）
+    router.post('/api/pickup/playback/qualities', jsonBody, withTimeout(24000), wrap(async (req, res) => {
+        const creds = readCredentials(req);
+        const song = req.body?.song;
+        if (!song || typeof song !== 'object' || !song.title) {
+            return res.status(400).json({ ok: false, code: 'bad-request', message: '缺少歌曲信息' });
+        }
+        const result = await probeQualities({ song, creds, signal: req._pickupSignal });
+        res.json(result);
     }));
 
     router.post('/api/pickup/lyric', jsonBody, withTimeout(15000), wrap(async (req, res) => {

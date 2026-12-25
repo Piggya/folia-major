@@ -45,6 +45,10 @@ const SYMBOLS: Record<string, string> = {
     check: '<path d="m5 12.5 4.5 4.5L19 7.5"/>',
     alert: '<path d="M10.3 4.2 2.8 18a1.8 1.8 0 0 0 1.6 2.6h15.2a1.8 1.8 0 0 0 1.6-2.6L13.7 4.2a2 2 0 0 0-3.4 0z"/><path d="M12 9v4.5M12 17.2v.1"/>',
     empty: '<circle cx="11" cy="11" r="7"/><path d="m20.5 20.5-3.8-3.8M8.5 11h5"/>',
+    sliders: '<path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2.2"/><circle cx="8" cy="17" r="2.2"/>',
+    check2: '<path d="m5 12.5 4.5 4.5L19 7.5"/>',
+    volume: '<path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/>',
+    external: '<path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/>',
 };
 
 let spriteInjected = false;

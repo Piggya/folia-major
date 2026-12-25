@@ -2,14 +2,15 @@
 // 四段取流链路（服务端并发竞速，先返回经 HTTP 探活确认可播的完整直链者胜出）：
 //   ① 歌曲原生平台且已登录 → 账号取流；
 //   ② 已登录的其他平台 → 用「歌名+歌手」（同版本、时长±3s、排除翻唱/Live 顶替）映射到该平台 id 再账号取流；
-//   ③ 免费可用通道（网易云公开取流、公共聚合 gksm/qijieya、匿名并联酷狗/酷我/咪咕、洛雪 lx 免费通道、酷狗公开取流）取匿名可播完整曲；
-//      —— ③ 不绕会员墙：凡带 freeTrialInfo 或只给试听片段（如 20–60s hash_offset）一律判 preview 拒绝当完整曲胜出；
-//   ④ ①②③ 都不行 → 如实返回 subscription-required（需会员）或 not-playable（无版权/无可用地址），
+//   ③ 免费可用通道（网易云公开取流、公共聚合 gksm/qijieya、聚合搜索补位、匿名并联酷狗/酷我/咪咕、洛雪 lx 免费通道、酷狗公开取流、QQ 公开取流）取匿名可播完整曲；
+//      —— 会员/受限曲同样必须尝试 ③（公共聚合 neteaseapi.gksm.store + 洛雪 lx-api 两条都试）：聚合/洛雪给出同版本原唱的可播完整直链即胜出并如实标注来源；
+//      —— 凡带 freeTrialInfo 或只给试听片段（如 20–60s hash_offset）一律判 preview 拒绝当完整曲胜出；严格同版本匹配，不拿翻唱/Live 顶替；
+//   ④ ①②③ 全部拿不到可播直链 → 如实返回 subscription-required（需会员）或 not-playable（无版权/无可用地址），
 //      绝不静默换歌、不拿翻唱或别家版本顶替。
 // 未登录直接走 ③。歌词跟随实际播放源（resolveLyric 按胜出分支 platform+mediaId 拉词）。
 // 凭据仅存在当前请求内存与闭包变量中，不写文件、不跨请求缓存、不打日志。
 
-import { normTitle, normArtist, toInt, httpsUrl, probeAudioInfo, estimateBitrateKbps, stripBom, cleanText, sameTrackVersion } from './util.mjs';
+import { normTitle, normArtist, toInt, httpsUrl, probeAudioInfo, estimateBitrateKbps, stripBom, cleanText, sameTrackVersion, splitArtists, versionTagsOf } from './util.mjs';
 import * as up from './upstream.mjs';
 
 /** 超时窗口（整体不超过 8s，保证起播响应及时） */
@@ -82,6 +83,15 @@ async function wrapVerified(raw, meta, signal) {
         const kbps = estimateBitrateKbps(info.totalBytes, durationMs);
         if (kbps > 0 && kbps < 24) return { ok: false, reason: 'preview-fragment' };
     }
+    const kbps = estimateBitrateKbps(info.totalBytes, durationMs) || 0;
+    const fmt = (() => {
+        const ct = String(info.contentType || '').toLowerCase();
+        const u = String(raw.url || '').toLowerCase();
+        if (ct.includes('flac') || /\.flac(\?|$)/.test(u) || raw.audioFormat === 'flac') return 'flac';
+        if (ct.includes('mpeg') || ct.includes('mp3') || /\.mp3(\?|$)/.test(u)) return 'mp3';
+        if (ct.includes('mp4') || ct.includes('aac') || /\.(m4a|aac)(\?|$)/.test(u)) return 'aac';
+        return raw.audioFormat || '';
+    })();
     return {
         ok: true,
         url: raw.url,
@@ -95,6 +105,10 @@ async function wrapVerified(raw, meta, signal) {
         provider: meta.provider || '',
         quality: raw.quality || meta.quality || 'standard',
         br: raw.br || 0,
+        bitrateKbps: kbps,
+        totalBytes: toInt(info.totalBytes) || 0,
+        audioFormat: fmt,
+        actualVia: raw.actualVia || '',
     };
 }
 
@@ -103,7 +117,7 @@ function loggedNamesForDetail(_failures) { return '本地已登录平台'; }
 /* ------------------------------------------------------------ ① 各平台账号取流 */
 
 async function neteaseAccountAudio(mediaId, creds, quality, signal) {
-    const levels = quality === 'high' ? ['exhigh', 'standard'] : ['standard'];
+    const levels = quality === 'lossless' ? ['lossless', 'exhigh', 'standard'] : (quality === 'high' ? ['exhigh', 'standard'] : ['standard']);
     let lastReason = 'no-url';
     for (const lv of levels) {
         if (signal?.aborted) return { ok: false, reason: 'aborted' };
@@ -117,29 +131,38 @@ async function neteaseAccountAudio(mediaId, creds, quality, signal) {
     return { ok: false, reason: lastReason };
 }
 
-async function kugouAccountAudio(mediaId, albumId, albumAudioId, creds, device, signal) {
-    // creds 形如 token=..; userid=..（已带账号 cookie）
-    const r = await up.kugou.songUrl(mediaId, { albumId, albumAudioId, auth: creds, device, quality: '128', signal });
-    if (r.url && !r.preview) return { url: r.url, quality: 'standard' };
-    if (r.preview || r.reason === 'subscription') return { ok: false, reason: r.preview ? 'preview' : 'subscription' };
-    return { ok: false, reason: r.reason || 'no-url', newDfid: r.dfid };
+async function kugouAccountAudio(mediaId, albumId, albumAudioId, creds, device, signal, quality = 'standard') {
+    // creds 形如 token=..; userid=..（已带账号 cookie）；高音质按 320 → flac 依次尝试，拿不到再退回 128 标准
+    const qualities = quality === 'lossless' ? ['flac', '320', '128'] : (quality === 'high' ? ['320', '128'] : ['128']);
+    let last = { ok: false, reason: 'no-url' };
+    for (const q of qualities) {
+        if (signal?.aborted) return { ok: false, reason: 'aborted' };
+        const r = await up.kugou.songUrl(mediaId, { albumId, albumAudioId, auth: creds, device, quality: q, signal });
+        if (r.url && !r.preview) {
+            const got = q === '128' ? 'standard' : (q === '320' ? 'high' : 'lossless');
+            return { url: r.url, quality: got, br: toInt(r.br) || 0, audioFormat: q === 'flac' ? 'flac' : 'mp3' };
+        }
+        if (r.preview || r.reason === 'subscription') last = { ok: false, reason: r.preview ? 'preview' : 'subscription' };
+        else last = { ok: false, reason: r.reason || 'no-url', newDfid: r.dfid };
+    }
+    return last;
 }
 
 async function qqAccountAudio(mediaId, creds, quality, signal) {
-    const qs = quality === 'high' ? ['320', '128'] : ['128'];
+    const qs = quality === 'lossless' ? ['flac', '320', '128'] : (quality === 'high' ? ['320', '128'] : ['128']);
     let last = { ok: false, reason: 'no-url' };
     for (const q of qs) {
         if (signal?.aborted) return { ok: false, reason: 'aborted' };
         const r = await up.qq.musicPlay(mediaId, q, creds, signal);
-        if (r && r.url) return { url: r.url, quality: q === '320' ? 'high' : 'standard' };
+        if (r && r.url) return { url: r.url, quality: q === 'flac' ? 'lossless' : (q === '320' ? 'high' : 'standard'), audioFormat: q === 'flac' ? 'flac' : 'mp3' };
         const restricted = Boolean(r?.restriction) || /暂无|unavailable|付费|会员|vip/i.test(String(r?.error || ''));
         last = { ok: false, reason: restricted ? 'subscription' : 'no-url' };
     }
     return last;
 }
 
-async function bodianAccountAudio(mediaId, creds, client, device, signal) {
-    const r = await up.bodian.audio(mediaId, { creds, client, device, signal });
+async function bodianAccountAudio(mediaId, creds, client, device, signal, quality = 'standard') {
+    const r = await up.bodian.audio(mediaId, { creds, client, device, signal, quality: quality === 'high' ? 'high' : 'standard' });
     if (r.url && !r.preview) return { url: r.url, quality: r.quality || 'standard' };
     const code = r.error?.code || '';
     if (r.preview || code === 'subscription-required' || code === 'not-playable') return { ok: false, reason: 'subscription' };
@@ -195,29 +218,31 @@ async function mapToPlatform(platform, song, creds, device, signal) {
 /* ------------------------------------------------------------ ③ 免费通道（匿名可播，不绕会员墙） */
 
 /** ③-a 网易云公开取流（自建 netease-api 公开 `/song/url/v1` 不带 cookie）：仅对网易云曲库 id 尝试。 */
-async function neteasePublicFreeAudio(song, signal) {
+async function neteasePublicFreeAudio(song, signal, _quality = 'standard') {
     const id = numericNeId(song);
     if (!id) return { ok: false, reason: 'no-id' };
+    // 实测匿名公开 /song/url/v1 无论 level=standard/exhigh/lossless 都只回同一份 128k mp3，故只取 standard（不虚标音质）
     const r = await up.netease.songUrl(id, '', 'standard', signal);
     if (r?.url && !r.preview) return { url: r.url, quality: 'standard', br: r.br };
     return { ok: false, reason: r?.preview ? 'preview' : 'subscription' };
 }
 
 /** ③-b 公共聚合（gksm + qijieya 备）按网易云 id 走 anonymous sidecar 的 aggregate.* opaque id（含试听拦截）。 */
-async function aggregateFreeAudio(song, signal) {
+async function aggregateFreeAudio(song, signal, quality = 'standard') {
     const id = numericNeId(song);
     if (!id) return { ok: false, reason: 'no-id' };
     const payload = { p: 'aggregate', i: String(id), x: { source: 'netease' }, t: song.title, a: song.artist, d: song.durationMs || 0, r: song.restricted ? 1 : 0 };
     const aggOpaqueId = `aggregate.${Buffer.from(JSON.stringify(payload), 'utf8').toString('base64url')}`;
-    const r = await up.anonymousAudio(aggOpaqueId, 'standard', signal);
-    if (r.url && !r.preview && !r.substituted) return { url: r.url, quality: 'standard', provider: 'netease' };
+    const q = quality === 'high' ? 'high' : 'standard';
+    const r = await up.anonymousAudio(aggOpaqueId, q, signal);
+    if (r.url && !r.preview && !r.substituted) return { url: r.url, quality: q, provider: 'netease', anonId: aggOpaqueId };
     if (r.error?.code === 'preview-only') return { ok: false, reason: 'preview' };
     if (r.error?.code === 'subscription-required') return { ok: false, reason: 'subscription' };
     return { ok: false, reason: 'no-url' };
 }
 
 /** ③-c 匿名并联（酷狗移动端 / 酷我 / 咪咕）按「歌名+歌手」严格匹配同版本取流。 */
-async function anonymousFreeAudio(song, signal) {
+async function anonymousFreeAudio(song, signal, quality = 'standard') {
     const kw = `${song.title} ${song.artist || ''}`.trim();
     const items = await up.anonymousSearch(kw, 10, signal);
     if (!items.length) return { ok: false, reason: 'no-url' };
@@ -230,12 +255,12 @@ async function anonymousFreeAudio(song, signal) {
     // 最多并发 4 个候选各自取流（anonymous sidecar 内部有 2rps 限速，实测单次 <1s），先成功者胜
     let lastReason = 'no-url';
     const inner = matches.map(async (m) => {
-        const r = await up.anonymousAudio(String(m.id), 'standard', signal);
+        const r = await up.anonymousAudio(String(m.id), quality === 'high' ? 'high' : 'standard', signal);
         if (r.url && !r.preview && !r.substituted) {
             const prov = String(r.provider || m.provider || '').toLowerCase();
             // 归一化到四大平台标签：酷狗直链标 kugou，其余公共源归 netease（界面不出现咪咕/酷我字样）
             const plat = prov.includes('kugou') ? 'kugou' : 'netease';
-            return { ok: true, url: r.url, platform: plat, tier: 'free', branch: 'anon', mediaId: String(m.mediaId || m.id || ''), anonId: String(m.id), quality: 'standard' };
+            return { ok: true, url: r.url, platform: plat, tier: 'free', branch: 'anon', mediaId: String(m.mediaId || m.id || ''), anonId: String(m.id), quality: quality === 'high' ? 'high' : 'standard' };
         }
         if (r.error?.code === 'subscription-required' || r.error?.code === 'preview-only') lastReason = 'subscription';
         return { ok: false, reason: r.error?.code || 'no-url' };
@@ -246,8 +271,37 @@ async function anonymousFreeAudio(song, signal) {
     return { ok: false, reason: settled.some((x) => x.reason === 'subscription-required') ? 'subscription' : lastReason };
 }
 
+
+/**
+ * 聚合免费通道的「歌名+歌手」严格匹配：聚合上游（gksm）与洛雪都是按关键词搜索，返回的条目可能带
+ * 「(原唱 周杰伦)」这类括号后缀、也可能缺 artist 字段。匹配规则：
+ * 1) 标题去除括号注释后归一化必须与目标基础歌名一致；版本标签（Live/翻唱/伴奏/钢琴版…）必须一致，绝不拿翻唱顶替；
+ * 2) 歌手：任一方缺失时以标题+时长（≤3.5s）为准；双方都有歌手时要求主歌手有交集（兼容「周杰伦/李玟」与「CoCo李玟/周杰伦」）；
+ * 3) 时长差 ≤ 3.5s。
+ */
+const baseTitleOf = (title) => normTitle(String(title ?? '').replace(/[（(\[【][^）)\]】]*[）)\]】]/g, ' '));
+const strictAggMatch = (item, song) => {
+    const itTitle = String(item.title || '');
+    const itArtist = Array.isArray(item.artists) ? item.artists.map((a) => a.name || a).join('/') : String(item.artist || '');
+    const itDur = toInt(item.durationMs);
+    const itBase = baseTitleOf(itTitle);
+    const songBase = baseTitleOf(song.title);
+    if (!itBase || itBase !== songBase) return false;
+    if (versionTagsOf(itTitle) !== versionTagsOf(song.title)) return false;
+    // 标题括号里若写明「原唱 周杰伦」之类，视为与歌手同义，不当作版本差异
+    const listA = splitArtists(song.artist).map(normArtist).filter(Boolean);
+    const listB = splitArtists(itArtist).map(normArtist).filter(Boolean);
+    if (listA.length && listB.length) {
+        const oneMatch = (x, y) => x === y || ((x.includes(y) || y.includes(x)) && Math.abs(x.length - y.length) <= 6);
+        if (!listA.some((x) => listB.some((y) => oneMatch(x, y)))) return false;
+    }
+    const sd = toInt(song.durationMs);
+    if (sd > 0 && itDur > 0) return Math.abs(sd - itDur) <= 3500;
+    return listA.length > 0 && listB.length > 0;
+};
+
 /** ③-d 洛雪 lx 免费通道（23 个脚本竞速，直接返回 /lx/stream 同源流）。 */
-async function lxFreeAudio(song, signal) {
+async function lxFreeAudio(song, signal, quality = 'standard') {
     const kw = `${song.title} ${song.artist || ''}`.trim();
     const ctrl = new AbortController();
     const timer = setTimeout(() => ctrl.abort(), 11000);
@@ -255,20 +309,15 @@ async function lxFreeAudio(song, signal) {
     try {
     const items = await up.lxSearch(kw, 10, sig);
     if (!items.length) return { ok: false, reason: 'no-url' };
-    // 先排除明确标注 restricted 的 LX 候选（r:1 会员曲，点了也白等探活超时），优先非受限候选
-    const nonRestricted = items.filter((it) => !it.restricted);
-    const pool = nonRestricted.length ? nonRestricted : items;
-    const matches = pool.filter((it) => {
-        const artist = Array.isArray(it.artists) ? it.artists.map((a) => a.name || a).join('/') : (it.artists || it.artist || '');
-        const t = typeof artist === 'string' ? artist : String(artist || '');
-        return strictMatch({ title: it.title, artist: t, durationMs: toInt(it.durationMs) }, song);
-    }).slice(0, 3);
+    // 优先非受限候选，但受限候选（会员曲）同样是合法尝试对象：LX 脚本常能从酷我/酷狗拿到原唱完整直链；
+    // 绝不拿翻唱/Live/伴奏顶替（strictAggMatch 已按版本标签+歌手+时长把关）。
+    const matches = items.filter((it) => strictAggMatch(it, song)).slice(0, 4);
     if (!matches.length) return { ok: false, reason: 'unmapped' };
 
     const results = await Promise.all(matches.map(async (c) => {
-        const r = await up.lxAudio(c.id, 'standard', sig);
+        const r = await up.lxAudio(c.id, quality === 'high' ? 'high' : 'standard', sig);
         if (r.url && !r.error) {
-            return { ok: true, url: r.url, platform: 'netease', actualVia: 'lx', lxId: c.id, quality: 'standard' };
+            return { ok: true, url: r.url, platform: 'netease', actualVia: 'lx', lxId: c.id, quality: quality === 'high' ? 'high' : 'standard', audioFormat: r.audioFormat || '' };
         }
         return { ok: false, reason: r.error?.code === 'subscription-required' ? 'subscription' : 'no-url' };
     }));
@@ -281,8 +330,34 @@ async function lxFreeAudio(song, signal) {
     }
 }
 
+/**
+ * ③-g 聚合搜索补位（gksm 聚合按「歌名+歌手」搜到同版本网易云 id 后再按 id 取流）：
+ * 搜索行来自 QQ/酷狗时没有网易云 id，但聚合上游可能收录了同一首原唱（例如「晴天 (原唱 周杰伦)」RyaVocal 条目，
+ * 实测 gksm 能给出完整可播直链）。严格同版本匹配（标题/版本词/歌手/时长），不拿翻唱顶替。
+ */
+async function aggregateBySearchFreeAudio(song, signal, quality = 'standard') {
+    const kw = `${song.title} ${song.artist || ''}`.trim();
+    let items = [];
+    try { items = await up.aggregateSearch(kw, 10, signal); } catch { items = []; }
+    const hit = (items || []).find((it) => strictAggMatch(it, song));
+    if (!hit || !hit.id) return { ok: false, reason: 'unmapped' };
+    const q = quality === 'high' ? 'high' : 'standard';
+    const r = await up.anonymousAudio(String(hit.id), q, signal);
+    if (r.url && !r.preview && !r.substituted) {
+        return { ok: true, url: r.url, quality: q, provider: 'netease', anonId: String(hit.id), lxId: '', actualVia: 'aggregate-search' };
+    }
+    if (r.error?.code === 'preview-only') return { ok: false, reason: 'preview' };
+    if (r.error?.code === 'subscription-required') return { ok: false, reason: 'subscription' };
+    return { ok: false, reason: 'no-url' };
+}
+
+/** ③-h 洛雪搜索补位（无网易云 id 的 QQ/酷狗行：lxSearch 同时查酷我/酷狗/咪咕/网易云，严格匹配同版本后取流）。 */
+async function lxBySearchFreeAudio(song, signal, quality = 'standard') {
+    return lxFreeAudio(song, signal, quality);
+}
+
 /** ③-e 酷狗公开取流（若歌曲本身有酷狗 hash 或已找到酷狗匿名候选，用匿名设备指纹试 /song/url，仅限非试听完整曲）。 */
-async function kugouPublicFreeAudio(song, kgDevice, signal) {
+async function kugouPublicFreeAudio(song, kgDevice, signal, quality = 'standard') {
     let hash = song.platform === 'kugou' || song.originSrc === 'kugou' ? String(song.mediaId || '') : '';
     let albumId = song.albumId || '';
     let albumAudioId = song.albumAudioId || '';
@@ -305,8 +380,8 @@ async function kugouPublicFreeAudio(song, kgDevice, signal) {
     }
     // 匿名设备（不传用户 token）取流；必须 priv_status>0 且非片段
     const devOnlyAuth = '';
-    const r = await up.kugou.songUrl(hash, { albumId, albumAudioId, auth: devOnlyAuth, device: kgDevice, quality: '128', signal });
-    if (r.url && !r.preview) return { url: r.url, quality: 'standard' };
+    const r = await up.kugou.songUrl(hash, { albumId, albumAudioId, auth: devOnlyAuth, device: kgDevice, quality: quality === 'high' ? '320' : '128', signal });
+    if (r.url && !r.preview) return { url: r.url, quality: quality === 'high' ? 'high' : 'standard', br: toInt(r.br) || 0 };
     return { ok: false, reason: r.preview ? 'preview' : (r.reason || 'subscription') };
 }
 
@@ -320,7 +395,7 @@ function qqMidOf(song) {
     return '';
 }
 
-async function qqPublicFreeAudio(song, signal) {
+async function qqPublicFreeAudio(song, signal, quality = 'standard') {
     let mid = qqMidOf(song);
     if (!mid) {
         const kw = `${song.title} ${song.artist || ''}`.trim();
@@ -329,6 +404,7 @@ async function qqPublicFreeAudio(song, signal) {
         if (!hit) return { ok: false, reason: 'unmapped' };
         mid = String(hit.mid || hit.songmid);
     }
+    // 实测匿名 getMusicPlay 仅 128 有链接（320/flac 返回「暂无播放链接」），故匿名公开只报 standard
     const r = await up.qq.musicPlay(mid, '128', '', signal);
     if (r?.url && !r?.restriction) return { url: r.url, quality: 'standard' };
     return { ok: false, reason: 'subscription' };
@@ -432,36 +508,43 @@ export async function resolveAudio({ song, creds, quality = 'standard', signal }
         }
     }
 
-    // ③ 免费通道（不绕开会员限制）：
-    // - 凡曲目本身标记 restricted/VIP（或①②账号通道已明确返回 subscription/preview 且曲目为会员曲）：
-    //   不走 LX 第三方脚本、公共镜像代理解锁或跨平台换源去绕过会员墙，直接判④返回需会员提示（不换歌）。
-    // - 非 VIP 曲目（restricted=false）：并发官方公开免费接口（网易云公开非试听、QQ 匿名非试听）+ 免费通道（LX 脚本 / 匿名并联）。
-    //   官方公开免费直链若先探活通过则优先采用；若其他分支提前胜出但歌曲非 restricted 且经完整时长校验可播，也合法（规范 §13.1③允许第三方洛雪源按服务端策略竞速）。
+    // ③ 免费通道（含公共聚合 neteaseapi.gksm.store 与洛雪 lx-api 两条，以及匿名并联 / 公开取流）：
+    // - 会员/受限曲（restricted/VIP）与普通曲一样都必须尝试 ③：聚合或洛雪能给出同版本原唱的完整可播直链就胜出，
+    //   并在结果里如实标注来源（via / freeLane），由界面显示「免费通道」；只有 ①②③ 全部失败才判 ④ 需会员/无版权。
+    // - 严格同版本匹配（标题+版本词+歌手+时长），不拿翻唱/Live/伴奏顶替；试听片段（freeTrialInfo / 低码率 / hash_offset）一律拒绝。
     const hintRestricted = Boolean(song.restricted || song.tag === 'vip');
-    const nonVipTrack = !hintRestricted;
-    if (nonVipTrack) {
-        addBranch('free', 'ne-public', 'netease', numericNeId(song), (sig) => neteasePublicFreeAudio(song, sig));
-        addBranch('free', 'qq-public', 'qq', qqMidOf(song), (sig) => qqPublicFreeAudio(song, sig));
-        // 规范 §13.1③ 公共聚合接口（gksm 为主、qijieya 兜底，经 anonymous sidecar aggregate.* 通道；此前函数已写好但漏挂 addBranch，导致非 VIP 曲在官方试听/未映射时直接掉④）
-        addBranch('free', 'aggregate', 'netease', numericNeId(song), (sig) => aggregateFreeAudio(song, sig));
-        addBranch('free', 'anon', 'netease', '', (sig) => anonymousFreeAudio(song, sig));
-        addBranch('free', 'lx', 'lx', '', (sig) => lxFreeAudio(song, sig));
+    const qPref = quality === 'lossless' ? 'lossless' : (quality === 'high' ? 'high' : 'standard');
+    const neId = numericNeId(song);
+    // 公共聚合（按网易云 id 直取，gksm 为主 qijieya 兜底）
+    if (neId) addBranch('free', 'aggregate', 'netease', neId, (sig) => aggregateFreeAudio(song, sig, qPref));
+    // 公共聚合搜索补位（无网易云 id 的 QQ/酷狗/波点行：gksm 按歌名+歌手找到同版本原唱条目再取流）
+    addBranch('free', 'aggregate-search', 'netease', '', (sig) => aggregateBySearchFreeAudio(song, sig, qPref));
+    // 洛雪 lx-api 免费通道（23 个脚本竞速：酷我/酷狗/咪咕/网易云）
+    addBranch('free', 'lx', 'lx', '', (sig) => lxFreeAudio(song, sig, qPref));
+    // 匿名并联（酷狗移动端 / 酷我 / 咪咕）
+    addBranch('free', 'anon', 'netease', '', (sig) => anonymousFreeAudio(song, sig, qPref));
+    if (!hintRestricted) {
+        // 官方公开免费接口只对非会员曲有意义（会员曲匿名公开接口实测只回 404/试听）
+        if (neId) addBranch('free', 'ne-public', 'netease', neId, (sig) => neteasePublicFreeAudio(song, sig, qPref));
+        if (qqMidOf(song)) addBranch('free', 'qq-public', 'qq', qqMidOf(song), (sig) => qqPublicFreeAudio(song, sig, qPref));
+        addBranch('free', 'kugou-public', 'kugou', '', (sig) => kugouPublicFreeAudio(song, kgDevice, sig, qPref));
     }
 
-    // 竞速执行（未登录只跑③非VIP分支；VIP曲未登录或①②失败时直接走④提示卡，绝不用免费脚本绕会员墙）
-    let winner = null;
-    let failures = [];
-    if (!hintRestricted) {
-        const raced = await raceBranches(branches, { totalMs: RACE_TOTAL_MS });
-        winner = raced.winner;
-        failures = raced.failures;
-    }
+    // 竞速执行：①②③ 全部并发，先返回经探活确认可播完整直链者胜出（会员曲同样进入竞速，不再直接短路到 ④）
+    const raced = await raceBranches(branches, { totalMs: RACE_TOTAL_MS });
+    const winner = raced.winner;
+    const failures = raced.failures;
 
     if (winner && winner.ok) {
         const playedPlatform = winner.platform === 'lx' ? 'netease' : winner.platform;
         const cleanBranchLabel = playedPlatform === 'kugou' ? 'kugou' : (['netease', 'qq', 'bodian'].includes(playedPlatform) ? playedPlatform : 'netease');
         // 前端展示标签只使用四大平台之一；playSrc 表示歌词/直链实际跟随的平台
         const lyricPlatform = winner.platform; // netease / qq / kugou / lx
+        const freeLane = winner.tier === 'free';
+        // 如实标注实际来源通道：账号取流 / 公共聚合(gksm) / 洛雪(lx) / 匿名免费通道
+        const via = winner.tier === 'account'
+            ? 'account'
+            : (['aggregate', 'aggregate-search'].includes(winner.branch) ? 'aggregate' : (winner.branch === 'lx' ? 'lx' : 'free'));
         return {
             ok: true,
             url: winner.url, // 由 routes 层封装为同源 /api/pickup/stream?ticket=...
@@ -469,6 +552,8 @@ export async function resolveAudio({ song, creds, quality = 'standard', signal }
             platform: cleanBranchLabel, // 前端 playSrc 标签（netease/qq/kugou/bodian）
             tier: winner.tier,        // account | free
             branch: winner.branch,    // 内部排查字段（不展示在界面）
+            via,                      // account | aggregate | lx | free
+            freeLane,
             mediaId: winner.mediaId || winner.lxId || winner.anonId || '',
             lyricRef: {
                 platform: lyricPlatform,
@@ -477,6 +562,8 @@ export async function resolveAudio({ song, creds, quality = 'standard', signal }
                 anonId: winner.anonId || '',
             },
             quality: winner.quality || 'standard',
+            bitrateKbps: winner.bitrateKbps || 0,
+            audioFormat: winner.audioFormat || '',
             preview: false,
             switched: playedPlatform !== (song.originSrc || song.platform),
         };
@@ -505,7 +592,7 @@ export async function resolveAudio({ song, creds, quality = 'standard', signal }
             code: 'subscription-required',
             vip: true,
             message: msg,
-            detail: anyLogged ? `已携带 ${loggedNames.join('、')} 的本地登录态尝试取流，仍未获得完整版权益。` : '当前浏览器未登录音乐平台，免费通道不绕开会员限制。',
+            detail: anyLogged ? `已携带 ${loggedNames.join('、')} 的本地登录态并尝试免费通道，均未获得完整版。` : '已尝试免费通道（含会员曲），仍未获得完整版。',
             failures,
         };
     }
@@ -536,6 +623,53 @@ export async function resolveAudio({ song, creds, quality = 'standard', signal }
             : '这首歌暂未开放在线免费播放的完整音源（不会用其他版本或翻唱顶替）。',
         detail: anyLogged ? `已尝试 ${loggedNamesForDetail(failures)} 账号取流与公共免费通道，均未取得完整版权益。` : '已并发尝试各平台公开免费音源均未取得完整曲；登录有权益的账号可再试。',
         failures,
+    };
+}
+
+/* ------------------------------------------------------------ 音质档位探测（以接口实际返回为准） */
+
+/**
+ * 探测当前歌曲实际可用的音质档位：以同一首歌按 high / lossless 重新走一遍取流链路，
+ * 用返回流的真实码率（总字节 ÷ 曲长）与当前 standard 基线比较，只有确实更高才列为可用档位。
+ * 所有源都只有一种音质（例如只有 128k mp3 或只有单一 flac）时返回单档，前端不显示音质切换按钮。
+ */
+export async function probeQualities({ song, creds, signal }) {
+    const [std, hi, lo] = await Promise.all([
+        resolveAudio({ song, creds, quality: 'standard', signal }).catch(() => null),
+        resolveAudio({ song, creds, quality: 'high', signal }).catch(() => null),
+        resolveAudio({ song, creds, quality: 'lossless', signal }).catch(() => null),
+    ]);
+    const baseKbps = std && std.ok ? toInt(std.bitrateKbps) : 0;
+    const hiKbps = hi && hi.ok ? toInt(hi.bitrateKbps) : 0;
+    const loKbps = lo && lo.ok ? toInt(lo.bitrateKbps) : 0;
+    const fmtOf = (r) => (r && r.ok ? (r.audioFormat || '') : '');
+    const levels = [{ id: 'standard', label: baseKbps >= 500 ? '无损' : '标准', kbps: baseKbps, format: fmtOf(std) }];
+    let top = baseKbps;
+    if (hi && hi.ok && hiKbps > Math.max(baseKbps * 1.2, baseKbps + 24) && hiKbps >= 150) {
+        const label = hiKbps >= 500 ? '无损' : '高';
+        levels.push({ id: 'high', label, kbps: hiKbps, format: fmtOf(hi) });
+        top = hiKbps;
+    }
+    if (lo && lo.ok && loKbps > Math.max(top * 1.25, top + 80) && loKbps >= 400) {
+        levels.push({ id: 'lossless', label: '无损', kbps: loKbps, format: fmtOf(lo) });
+    }
+    // 去掉重复标签档位（例如 standard 本身已是无损，则不再单列同名「无损」）
+    const seen = new Set();
+    const uniq = [];
+    for (const lv of levels) {
+        const key = `${lv.label}|${Math.round(lv.kbps / 40)}`;
+        if (seen.has(key)) continue;
+        seen.add(key);
+        uniq.push(lv);
+    }
+    return {
+        ok: true,
+        levels: uniq,
+        probed: {
+            standard: std && std.ok ? { kbps: baseKbps, format: fmtOf(std), via: std.via || '' } : null,
+            high: hi && hi.ok ? { kbps: hiKbps, format: fmtOf(hi), via: hi.via || '' } : null,
+            lossless: lo && lo.ok ? { kbps: loKbps, format: fmtOf(lo), via: lo.via || '' } : null,
+        },
     };
 }
 

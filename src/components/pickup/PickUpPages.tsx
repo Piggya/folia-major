@@ -2,7 +2,7 @@
 // PickUp 新壳主内容页面（第二段：全部接真实数据）：首页、歌单广场、排行榜、歌单详情、我的、搜索结果。
 // 不出现「公共聚合 / 匿名兜底 / gksm」等内部技术源字样；不展示第一段「骨架屏/空态/错误态」演示开关。
 
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { usePickUpStore } from './pickupStore';
 import { EXPLORE_CATS, PLATFORMS, PLATFORM_ORDER } from './pickupMockData';
 import type { PickUpPlaylist, PickUpSong, SearchTab } from './pickupTypes';
@@ -63,22 +63,42 @@ export const HomePage: React.FC = () => {
 
     return (
         <section className="pk-page" aria-label="首页" data-pk-page="home" data-pk-home-source={homeData?.source || 'loading'}>
-            <div className="pk-hero-row">
-                <div>
-                    <div className="pk-eyebrow"><Ic id="sparkle" size={13} /><span>{isLogged && profName ? profName.homeTag : '今日精选'}</span></div>
-                    <h1 className="pk-hero-title">静听此刻，好歌正在路上</h1>
+            {/* 首屏封面（豆包方案 B 液态玻璃卡片版式落地）：大字标「拾音 PickUp」+ slogan「静听此刻」+ 声波环 + 液态玻璃卡 */}
+            <div className="pk-hero-cover" data-pk-region="hero-cover" data-pk-hero-variant="B-glass-card">
+                <svg className="pk-hero-rings" viewBox="0 0 800 800" fill="none" aria-hidden="true">
+                    <g stroke="rgba(255,255,255,0.20)" strokeWidth="1">
+                        <circle cx="400" cy="400" r="96" />
+                        <circle cx="400" cy="400" r="140" strokeDasharray="3 7" />
+                        <circle cx="400" cy="400" r="186" />
+                        <circle cx="400" cy="400" r="236" strokeDasharray="2 10" />
+                        <circle cx="400" cy="400" r="292" />
+                        <circle cx="400" cy="400" r="352" strokeDasharray="4 12" />
+                    </g>
+                    <g fill="rgba(255,255,255,0.5)">
+                        <circle cx="400" cy="108" r="2.4" /><circle cx="636" cy="400" r="1.8" /><circle cx="400" cy="692" r="2" /><circle cx="164" cy="400" r="1.6" />
+                    </g>
+                </svg>
+                <div className="pk-hero-cover-card">
+                    <h1 className="pk-hero-brand" aria-label="拾音 PickUp">拾音</h1>
+                    <div className="pk-hero-en">PickUp</div>
+                    <div className="pk-hero-rule" />
+                    <div className="pk-hero-slogan">静听此刻</div>
                 </div>
-                <button
-                    type="button"
-                    className="pk-btn-outline"
-                    style={{ padding: '8px 15px', fontSize: 12 }}
-                    onClick={() => {
-                        if (hotSongs.length) playSongs(hotSongs, true);
-                        else pushToast('正在为你准备今日好歌，请稍候');
-                    }}
-                >
-                    <Ic id="shuffle" size={15} />随便听听
-                </button>
+                <div className="pk-hero-cover-side">
+                    <div className="pk-hero-cover-tag">{isLogged && profName ? profName.homeTag : '好歌正在路上'}</div>
+                    <div className="pk-hero-cover-actions">
+                        <button
+                            type="button"
+                            className="pk-btn-outline pk-hero-btn"
+                            onClick={() => {
+                                if (hotSongs.length) playSongs(hotSongs, true);
+                                else pushToast('正在为你准备今日好歌，请稍候');
+                            }}
+                        >
+                            <Ic id="shuffle" size={15} />随便听听
+                        </button>
+                    </div>
+                </div>
             </div>
 
             <div className="pk-quick-cards">
@@ -97,7 +117,7 @@ export const HomePage: React.FC = () => {
                     </div>
                     <div style={{ minWidth: 0, position: 'relative' }}>
                         <div className="pk-quick-title">{isLogged ? (profName?.dailyTitle || '每日推荐') : '今日热门'}</div>
-                        <div className="pk-quick-desc">{isLogged ? (profName?.dailySub || '你的专属日推') : '公开热歌与热门精选，点开即听'}</div>
+                        <div className="pk-quick-desc">{isLogged ? (profName?.dailySub || '你的专属日推') : '正在热播的歌曲，点开即听'}</div>
                     </div>
                 </button>
                 <button
@@ -134,7 +154,7 @@ export const HomePage: React.FC = () => {
                     </div>
                     <div style={{ minWidth: 0, position: 'relative' }}>
                         <div className="pk-quick-title">{platform ? '我喜欢的音乐' : '本机喜欢'}</div>
-                        <div className="pk-quick-desc">已收藏 {likedIds.length} 首心动歌曲 · 只存在本浏览器</div>
+                        <div className="pk-quick-desc">已收藏 {likedIds.length} 首喜欢的歌曲</div>
                     </div>
                 </button>
             </div>
@@ -238,7 +258,7 @@ export const ChartsPage: React.FC = () => {
                 <div>
                     <div className="pk-eyebrow">官方榜单 · 实时风向</div>
                     <h1 className="pk-hero-title">排行榜</h1>
-                    <p className="pk-hero-sub">来自{platform ? PLATFORMS[platform].name : '热门精选'}的榜单，点单曲直接播放</p>
+                    <p className="pk-hero-sub">来自{platform ? PLATFORMS[platform].name : '各平台'}的榜单，点单曲直接播放</p>
                 </div>
             </div>
             {chartsLoading && !chartsData.length ? (
@@ -347,6 +367,24 @@ export const PlaylistPage: React.FC<{ pid: string }> = ({ pid }) => {
 };
 
 export const LibraryPage: React.FC = () => {
+    const route = usePickUpStore(s => s.route);
+    const likedFocusSeq = usePickUpStore(s => s.likedFocusSeq);
+    const likedRef = useRef<HTMLDivElement>(null);
+    const [likedFlash, setLikedFlash] = useState(false);
+    useEffect(() => {
+        // 点侧栏「我喜欢的音乐」：滚到「我喜欢的音乐」区块并短暂高亮（即使已经在 library 页也生效）
+        if (route.name !== 'library' || !route.focusLiked) return;
+        const id = window.setTimeout(() => {
+            const el = likedRef.current;
+            if (el) {
+                el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                setLikedFlash(true);
+                window.setTimeout(() => setLikedFlash(false), 1600);
+            }
+        }, 60);
+        return () => window.clearTimeout(id);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [likedFocusSeq, route.name]);
     const platform = usePickUpStore(s => s.platform);
     const likedIds = usePickUpStore(s => s.likedIds);
     const likedSongsLocal = usePickUpStore(s => s.likedSongs);
@@ -375,15 +413,13 @@ export const LibraryPage: React.FC = () => {
                 <div>
                     <div className="pk-eyebrow">我的音乐</div>
                     <h1 className="pk-hero-title">我的歌单与喜欢</h1>
-                    <p className="pk-hero-sub">{platform ? `当前归属：${PLATFORMS[platform].name} · 登录态仅在当前浏览器生效` : '未登录时喜欢与收藏只保存在这台设备的浏览器里'}</p>
                 </div>
             </div>
 
             {!platform ? (
                 <div className="pk-login-banner">
                     <div>
-                        <div style={{ fontSize: 19, fontWeight: 700 }}>登录平台账号，同步你的歌单与会员权益</div>
-                        <div style={{ fontSize: 13, color: 'var(--text-2)', marginTop: 8 }}>支持网易云音乐、QQ音乐、酷狗音乐、波点音乐扫码登录；登录信息仅保存在本机浏览器</div>
+                        <div style={{ fontSize: 19, fontWeight: 700 }}>登录平台账号，同步你的歌单</div>
                     </div>
                     <button type="button" className="pk-btn-primary" onClick={() => openLogin(null)}>扫码登录</button>
                 </div>
@@ -398,7 +434,7 @@ export const LibraryPage: React.FC = () => {
                         <div>
                             <div style={{ fontSize: 20, fontWeight: 700 }}>{profiles[platform]?.nickname || PLATFORMS[platform].user}</div>
                             <div style={{ fontSize: 13, color: 'var(--text-2)', marginTop: 6 }}>
-                                <span className="pk-tag-cat" style={{ padding: '3px 10px', fontSize: 12 }}>{PLATFORMS[platform].name}</span> 令牌只存于本机浏览器
+                                <span className="pk-tag-cat" style={{ padding: '3px 10px', fontSize: 12 }}>{PLATFORMS[platform].name}</span>
                             </div>
                         </div>
                     </div>
@@ -423,7 +459,7 @@ export const LibraryPage: React.FC = () => {
             <div className="pk-storage-card">
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
                     <div style={{ fontWeight: 700, fontSize: 15, display: 'flex', alignItems: 'center', gap: 8 }}>
-                        <Ic id="shield" size={18} />登录态与本地数据落点
+                        <Ic id="shield" size={18} />登录态与本地数据
                     </div>
                     <button type="button" className="pk-btn-outline pk-btn-danger" style={{ padding: '8px 14px', fontSize: 12 }} onClick={clearLocalAuthData}>
                         <Ic id="trash" size={15} />清除本地登录态
@@ -432,15 +468,15 @@ export const LibraryPage: React.FC = () => {
                 <div className="pk-storage-grid">
                     <div className="pk-storage-cell">
                         <div className="pk-storage-cell-title">浏览器 localStorage</div>
-                        <div className="pk-storage-cell-desc">仅存本机：各平台令牌 / Cookie、登录平台标记、主题偏好。不跨浏览器、不跨设备共享。</div>
+                        <div className="pk-storage-cell-desc">各平台令牌 / Cookie、登录平台标记、主题偏好。</div>
                     </div>
                     <div className="pk-storage-cell">
                         <div className="pk-storage-cell-title">浏览器 IndexedDB</div>
-                        <div className="pk-storage-cell-desc">仅存本机：账号歌单与收藏快照缓存，供快速展示；点上方按钮一并清空。</div>
+                        <div className="pk-storage-cell-desc">账号歌单与收藏快照缓存。</div>
                     </div>
                     <div className="pk-storage-cell">
                         <div className="pk-storage-cell-title">服务端（仅内存转发）</div>
-                        <div className="pk-storage-cell-desc">跨域请求经服务端转发时，令牌只在内存短暂过手、即转即丢；不落盘、不入库、不写日志、不进备份。</div>
+                        <div className="pk-storage-cell-desc">请求转发时令牌仅在内存过手，不落盘、不入库、不写日志。</div>
                     </div>
                 </div>
             </div>
@@ -467,22 +503,24 @@ export const LibraryPage: React.FC = () => {
                 </div>
             )}
 
-            <div className="pk-section-head">
-                <div className="pk-section-title">我喜欢的音乐 <small className="pk-num">{likedSongs.length}</small></div>
-                {likedSongs.length > 0 && (
-                    <button type="button" className="pk-btn-primary" style={{ padding: '8px 18px', fontSize: 13 }} onClick={() => playSongs(likedSongs)}>
-                        <Ic id="play" size={15} />播放全部
-                    </button>
-                )}
+            <div ref={likedRef} id="pk-liked-section" className={`pk-liked-section ${likedFlash ? 'flash' : ''}`} data-pk-section="liked" data-pk-liked-focus={likedFocusSeq}>
+                <div className="pk-section-head">
+                    <div className="pk-section-title">我喜欢的音乐 <small className="pk-num">{likedSongs.length}</small></div>
+                    {likedSongs.length > 0 && (
+                        <button type="button" className="pk-btn-primary" style={{ padding: '8px 18px', fontSize: 13 }} onClick={() => playSongs(likedSongs)}>
+                            <Ic id="play" size={15} />播放全部
+                        </button>
+                    )}
+                </div>
+                {likedSongs.length > 0
+                    ? <TrackTable songs={likedSongs} playlistName="我喜欢的音乐" />
+                    : <StateBox type="empty" title="还没有喜欢的歌曲" desc="在任意曲目行点击心形，即可加入「我喜欢的音乐」。" btnText="去首页发现好歌" onClick={() => usePickUpStore.getState().navigate({ name: 'home' })} />}
             </div>
-            {likedSongs.length > 0
-                ? <TrackTable songs={likedSongs} playlistName="我喜欢的音乐" />
-                : <StateBox type="empty" title="还没有喜欢的歌曲" desc="在任意曲目行点击心形，即可加入「我喜欢的音乐」（仅保存在本机浏览器）。" btnText="去首页发现好歌" onClick={() => usePickUpStore.getState().navigate({ name: 'home' })} />}
 
             {localCollected.length > 0 && (
                 <>
                     <div className="pk-section-head">
-                        <div className="pk-section-title">我收藏的歌单（本机）</div>
+                        <div className="pk-section-title">我收藏的歌单</div>
                     </div>
                     <div className="pk-pl-grid">
                         {localCollected.map(p => <PlaylistCard key={p.id} pl={p} />)}

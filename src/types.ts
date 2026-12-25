@@ -488,6 +488,8 @@ export interface NowPlayingLyricPayload {
   karaokeLyric: string | null;
 }
 
+export type ClassicLyricAlign = 'auto' | 'left' | 'center' | 'right';
+
 export interface ClassicTuning {
   enableWordRotation: boolean;
   breathingFloatMultiplier: number;
@@ -495,6 +497,8 @@ export interface ClassicTuning {
   wordSpacing?: number;
   /** Space the words by how far they are drawn when scaled, turned and offset, so none overlaps another. */
   avoidOverlap?: boolean;
+  /** [拾音 PickUp] 歌词对齐：auto 沿用 Folia 原本的逐行随机 justify；left/center/right 固定整行对齐方式。 */
+  lyricAlign?: ClassicLyricAlign;
 }
 
 export const DEFAULT_CLASSIC_TUNING: ClassicTuning = {
@@ -503,6 +507,7 @@ export const DEFAULT_CLASSIC_TUNING: ClassicTuning = {
   useLegacyLayout: false,
   wordSpacing: 0.7,
   avoidOverlap: false,
+  lyricAlign: 'auto',
 };
 
 export interface CadenzaTuning {

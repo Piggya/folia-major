@@ -12,6 +12,7 @@ const escapeXml = (s: string) =>
 
 export const CoverArt: React.FC<{ ci: number; label: string; pure?: boolean; srcUrl?: string }> = ({ ci, label, pure = false, srcUrl }) => {
     const [failedUrl, setFailedUrl] = React.useState<string>('');
+    const [loadedUrl, setLoadedUrl] = React.useState<string>('');
     const p = COVER_PALETTES[((ci % 12) + 12) % 12];
     const safeId = `pkcg-${Math.abs((ci * 97 + label.length * 13 + (label.charCodeAt(0) || 65) * 7) % 99991)}-${Math.abs(ci * 31 + label.length)}`;
     const w = shortCoverLabel(label);
@@ -50,9 +51,17 @@ export const CoverArt: React.FC<{ ci: number; label: string; pure?: boolean; src
                     src={srcUrl}
                     alt={`${label}封面`}
                     loading="lazy"
+                    decoding="async"
                     referrerPolicy="no-referrer"
                     onError={() => setFailedUrl(srcUrl || '')}
-                    style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
+                    onLoad={() => setLoadedUrl(srcUrl || '')}
+                    data-pk-cover-loaded={loadedUrl === srcUrl ? '1' : '0'}
+                    style={{
+                        position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', display: 'block',
+                        // 低清渐变占位（下方 SVG）先显示，高清封面加载完成后淡入，避免空白跳动
+                        opacity: loadedUrl === srcUrl ? 1 : 0,
+                        transition: 'opacity 280ms cubic-bezier(0.22, 1, 0.36, 1)',
+                    }}
                 />
             )}
         </div>
@@ -100,8 +109,16 @@ export const HeartButton: React.FC<{ id: number; size?: number; title?: string; 
 export const PlaylistCard: React.FC<{ pl: PickUpPlaylist; ciOverride?: number; songs?: PickUpSong[]; onOpen?: (pid: string) => void }> = ({ pl, ciOverride, songs, onOpen }) => {
     const openPlaylist = usePickUpStore(s => s.openPlaylist);
     const playSongs = usePickUpStore(s => s.playSongs);
+    const playPlaylist = usePickUpStore(s => s.playPlaylist);
+    const pending = usePickUpStore(s => s.playlistPlayPending === pl.id);
     const ci = ciOverride ?? pl.cover;
     const handleOpen = () => (onOpen ? onOpen(pl.id) : openPlaylist(pl.id));
+    // 歌单卡只有摘要、没有曲目列表：点「直接播放」先取歌单详情拿到 tracks 再入队；只有调用方已带完整曲目（如详情页）才直接播
+    const handlePlay = (e?: React.SyntheticEvent) => {
+        e?.stopPropagation();
+        if (songs && songs.length) { playSongs(songs); return; }
+        void playPlaylist(pl.id);
+    };
     return (
         <div
             className="pk-pl-card"
@@ -122,17 +139,17 @@ export const PlaylistCard: React.FC<{ pl: PickUpPlaylist; ciOverride?: number; s
                     {pl.plays}
                 </span>}
                 <span
-                    className="pk-pl-play-fab"
+                    className={`pk-pl-play-fab ${pending ? 'pending' : ''}`}
                     role="button"
                     tabIndex={0}
                     aria-label={`播放 ${pl.name}`}
-                    onClick={(e) => {
-                        e.stopPropagation();
-                        playSongs(songs && songs.length ? songs : []);
-                    }}
-                    onKeyDown={(e) => { if (e.key === 'Enter') { e.stopPropagation(); playSongs(songs || []); } }}
+                    aria-busy={pending}
+                    data-pk-action="play-playlist-card"
+                    data-pk-playlist-id={pl.id}
+                    onClick={handlePlay}
+                    onKeyDown={(e) => { if (e.key === 'Enter') handlePlay(e); }}
                 >
-                    <Ic id="play" size={16} />
+                    <Ic id={pending ? 'refresh' : 'play'} size={16} />
                 </span>
             </div>
             <div className="pk-pl-name">{pl.name}</div>
@@ -186,7 +203,7 @@ export const ChartCard: React.FC<{ def: PickUpPlaylist & { sub?: string }; name:
                 ))}
             </div>
             <div className="pk-chart-foot">
-                <span>{def.count || `${allSongs.length} 首精选`}</span>
+                <span>{def.count || `${allSongs.length} 首`}</span>
                 <button type="button" className="pk-section-more" style={{ padding: '2px 4px' }} onClick={() => openPlaylist(def.id)}>查看全部 ›</button>
             </div>
         </div>

@@ -1,6 +1,8 @@
 // src/components/pickup/PickUpShell.tsx
-// PickUp「拾音」新壳主入口（第二段：真实数据、真实快捷键边界）。
-// - 侧栏「最近收听」在未登录时展示首页推荐前 3 张歌单，登录后展示该平台歌单前 3 张（只读自本浏览器请求）；
+// PickUp「拾音」新壳主入口（第二轮反馈修正版）。
+// - 首屏封面（index.html 内联 #app-splash）：豆包方案 B 液态玻璃卡片 + 超大字标；本文件只负责挂载后 1 秒再弹登录引导；
+// - 侧栏歌单区只属于用户个人：登录后展示该平台账号歌单（真实数据），未登录只展示本机收藏的歌单，其余为简洁空态，绝无「精选/推荐」；
+// - 左上角品牌区：Logo 放大到 34px，与「拾音 PickUp / 静听此刻」字标间距、基线对齐重调；
 // - 快捷键统一收口在 window capture 阶段：弹层/抽屉打开、文本输入、滑杆 focus 时让路，防 e.repeat 连发与双触发。
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
@@ -34,12 +36,10 @@ export const PickUpShell: React.FC = () => {
     const platform = usePickUpStore(s => s.platform);
     const profiles = usePickUpStore(s => s.profiles);
     const searchInput = usePickUpStore(s => s.searchInput);
-    const playerOpen = usePickUpStore(s => s.playerOpen);
-    const immersiveOpen = usePickUpStore(s => s.immersiveOpen);
     const queueOpen = usePickUpStore(s => s.queueOpen);
     const loginOpen = usePickUpStore(s => s.loginOpen);
-    const homeData = usePickUpStore(s => s.homeData);
     const libraryData = usePickUpStore(s => s.libraryData);
+    const collectedItems = usePickUpStore(s => s.collectedItems);
 
     const navigate = usePickUpStore(s => s.navigate);
     const goBack = usePickUpStore(s => s.goBack);
@@ -81,6 +81,16 @@ export const PickUpShell: React.FC = () => {
         else if (cur.name === 'playlist' && cur.pid) void st.loadPlaylistDetail(cur.pid);
         else if (cur.name === 'explore') void st.loadExplore();
         else if (cur.name === 'charts') void st.loadCharts();
+
+        // 首屏登录引导：进入站点约 1 秒后再首次弹出，避免遮住首屏封面与内容
+        let loginTimer = 0;
+        if (st.shouldAutoLoginLater) {
+            loginTimer = window.setTimeout(() => {
+                const now = usePickUpStore.getState();
+                if (!now.loginOpen && now.shouldAutoLoginLater) now.openLogin(null);
+            }, 1000);
+        }
+        return () => { if (loginTimer) window.clearTimeout(loginTimer); };
     }, []);
 
     useEffect(() => {
@@ -160,10 +170,18 @@ export const PickUpShell: React.FC = () => {
     const topPlat = platform ? PLATFORMS[platform] : null;
     const topNick = platform ? (profiles[platform]?.nickname || topPlat?.user) : '';
 
-    // 侧栏「最近收听/账号歌单」：登录后优先用账号真实歌单前 3，未登录用首页推荐前 3
-    const sideLists = (platform && libraryData?.platform === platform && libraryData.playlists.length
-        ? libraryData.playlists.slice(0, 3)
-        : (homeData?.recommend || []).slice(0, 3));
+    // 侧栏歌单区只属于用户个人（真实数据，绝不塞推荐内容）：
+    // - 已登录平台：展示该平台账号下的歌单（libraryData.playlists）；
+    // - 未登录 / 未读到：只展示本机收藏的歌单（collectedItems）；
+    // - 都没有：展示简洁空态文案。
+    const isLoggedPlatform = Boolean(platform && libraryData?.platform === platform);
+    const ownPlaylists = isLoggedPlatform
+        ? libraryData!.playlists
+        : Object.values(collectedItems);
+    const sideLists = ownPlaylists.slice(0, 12);
+    const sideEmptyText = platform
+        ? (libraryData ? '还没有自己的歌单' : '正在同步你的歌单…')
+        : (sideLists.length ? '' : '登录后在这里显示你的歌单');
 
     return (
         <div className="pk-root pk-stage" data-theme={theme} id="pickupStage" data-testid="pickup-shell" data-pk-platform={platform || 'guest'}>
@@ -199,22 +217,25 @@ export const PickUpShell: React.FC = () => {
                     </button>
 
                     <div className="pk-nav-group-label">我的音乐</div>
-                    <button type="button" className={`pk-nav-item ${navActive('library') ? 'active' : ''}`} onClick={() => navigate({ name: 'library' })} title="我的歌单">
+                    <button type="button" className={`pk-nav-item ${navActive('library') && !(route.name === 'library' && route.focusLiked) ? 'active' : ''}`} onClick={() => navigate({ name: 'library' })} title="我的歌单">
                         <Ic id="library" /><span>我的歌单</span>
                     </button>
-                    <button type="button" className="pk-nav-item" onClick={openLibraryLiked} title="我喜欢的音乐">
+                    <button type="button" className={`pk-nav-item ${route.name === 'library' && route.focusLiked ? 'active' : ''}`} onClick={openLibraryLiked} title="我喜欢的音乐" data-pk-action="open-liked">
                         <Ic id="heart" /><span>我喜欢的音乐</span><em className="pk-badge-mini pk-num" data-pk-liked-count="true">{likedIds.length}</em>
                     </button>
 
-                    <div className="pk-nav-group-label">{platform && sideLists.length ? '我的歌单' : '精选歌单'}</div>
-                    <div className="pk-side-playlists">
-                        {sideLists.map(p => (
-                            <button key={p.id} type="button" className="pk-side-pl" onClick={() => openPlaylist(p.id)}>
+                    <div className="pk-nav-group-label" data-pk-region="side-playlists-label">我的歌单</div>
+                    <div className="pk-side-playlists" data-pk-region="side-playlists">
+                        {sideLists.length > 0 ? sideLists.map(p => (
+                            <button key={p.id} type="button" className="pk-side-pl" onClick={() => openPlaylist(p.id)} title={p.name}>
                                 <span className="pk-side-pl-thumb"><CoverArt ci={p.cover} label={p.name.replace(/[｜·].*/, '')} srcUrl={p.coverUrl} /></span>
                                 <span className="pk-ellipsis">{p.name.split('｜')[0]}</span>
                             </button>
-                        ))}
-                        <div className="pk-side-note">{platform ? '歌单数据来自当前平台\n仅存本机浏览器缓存' : '登录后展示你的平台歌单\n（不同浏览器互不影响）'}</div>
+                        )) : (
+                            <div className="pk-side-empty" data-pk-side-empty="true">
+                                <span>{sideEmptyText}</span>
+                            </div>
+                        )}
                     </div>
                 </aside>
 

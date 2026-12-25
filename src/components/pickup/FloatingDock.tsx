@@ -5,7 +5,7 @@
 // - 心形紧随歌名右侧固定 12px（.pk-bb-meta { flex: 0 1 auto }）；
 // - 手机端为悬浮 mini 胶囊（Tab 栏上方 10px）+ 底部四入口 Tab 栏。
 
-import React from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { selectCurrentSong, usePickUpStore } from './pickupStore';
 import { fmtTime, PLATFORMS } from './pickupMockData';
 import { CoverArt, HeartButton, TagBadge } from './PickUpShared';
@@ -20,6 +20,8 @@ export const FloatingDock: React.FC = () => {
     const isPlaying = usePickUpStore(s => s.isPlaying);
     const loopMode = usePickUpStore(s => s.loopMode);
     const quality = usePickUpStore(s => s.quality);
+    const qualityLevels = usePickUpStore(s => s.qualityLevels);
+    const playVia = usePickUpStore(s => s.playVia);
     const volume = usePickUpStore(s => s.volume);
     const playerOpen = usePickUpStore(s => s.playerOpen);
     const queueOpen = usePickUpStore(s => s.queueOpen);
@@ -32,14 +34,35 @@ export const FloatingDock: React.FC = () => {
     const prevSong = usePickUpStore(s => s.prevSong);
     const seekTo = usePickUpStore(s => s.seekTo);
     const cycleLoopMode = usePickUpStore(s => s.cycleLoopMode);
-    const cycleQuality = usePickUpStore(s => s.cycleQuality);
+    const selectQuality = usePickUpStore(s => s.selectQuality);
     const setVolume = usePickUpStore(s => s.setVolume);
     const toggleMute = usePickUpStore(s => s.toggleMute);
     const setQueueOpen = usePickUpStore(s => s.setQueueOpen);
     const navigate = usePickUpStore(s => s.navigate);
 
     const ratio = durationSec > 0 ? Math.min(1, Math.max(0, positionSec / durationSec)) : 0;
-    const switchNote = song.playSrc && song.playSrc !== song.originSrc ? ` · 已切换来源：${PLATFORMS[song.playSrc].short}` : '';
+    const viaText = playVia && playVia !== 'account' ? ' · 免费通道' : '';
+    const switchNote = song.playSrc && song.playSrc !== song.originSrc ? ` · 已切换来源：${PLATFORMS[song.playSrc].short}${viaText}` : viaText;
+    const hasQualityChoice = qualityLevels.length > 1;
+    const [qMenuOpen, setQMenuOpen] = useState(false);
+    const [qFocus, setQFocus] = useState(0);
+    const qWrapRef = useRef<HTMLDivElement>(null);
+    const qBtnRef = useRef<HTMLButtonElement>(null);
+    useEffect(() => { if (!hasQualityChoice && qMenuOpen) setQMenuOpen(false); }, [hasQualityChoice, qMenuOpen]);
+    useEffect(() => {
+        if (!qMenuOpen) return;
+        setQFocus(Math.max(0, qualityLevels.findIndex(l => l.label === quality)));
+        const onKey = (e: KeyboardEvent) => {
+            if (e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); setQMenuOpen(false); qBtnRef.current?.focus(); }
+            else if (e.key === 'ArrowDown') { e.preventDefault(); e.stopImmediatePropagation(); setQFocus(i => (i + 1) % qualityLevels.length); }
+            else if (e.key === 'ArrowUp') { e.preventDefault(); e.stopImmediatePropagation(); setQFocus(i => (i - 1 + qualityLevels.length) % qualityLevels.length); }
+            else if (e.key === 'Enter') { e.preventDefault(); e.stopImmediatePropagation(); const lv = qualityLevels[qFocus]; if (lv) { setQMenuOpen(false); void selectQuality(lv.id); } }
+        };
+        const onDown = (e: PointerEvent) => { const t = e.target as Node | null; if (t && (qWrapRef.current?.contains(t) || qBtnRef.current?.contains(t))) return; setQMenuOpen(false); };
+        window.addEventListener('keydown', onKey, true);
+        window.addEventListener('pointerdown', onDown, true);
+        return () => { window.removeEventListener('keydown', onKey, true); window.removeEventListener('pointerdown', onDown, true); };
+    }, [qMenuOpen, qualityLevels, qFocus, quality, selectQuality]);
 
     const handleBarClick = (e: React.MouseEvent<HTMLElement>) => {
         const target = e.target as HTMLElement;
@@ -116,7 +139,45 @@ export const FloatingDock: React.FC = () => {
                 </div>
 
                 <div className="pk-bb-right">
-                    <button type="button" className="pk-chip-btn" onClick={cycleQuality} title="音质切换">{quality}</button>
+                    {hasQualityChoice && (
+                        <div className="pk-quality-wrap pk-quality-wrap-up" ref={qWrapRef}>
+                            <button
+                                ref={qBtnRef}
+                                type="button"
+                                className={`pk-chip-btn pk-quality-chip ${qMenuOpen ? 'active' : ''}`}
+                                onClick={(e) => { e.stopPropagation(); setQMenuOpen(v => !v); }}
+                                title="音质（该曲实际可用档位）"
+                                aria-haspopup="listbox"
+                                aria-expanded={qMenuOpen}
+                                data-pk-action="dock-quality-menu"
+                                data-pk-quality-current={quality}
+                            >{quality} <Ic id="chev-d" size={11} /></button>
+                            {qMenuOpen && (
+                                <div className="pk-quality-menu pk-quality-menu-dock" role="listbox" aria-label="音质选择" data-pk-quality-menu="dock" onClick={(e) => e.stopPropagation()}>
+                                    <div className="pk-quality-menu-head">音质</div>
+                                    {qualityLevels.map((lv, i) => {
+                                        const active = lv.label === quality;
+                                        return (
+                                            <button
+                                                key={lv.id}
+                                                type="button"
+                                                role="option"
+                                                aria-selected={active}
+                                                className={`pk-quality-opt ${active ? 'active' : ''} ${i === qFocus ? 'focused' : ''}`}
+                                                onMouseEnter={() => setQFocus(i)}
+                                                onClick={() => { setQMenuOpen(false); void selectQuality(lv.id); }}
+                                                data-pk-quality-option={lv.id}
+                                            >
+                                                <span className="pk-quality-opt-name">{lv.label}{lv.format ? <em>{lv.format.toUpperCase()}</em> : null}</span>
+                                                <span className="pk-quality-opt-meta pk-num">{lv.kbps > 0 ? `${Math.round(lv.kbps)}kbps` : ''}{active ? ' · 当前' : ''}</span>
+                                                {active && <Ic id="check" size={13} />}
+                                            </button>
+                                        );
+                                    })}
+                                </div>
+                            )}
+                        </div>
+                    )}
                     <button type="button" className={`pk-chip-btn ${playerOpen ? 'active' : ''}`} onClick={openPlayer} title="打开普通播放页">歌词</button>
                     <button type="button" className="pk-im-entry" onClick={openImmersive} title="一键进入 Folia 沉浸动态歌词（快捷键 I）" data-pk-action="dock-immersive">
                         <Ic id="sparkle" size={14} />

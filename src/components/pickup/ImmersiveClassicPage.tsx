@@ -2,9 +2,11 @@
 // PickUp 沉浸动态歌词层：直接挂载 Folia 官方纯 props 组件 <VisualizerRenderer mode="classic">。
 // - 不重写歌词渲染器：逐字旋转点亮、辉光与呼吸动画完全由 Folia classic 自身实现；
 // - 时间信号使用 Folia motionSignals.lyricCurrentTime，lines 来自 parserCore，seed 使用歌曲 id；
-// - 背景使用 Folia 内置 common（封面柔光 + 无 3D/重型依赖），并覆盖顶部品牌角标为「拾音」（无 FOLIA·CLASSIC）。
+// - 背景使用 Folia 内置 common（封面柔光 + 无 3D/重型依赖），并覆盖顶部品牌角标为「拾音 · 沉浸歌词」；
+// - 可调项（对齐 / 字号 / 字体 / classic 流光参数 / 副字幕）对齐 Folia 原 classic 设置面板：全部透传给官方
+//   VisualizerRenderer 的 props（classicTuning / lyricsFontScale / theme / subtitle*），不自己重排歌词。
 
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { motionValue } from 'framer-motion';
 import VisualizerRenderer from '../visualizer/VisualizerRenderer';
 import { useVisualizerSettingsStore } from '../../stores/useVisualizerSettingsStore';
@@ -13,7 +15,7 @@ import { COVER_PALETTES, fmtTime } from './pickupMockData';
 import { selectCurrentSong, usePickUpStore } from './pickupStore';
 import { getPickupAudioEngine } from './pickupAudioEngine';
 import { Ic } from './PickUpIcons';
-import type { Line } from '../../types';
+import type { ClassicTuning, Line } from '../../types';
 
 const IMMERSIVE_THEME: Theme = {
     name: 'PickUp Classic',
@@ -37,6 +39,19 @@ interface Props {
     activeLineIndex: number;
 }
 
+const FONT_STYLES: Array<{ id: 'sans' | 'serif' | 'mono'; label: string }> = [
+    { id: 'sans', label: '黑体' },
+    { id: 'serif', label: '宋体' },
+    { id: 'mono', label: '等宽' },
+];
+const ALIGN_OPTIONS: Array<{ id: 'auto' | 'left' | 'center' | 'right'; label: string }> = [
+    { id: 'auto', label: '自动' },
+    { id: 'left', label: '左' },
+    { id: 'center', label: '中' },
+    { id: 'right', label: '右' },
+];
+const FONT_SCALE_STOPS = [0.85, 1.0, 1.15, 1.3, 1.4];
+
 export const ImmersiveClassicPage: React.FC<Props> = ({ lines, activeLineIndex }) => {
     const open = usePickUpStore(s => s.immersiveOpen);
     const song = usePickUpStore(selectCurrentSong);
@@ -44,7 +59,14 @@ export const ImmersiveClassicPage: React.FC<Props> = ({ lines, activeLineIndex }
     const durationSec = usePickUpStore(s => s.durationSec);
     const isPlaying = usePickUpStore(s => s.isPlaying);
     const loopMode = usePickUpStore(s => s.loopMode);
-    const lyricsFontLarge = usePickUpStore(s => s.lyricsFontLarge);
+    const lyricAlign = usePickUpStore(s => s.lyricAlign);
+    const lyricFontScale = usePickUpStore(s => s.lyricFontScale);
+    const lyricFontStyle = usePickUpStore(s => s.lyricFontStyle);
+    const classicWordRotation = usePickUpStore(s => s.classicWordRotation);
+    const classicWordSpacing = usePickUpStore(s => s.classicWordSpacing);
+    const classicBreathing = usePickUpStore(s => s.classicBreathing);
+    const classicLegacyLayout = usePickUpStore(s => s.classicLegacyLayout);
+    const classicAvoidOverlap = usePickUpStore(s => s.classicAvoidOverlap);
 
     const closeImmersive = usePickUpStore(s => s.closeImmersive);
     const togglePlay = usePickUpStore(s => s.togglePlay);
@@ -52,11 +74,17 @@ export const ImmersiveClassicPage: React.FC<Props> = ({ lines, activeLineIndex }
     const prevSong = usePickUpStore(s => s.prevSong);
     const seekTo = usePickUpStore(s => s.seekTo);
     const cycleLoopMode = usePickUpStore(s => s.cycleLoopMode);
-    const toggleLyricFontSize = usePickUpStore(s => s.toggleLyricFontSize);
     const openPlayer = usePickUpStore(s => s.openPlayer);
+    const setLyricAlign = usePickUpStore(s => s.setLyricAlign);
+    const setLyricFontScale = usePickUpStore(s => s.setLyricFontScale);
+    const setLyricFontStyle = usePickUpStore(s => s.setLyricFontStyle);
+    const setClassicTuning = usePickUpStore(s => s.setClassicTuning);
+    const resetClassicTuning = usePickUpStore(s => s.resetClassicTuning);
 
     const [isFullscreen, setIsFullscreen] = useState(Boolean(document.fullscreenElement));
     const [idle, setIdle] = useState(false);
+    const [panelOpen, setPanelOpen] = useState(false);
+    const panelRef = useRef<HTMLDivElement>(null);
 
     const fallbackCoverDataUri = buildCoverDataUri(song.cover, song.title);
     const engine = getPickupAudioEngine();
@@ -75,6 +103,8 @@ export const ImmersiveClassicPage: React.FC<Props> = ({ lines, activeLineIndex }
         if (open) {
             const st = useVisualizerSettingsStore.getState();
             if (st.visualizerMode !== 'classic') st.handleSetVisualizerMode('classic');
+        } else {
+            setPanelOpen(false);
         }
     }, [open]);
 
@@ -107,17 +137,59 @@ export const ImmersiveClassicPage: React.FC<Props> = ({ lines, activeLineIndex }
         };
     }, [open]);
 
+    // 调节面板：Esc 关闭面板（捕获阶段拦截，避免直接退出沉浸层）；点击面板外部关闭
+    useEffect(() => {
+        if (!panelOpen) return;
+        const onKey = (e: KeyboardEvent) => {
+            if (e.key === 'Escape') {
+                e.preventDefault();
+                e.stopImmediatePropagation();
+                setPanelOpen(false);
+            }
+        };
+        const onDown = (e: PointerEvent) => {
+            const t = e.target as Node | null;
+            if (panelRef.current && t && !panelRef.current.contains(t)) {
+                const btn = (t as HTMLElement).closest?.('[data-pk-action="toggle-immersive-settings"]');
+                if (!btn) setPanelOpen(false);
+            }
+        };
+        window.addEventListener('keydown', onKey, true);
+        window.addEventListener('pointerdown', onDown, true);
+        return () => {
+            window.removeEventListener('keydown', onKey, true);
+            window.removeEventListener('pointerdown', onDown, true);
+        };
+    }, [panelOpen]);
+
+    // 主题：字体风格/字重透传给 Folia 官方 VisualizerRenderer（classic 通过 resolveThemeFontStack / resolveThemeFontWeight 读取）
+    const theme: Theme = {
+        ...IMMERSIVE_THEME,
+        fontStyle: lyricFontStyle,
+        fontWeight: 700,
+    };
+    const classicTuning: ClassicTuning = {
+        enableWordRotation: classicWordRotation,
+        breathingFloatMultiplier: classicBreathing,
+        useLegacyLayout: classicLegacyLayout,
+        wordSpacing: classicWordSpacing,
+        avoidOverlap: classicAvoidOverlap,
+        lyricAlign,
+    };
+
     // 背景画布的静态打底（当官方背景层首帧尚未就绪时兜底，确保首帧即暖色柔光）
     const pal = COVER_PALETTES[song.cover % 12];
     const fallbackBg = `radial-gradient(circle at 24% 30%, ${pal[1]} 0%, transparent 56%), radial-gradient(circle at 76% 34%, ${pal[0]} 0%, transparent 52%), radial-gradient(circle at 52% 82%, ${pal[2]} 0%, transparent 58%), linear-gradient(135deg, #141024 0%, #0b0a14 60%, #120c18 100%)`;
 
     return (
         <section
-            className={`pk-im-page ${open ? 'active' : ''} ${idle ? 'pk-idle' : ''}`}
+            className={`pk-im-page ${open ? 'active' : ''} ${idle && !panelOpen ? 'pk-idle' : ''}`}
             aria-label="沉浸动态歌词"
             aria-hidden={!open}
             data-pk-overlay="immersive"
             data-pk-visualizer="classic"
+            data-pk-lyric-align={lyricAlign}
+            data-pk-lyric-font-scale={lyricFontScale}
         >
             <div style={{ position: 'absolute', inset: 0, background: fallbackBg, zIndex: 0 }} />
             {open && (
@@ -128,8 +200,8 @@ export const ImmersiveClassicPage: React.FC<Props> = ({ lines, activeLineIndex }
                         duration={durationSec}
                         currentLineIndex={activeLineIndex}
                         lines={lines}
-                        theme={IMMERSIVE_THEME}
-                        subtitleTheme={IMMERSIVE_THEME}
+                        theme={theme}
+                        subtitleTheme={theme}
                         isDaylight={false}
                         audioPower={audioPower}
                         audioBands={audioBands}
@@ -140,8 +212,8 @@ export const ImmersiveClassicPage: React.FC<Props> = ({ lines, activeLineIndex }
                         coverUrl={song.coverUrl || fallbackCoverDataUri}
                         seed={`pickup-${song.id}`}
                         paused={!isPlaying}
-                        lyricsFontScale={lyricsFontLarge ? 1.22 : 1}
-                        subtitleFontScale={1}
+                        lyricsFontScale={lyricFontScale}
+                        subtitleFontScale={Math.min(1.4, Math.max(0.85, lyricFontScale))}
                         showSubtitleTranslation
                         hideTranslationSubtitle={false}
                         subtitleContentMode="translation"
@@ -154,13 +226,7 @@ export const ImmersiveClassicPage: React.FC<Props> = ({ lines, activeLineIndex }
                                 disableVignette: false,
                             },
                         }}
-                        classicTuning={{
-                            enableWordRotation: true,
-                            breathingFloatMultiplier: 1,
-                            useLegacyLayout: false,
-                            wordSpacing: 0.7,
-                            avoidOverlap: false,
-                        }}
+                        classicTuning={classicTuning}
                     />
                 </div>
             )}
@@ -174,8 +240,16 @@ export const ImmersiveClassicPage: React.FC<Props> = ({ lines, activeLineIndex }
                     <span className="pk-im-brand-tag" data-pk-brand="immersive">拾音 · 沉浸歌词</span>
                 </div>
                 <div className="pk-im-top-right">
-                    <button type="button" className="pk-im-pill" onClick={toggleLyricFontSize} title="切换歌词字号">
-                        字号 · {lyricsFontLarge ? '大字' : '标准'}
+                    <button
+                        type="button"
+                        className={`pk-im-pill ${panelOpen ? 'active' : ''}`}
+                        onClick={() => setPanelOpen(v => !v)}
+                        title="歌词调节（对齐 / 字号 / 字体 / 流光参数）"
+                        aria-expanded={panelOpen}
+                        aria-haspopup="dialog"
+                        data-pk-action="toggle-immersive-settings"
+                    >
+                        <Ic id="sliders" size={15} /><span>调节</span>
                     </button>
                     <button type="button" className="pk-im-pill" onClick={toggleFullscreen} title="切换浏览器全屏（F）">
                         <Ic id={isFullscreen ? 'min' : 'max'} size={15} />
@@ -186,6 +260,117 @@ export const ImmersiveClassicPage: React.FC<Props> = ({ lines, activeLineIndex }
                     </button>
                 </div>
             </div>
+
+            {open && panelOpen && (
+                <div className="pk-im-settings" ref={panelRef} role="dialog" aria-label="歌词调节" data-pk-panel="immersive-settings">
+                    <div className="pk-im-settings-head">
+                        <span className="pk-im-settings-title">歌词调节</span>
+                        <button type="button" className="pk-im-settings-reset" onClick={() => { resetClassicTuning(); setLyricAlign('center'); setLyricFontScale(1); setLyricFontStyle('sans'); }} title="恢复默认">重置</button>
+                    </div>
+
+                    <div className="pk-im-set-row">
+                        <span className="pk-im-set-label">对齐方式</span>
+                        <div className="pk-im-seg" role="group" aria-label="歌词对齐方式">
+                            {ALIGN_OPTIONS.map(o => (
+                                <button
+                                    key={o.id}
+                                    type="button"
+                                    className={`pk-im-seg-btn ${lyricAlign === o.id ? 'active' : ''}`}
+                                    aria-pressed={lyricAlign === o.id}
+                                    onClick={() => setLyricAlign(o.id)}
+                                    data-pk-align={o.id}
+                                >{o.label}</button>
+                            ))}
+                        </div>
+                    </div>
+
+                    <div className="pk-im-set-row">
+                        <span className="pk-im-set-label">字号 <em className="pk-num">{Math.round(lyricFontScale * 100)}%</em></span>
+                        <div className="pk-im-seg" role="group" aria-label="歌词字号">
+                            {FONT_SCALE_STOPS.map(v => (
+                                <button
+                                    key={v}
+                                    type="button"
+                                    className={`pk-im-seg-btn ${Math.abs(lyricFontScale - v) < 0.01 ? 'active' : ''}`}
+                                    aria-pressed={Math.abs(lyricFontScale - v) < 0.01}
+                                    onClick={() => setLyricFontScale(v)}
+                                    data-pk-font-scale={v}
+                                >{v <= 0.85 ? '小' : v >= 1.3 ? '特大' : v >= 1.15 ? '大' : '标准'}</button>
+                            ))}
+                        </div>
+                    </div>
+
+                    <div className="pk-im-set-row">
+                        <span className="pk-im-set-label">字体</span>
+                        <div className="pk-im-seg" role="group" aria-label="歌词字体">
+                            {FONT_STYLES.map(f => (
+                                <button
+                                    key={f.id}
+                                    type="button"
+                                    className={`pk-im-seg-btn ${lyricFontStyle === f.id ? 'active' : ''}`}
+                                    aria-pressed={lyricFontStyle === f.id}
+                                    onClick={() => setLyricFontStyle(f.id)}
+                                    data-pk-font-style={f.id}
+                                >{f.label}</button>
+                            ))}
+                        </div>
+                    </div>
+
+                    <div className="pk-im-set-row">
+                        <span className="pk-im-set-label">逐字旋转</span>
+                        <button
+                            type="button"
+                            role="switch"
+                            aria-checked={classicWordRotation}
+                            className={`pk-im-switch ${classicWordRotation ? 'on' : ''}`}
+                            onClick={() => setClassicTuning({ enableWordRotation: !classicWordRotation })}
+                            data-pk-tuning="wordRotation"
+                        ><i /></button>
+                    </div>
+
+                    <div className="pk-im-set-row">
+                        <span className="pk-im-set-label">排版模式</span>
+                        <div className="pk-im-seg" role="group" aria-label="排版模式">
+                            <button type="button" className={`pk-im-seg-btn ${!classicLegacyLayout ? 'active' : ''}`} aria-pressed={!classicLegacyLayout} onClick={() => setClassicTuning({ useLegacyLayout: false })} data-pk-tuning="layout-adaptive">自适应</button>
+                            <button type="button" className={`pk-im-seg-btn ${classicLegacyLayout ? 'active' : ''}`} aria-pressed={classicLegacyLayout} onClick={() => setClassicTuning({ useLegacyLayout: true })} data-pk-tuning="layout-legacy">旧版</button>
+                        </div>
+                    </div>
+
+                    <label className="pk-im-set-row pk-im-set-slider">
+                        <span className="pk-im-set-label">呼吸浮动 <em className="pk-num">{classicBreathing.toFixed(2)}×</em></span>
+                        <input
+                            type="range" min={0} max={2} step={0.05} value={classicBreathing}
+                            aria-label="呼吸浮动范围"
+                            onChange={(e) => setClassicTuning({ breathingFloatMultiplier: Number(e.target.value) })}
+                            data-pk-tuning="breathing"
+                        />
+                    </label>
+
+                    <label className="pk-im-set-row pk-im-set-slider">
+                        <span className="pk-im-set-label">单词间距 <em className="pk-num">{classicWordSpacing.toFixed(2)}×</em></span>
+                        <input
+                            type="range" min={0} max={2} step={0.05} value={classicWordSpacing}
+                            aria-label="单词间距"
+                            disabled={classicLegacyLayout}
+                            onChange={(e) => setClassicTuning({ wordSpacing: Number(e.target.value) })}
+                            data-pk-tuning="wordSpacing"
+                        />
+                    </label>
+
+                    <div className="pk-im-set-row">
+                        <span className="pk-im-set-label">防止文字重叠</span>
+                        <button
+                            type="button"
+                            role="switch"
+                            aria-checked={classicAvoidOverlap}
+                            disabled={classicLegacyLayout}
+                            className={`pk-im-switch ${classicAvoidOverlap ? 'on' : ''}`}
+                            onClick={() => setClassicTuning({ avoidOverlap: !classicAvoidOverlap })}
+                            data-pk-tuning="avoidOverlap"
+                        ><i /></button>
+                    </div>
+                </div>
+            )}
 
             <div className="pk-im-bottom">
                 <div className="pk-im-bar">

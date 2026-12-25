@@ -11,7 +11,7 @@ export const PLATFORMS: Record<PlatformId, PlatformInfo> = {
         benefit: '歌单、收藏与会员曲完整权益',
         qrHint: '打开网易云音乐 App → 右上角「扫一扫」',
         qrAppHint: '打开手机上的网易云音乐 App，点击右上角「扫一扫」',
-        user: '网易云乐迷', homeTag: '你的网易云音乐口味 · 精选推荐',
+        user: '网易云乐迷', homeTag: '你的网易云音乐口味',
         dailyTitle: '每日推荐', dailySub: '根据你的红心口味，今天为你推荐好歌',
         recNames: [],
         chartNames: ['热歌榜', '飙升榜', '新歌榜', '原创音乐榜'],
@@ -21,7 +21,7 @@ export const PLATFORMS: Record<PlatformId, PlatformInfo> = {
         benefit: '绿钻曲库、巅峰榜与每日30首',
         qrHint: '打开 QQ音乐 App 或手机 QQ →「扫一扫」',
         qrAppHint: '打开手机上的 QQ音乐 App 或手机 QQ，点击「扫一扫」',
-        user: 'QQ音乐乐迷', homeTag: '你的 QQ音乐口味 · 精选推荐',
+        user: 'QQ音乐乐迷', homeTag: '你的 QQ音乐口味',
         dailyTitle: '每日 30 首', dailySub: '根据你的偏好生成的每日歌单，0 点更新',
         recNames: [],
         chartNames: ['巅峰榜·流行指数', '巅峰榜·飙升', '巅峰榜·新歌', '腾讯音乐由你榜'],
@@ -31,7 +31,7 @@ export const PLATFORMS: Record<PlatformId, PlatformInfo> = {
         benefit: '酷狗歌单、TOP500 与会员曲',
         qrHint: '打开酷狗音乐 App →「扫一扫」',
         qrAppHint: '打开手机上的酷狗音乐 App，点击右上角「扫一扫」',
-        user: '酷狗乐迷', homeTag: '酷狗精选推荐 · 懂你耳朵',
+        user: '酷狗乐迷', homeTag: '懂你耳朵',
         dailyTitle: '每日推荐', dailySub: '来自你酷狗账号的个性化推荐',
         recNames: [],
         chartNames: ['酷狗 TOP500', '飙升榜', '新歌榜', '华语新歌榜'],
@@ -41,10 +41,10 @@ export const PLATFORMS: Record<PlatformId, PlatformInfo> = {
         benefit: '波点歌单同步与会员曲权益',
         qrHint: '打开波点音乐 App →「我的」→「扫一扫」',
         qrAppHint: '打开波点音乐 App →「我的」→「扫一扫」',
-        user: '波点乐迷', homeTag: '你的波点口味 · 心动氛围精选',
+        user: '波点乐迷', homeTag: '你的波点口味',
         dailyTitle: '我的喜欢', dailySub: '一键收听你标记喜欢的歌曲',
         recNames: [],
-        chartNames: ['热门精选', '飙升风向', '新歌风向', '氛围私藏'],
+        chartNames: ['热歌榜', '飙升榜', '新歌榜', '氛围私藏'],
     },
 };
 
@@ -73,7 +73,7 @@ const COVER_SHORT_MAP: Array<[string, string]> = [
 ];
 
 export const shortCoverLabel = (label: string): string => {
-    const s = String(label || '精选').trim();
+    const s = String(label || '歌曲').trim();
     for (const [k, v] of COVER_SHORT_MAP) if (s.startsWith(k) || s.includes(k)) return v;
     const seg = s.split(/[｜|·—\s]/)[0].trim() || s;
     if (/[一-鿿]/.test(seg.slice(0, 2)) && seg.length > 3) {
@@ -105,12 +105,12 @@ export const stableNumericId = (key: string): number => {
 
 export const emptyHomeProfile = (): { greet: string; tag: string; sub: string; artCi: number; artLabel: string; dailyTitle: string; dailySub: string } => ({
     greet: '静听此刻，好歌正在路上',
-    tag: '今日精选',
+    tag: '今日热门',
     sub: '',
     artCi: 0,
     artLabel: '今日热门',
     dailyTitle: '今日热门',
-    dailySub: '公开热歌与热门精选，点开即听',
+    dailySub: '公开热歌，点开即听',
 });
 
 export const fallbackPlaylistMeta = (pid: string): PickUpPlaylist => ({

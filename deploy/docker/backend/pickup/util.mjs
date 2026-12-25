@@ -70,6 +70,32 @@ export const httpsUrl = (value) => {
     return text;
 };
 
+/**
+ * 封面清晰度归一（列表卡与详情共用同一张清晰封面）：
+ * - 网易云 p*.music.126.net 封面统一改成 ?param=500y500（去掉接口附带的 thumbnail=140y140 / watermark / enlarge 参数，实测 140px 仅 52KB、500px 443KB）；
+ * - QQ y.gtimg.cn T002R300x300M000 升为 T002R500x500M000；
+ * - 其他 CDN 原样返回。空串原样返回。
+ */
+export const coverHd = (value, size = 500) => {
+    const u = httpsUrl(value);
+    if (!u) return '';
+    try {
+        const parsed = new URL(u);
+        const host = parsed.hostname.toLowerCase();
+        if (host.endsWith('music.126.net')) {
+            const clean = `${parsed.origin}${parsed.pathname}`;
+            return `${clean}?param=${size}y${size}`;
+        }
+        if (host.endsWith('gtimg.cn') && /\/T002R300x300M000/.test(parsed.pathname)) {
+            return `${parsed.origin}${parsed.pathname.replace(/\/T002R300x300M000/, '/T002R500x500M000')}`;
+        }
+        if (host.endsWith('kugou.com') && /\{size\}/.test(u)) return u.replace('{size}', String(size));
+        return u;
+    } catch {
+        return u;
+    }
+};
+
 export const toInt = (value) => {
     const n = Number(value);
     return Number.isFinite(n) ? Math.trunc(n) : 0;

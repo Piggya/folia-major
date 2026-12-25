@@ -36,6 +36,10 @@ import { getPickupAudioEngine } from './pickupAudioEngine';
 
 export type PickupThemeMode = 'dark' | 'light';
 
+export type QualityId = 'standard' | 'high' | 'lossless';
+export interface QualityLevel { id: QualityId; label: string; kbps: number; format?: string; }
+export type LyricAlign = 'auto' | 'left' | 'center' | 'right';
+
 export const STORAGE_KEYS = {
     theme: 'pickup_theme_mode',
     loginPromptSeen: 'folia_login_prompt_seen',
@@ -44,7 +48,38 @@ export const STORAGE_KEYS = {
     likedSongs: 'pickup_liked_songs',
     collectedPlaylists: 'pickup_collected_playlists',
     collectedItems: 'pickup_collected_playlist_items',
+    lyricAlign: 'pickup_lyric_align',
+    lyricFontScale: 'pickup_lyric_font_scale',
+    lyricFontStyle: 'pickup_lyric_font_style',
+    classicTuning: 'pickup_classic_tuning',
+    qualityPref: 'pickup_quality_pref',
 } as const;
+
+const QUALITY_LABELS: Record<QualityId, string> = { standard: '标准', high: '高', lossless: '无损' };
+const QUALITY_ORDER: QualityId[] = ['standard', 'high', 'lossless'];
+const readClassicTuningLocal = () => {
+    const d = { enableWordRotation: true, wordSpacing: 0.7, breathingFloatMultiplier: 1, useLegacyLayout: false, avoidOverlap: false };
+    const raw = readJson<Partial<typeof d>>(STORAGE_KEYS.classicTuning, {});
+    return {
+        enableWordRotation: raw.enableWordRotation ?? d.enableWordRotation,
+        wordSpacing: typeof raw.wordSpacing === 'number' ? Math.min(2, Math.max(0, raw.wordSpacing)) : d.wordSpacing,
+        breathingFloatMultiplier: typeof raw.breathingFloatMultiplier === 'number' ? Math.min(2, Math.max(0, raw.breathingFloatMultiplier)) : d.breathingFloatMultiplier,
+        useLegacyLayout: raw.useLegacyLayout ?? d.useLegacyLayout,
+        avoidOverlap: raw.avoidOverlap ?? d.avoidOverlap,
+    };
+};
+const readLyricAlign = (): LyricAlign => {
+    const v = safeGet(STORAGE_KEYS.lyricAlign);
+    return v === 'auto' || v === 'left' || v === 'right' ? v : 'center';
+};
+const readLyricFontScale = (): number => {
+    const n = parseFloat(safeGet(STORAGE_KEYS.lyricFontScale) || '');
+    return Number.isFinite(n) ? Math.min(1.4, Math.max(0.85, n)) : 1;
+};
+const readLyricFontStyle = (): 'sans' | 'serif' | 'mono' => {
+    const v = safeGet(STORAGE_KEYS.lyricFontStyle);
+    return v === 'serif' || v === 'mono' ? v : 'sans';
+};
 
 const safeGet = (key: string): string | null => {
     try { return localStorage.getItem(key); } catch { return null; }
@@ -111,10 +146,8 @@ const shouldAutoOpenLogin = (): boolean => {
     return safeGet(STORAGE_KEYS.loginPromptSeen) !== '1';
 };
 
-const mapQualityToBackend = (q: string): string => {
-    if (q === 'Hi-Res') return 'high';
-    return 'standard';
-};
+/** 首屏登录引导延迟：进入站点后约 1 秒（1000ms）再首次弹出，避免首屏被遮罩盖住。 */
+export const LOGIN_MODAL_DELAY_MS = 1000;
 
 const EMPTY_SONG: PickUpSong = {
     id: 0,
@@ -154,6 +187,8 @@ export interface PickUpStoreState {
     immersiveOpen: boolean;
     queueOpen: boolean;
     loginOpen: boolean;
+    /** 自然首访需在挂载后约 1 秒再弹出登录引导（overlay=login 直达时不走延迟） */
+    shouldAutoLoginLater: boolean;
     loginStep: 1 | 2;
     loginPreferred: PlatformId | null;
     qrStatus: 'waiting' | 'scanned';
@@ -171,6 +206,12 @@ export interface PickUpStoreState {
     positionSec: number;
     durationSec: number;
     quality: string;
+    /** 当前曲目实际可用音质档位（由 /api/pickup/playback/qualities 探测；仅 1 档时界面不显示音质按钮） */
+    qualityLevels: QualityLevel[];
+    qualityProbing: boolean;
+    /** 当前音质来源标注：account | aggregate | lx | free（免费通道如实标注） */
+    playVia: string;
+    playKbps: number;
     loopMode: 'all' | 'one' | 'off';
     volume: number;
     lyricsFontLarge: boolean;
@@ -192,6 +233,20 @@ export interface PickUpStoreState {
     playlistError: string;
     libraryData: (PickUpLibraryData & { profile: ProfileInfo | null }) | null;
     libraryLoading: boolean;
+    /** 我喜欢的音乐锚点：每次点击侧栏「我喜欢的音乐」自增，驱动 LibraryPage 滚动并高亮该区块 */
+    likedFocusSeq: number;
+    /** 歌单卡「直接播放」状态：正在取详情的 pid 与错误提示 */
+    playlistPlayPending: string;
+    playlistPlayError: string;
+    /** 沉浸层可调项（对齐 / 字号 / 字体风格 / classic 流光参数） */
+    lyricAlign: LyricAlign;
+    lyricFontScale: number;
+    lyricFontStyle: 'sans' | 'serif' | 'mono';
+    classicWordRotation: boolean;
+    classicWordSpacing: number;
+    classicBreathing: number;
+    classicLegacyLayout: boolean;
+    classicAvoidOverlap: boolean;
 
     searchResult: {
         kw: string;
@@ -216,6 +271,8 @@ export interface PickUpStoreState {
     doSearch: (kw?: string, tab?: SearchTab) => void;
     openPlaylist: (pid: string) => void;
     openLibraryLiked: () => void;
+    /** 歌单卡「直接播放」：先取歌单详情拿到曲目再入队播放；区分「歌单为空」与「歌单加载失败」 */
+    playPlaylist: (pid: string, shuffle?: boolean) => Promise<void>;
 
     openLogin: (prefer?: PlatformId | null) => void;
     closeLogin: (remember?: boolean) => void;
@@ -247,8 +304,14 @@ export interface PickUpStoreState {
     seekTo: (sec: number) => void;
     setVolume: (v: number) => void;
     toggleMute: () => void;
-    cycleQuality: () => void;
+    /** 选中某档音质：按该档重新取流并提示「已切换音质：XX」；不循环、不静默 */
+    selectQuality: (id: QualityId) => Promise<void>;
     cycleLoopMode: () => void;
+    setLyricAlign: (a: LyricAlign) => void;
+    setLyricFontScale: (v: number) => void;
+    setLyricFontStyle: (s: 'sans' | 'serif' | 'mono') => void;
+    setClassicTuning: (patch: { enableWordRotation?: boolean; wordSpacing?: number; breathingFloatMultiplier?: number; useLegacyLayout?: boolean; avoidOverlap?: boolean }) => void;
+    resetClassicTuning: () => void;
 
     openPlayer: () => void;
     closePlayer: () => void;
@@ -310,17 +373,14 @@ const syncFoliaVolume = (percent: number) => {
     } catch { /* ignore */ }
 };
 
-const qualityLabelToNext = (q: string): string => {
-    const order = ['SQ', 'Hi-Res', '标准'];
-    return order[(order.indexOf(q) + 1) % order.length];
-};
-
 export const usePickUpStore = create<PickUpStoreState>((set, get) => {
     const params = new URLSearchParams(window.location.search);
     const overlay = params.get('overlay');
     const initialSongs = localLikedSongs();
     const initialPlat = readInitialPlatform();
-    const flagsLogin = overlay === 'login' || overlay === 'loginStep2' || shouldAutoOpenLogin();
+    // overlay=login 是直达弹层（立即显示）；自然首访由 PickUpShell 在挂载后 setTimeout(1000) 调 openLogin 延迟弹出
+    const flagsLogin = overlay === 'login' || overlay === 'loginStep2';
+    const shouldAutoLoginLater = !flagsLogin && shouldAutoOpenLogin();
 
     const startQrPolling = (platform: PlatformId, key: string) => {
         clearQrTimer();
@@ -413,11 +473,13 @@ const backfillLyricAsync = async (song: PickUpSong, token: number, lyricRef: Pic
     } catch { /* ignore lyric backfill failure */ }
 };
 
-const doResolveAndPlay = async (song: PickUpSong, token: number, startPosSec = 0) => {
+const doResolveAndPlay = async (song: PickUpSong, token: number, startPosSec = 0, qualityId?: QualityId) => {
         set({ isLoadingTrack: true, lyricStatus: 'loading' });
         let lyricData: LyricData | null = null;
         try {
-            const result = await pickupDataService.resolvePlayback(song, mapQualityToBackend(get().quality));
+            const pref = qualityId || (safeGet(STORAGE_KEYS.qualityPref) as QualityId | null) || 'standard';
+            const wanted = pref === 'high' || pref === 'lossless' ? pref : 'standard';
+            const result = await pickupDataService.resolvePlayback(song, wanted);
             // 用户已经切了别的歌，丢弃迟到结果
             if (token !== playTokenSeq) return;
             if (!result || !result.ok || !result.url) {
@@ -429,6 +491,9 @@ const doResolveAndPlay = async (song: PickUpSong, token: number, startPosSec = 0
                     isLoadingTrack: false,
                     positionSec: 0,
                     lyricStatus: 'empty',
+                    qualityLevels: [],
+                    qualityProbing: false,
+                    playVia: '',
                     vipNotice: {
                         song,
                         platform: song.originSrc,
@@ -463,6 +528,33 @@ const doResolveAndPlay = async (song: PickUpSong, token: number, startPosSec = 0
             if (result.switched && updatedSong.playSrc) {
                 get().pushToast(`已切换来源：${PLATFORMS[updatedSong.playSrc]?.name || updatedSong.playSrc}（歌词已跟随）`);
             }
+            // 如实标注实际来源通道与音质（免费通道 = 公共聚合/洛雪等免费可用通道给出的可播直链）
+            const qId: QualityId = result.quality === 'lossless' ? 'lossless' : (result.quality === 'high' ? 'high' : 'standard');
+            const qLabel = QUALITY_LABELS[qId];
+            const haveLevels = get().qualityLevels.length > 0;
+            set({
+                quality: qLabel,
+                playVia: result.via || (result.tier === 'free' ? 'free' : 'account'),
+                playKbps: Number(result.bitrateKbps || 0),
+                qualityProbing: true,
+                ...(haveLevels ? {} : { qualityLevels: [{ id: qId, label: qLabel, kbps: Number(result.bitrateKbps || 0), format: result.audioFormat || '' }] }),
+            });
+            // 异步探测该曲实际可用音质档位（后端按 standard/high/lossless 各取一次流，用真实码率比较；
+            // 只有 1 档时不显示切换按钮；切档后重新探测结果不变，不会把菜单收掉）
+            void (async () => {
+                try {
+                    const qr = await pickupDataService.probeQualities(song);
+                    if (token !== playTokenSeq) return;
+                    const rawLevels: any[] = Array.isArray(qr?.levels) ? qr.levels : [];
+                    const levels: QualityLevel[] = rawLevels.map((l: any) => ({ id: l.id as QualityId, label: String(l.label || QUALITY_LABELS[l.id as QualityId] || l.id), kbps: Number(l.kbps || 0), format: String(l.format || '') }));
+                    const uniq: QualityLevel[] = [];
+                    for (const id of QUALITY_ORDER) { const hit = levels.find((l) => l.id === id); if (hit) uniq.push(hit); }
+                    if (uniq.length) set({ qualityLevels: uniq, qualityProbing: false });
+                    else set({ qualityProbing: false });
+                } catch {
+                    if (token === playTokenSeq) set({ qualityProbing: false });
+                }
+            })();
 
             const engine = getPickupAudioEngine();
             engine.setLoop(get().loopMode === 'one');
@@ -527,7 +619,11 @@ const doResolveAndPlay = async (song: PickUpSong, token: number, startPosSec = 0
         isLoadingTrack: false,
         positionSec: 0,
         durationSec: 0,
-        quality: 'SQ',
+        quality: '标准',
+        qualityLevels: [],
+        qualityProbing: false,
+        playVia: '',
+        playKbps: 0,
         loopMode: 'all',
         volume: 72,
         lyricsFontLarge: false,
@@ -549,6 +645,17 @@ const doResolveAndPlay = async (song: PickUpSong, token: number, startPosSec = 0
         playlistError: '',
         libraryData: null,
         libraryLoading: false,
+        likedFocusSeq: 0,
+        playlistPlayPending: '',
+        playlistPlayError: '',
+        lyricAlign: readLyricAlign(),
+        lyricFontScale: readLyricFontScale(),
+        lyricFontStyle: readLyricFontStyle(),
+        classicWordRotation: readClassicTuningLocal().enableWordRotation,
+        classicWordSpacing: readClassicTuningLocal().wordSpacing,
+        classicBreathing: readClassicTuningLocal().breathingFloatMultiplier,
+        classicLegacyLayout: readClassicTuningLocal().useLegacyLayout,
+        classicAvoidOverlap: readClassicTuningLocal().avoidOverlap,
 
         searchResult: null,
         searchLoading: false,
@@ -610,10 +717,15 @@ const doResolveAndPlay = async (song: PickUpSong, token: number, startPosSec = 0
         },
         openPlaylist: (pid) => get().navigate({ name: 'playlist', pid }),
         openLibraryLiked: () => {
-            get().navigate({ name: 'library' });
-            set({ route: { name: 'library', focusLiked: true } });
+            // 修复：此前 navigate({name:'library'}) 在已在 library 页时不会重新渲染/滚动，点击「我喜欢的音乐」看起来毫无反应。
+            // 现在统一：1) 记录历史；2) 切到 library 并带 focusLiked；3) likedFocusSeq 自增，由 LibraryPage 滚到「我喜欢的音乐」区块并短暂高亮。
+            const s = get();
+            const history = s.route.name === 'library' ? s.history : [...s.history.slice(-19), s.route];
+            set({ route: { name: 'library', focusLiked: true }, history, likedFocusSeq: s.likedFocusSeq + 1 });
+            if (s.platform) void get().loadLibrary();
         },
 
+        shouldAutoLoginLater,
         openLogin: (prefer = null) => {
             clearQrTimer();
             qrSessionSeq++;
@@ -897,6 +1009,10 @@ const doResolveAndPlay = async (song: PickUpSong, token: number, startPosSec = 0
                 isPlaying: true,
                 lyricData: null,
                 activeLineIndex: -1,
+                qualityLevels: [],
+                qualityProbing: false,
+                playVia: '',
+                playKbps: 0,
                 ...(openPage ? { playerOpen: true, immersiveOpen: false } : {}),
             });
             syncFoliaPlayerState(true);
@@ -904,7 +1020,8 @@ const doResolveAndPlay = async (song: PickUpSong, token: number, startPosSec = 0
         },
         playSongs: (list, shuffle = false) => {
             if (!list || !list.length) {
-                get().pushToast('该歌单暂无曲目');
+                // 只有调用方明确拿到「空曲目列表」才提示空歌单；加载失败走 playPlaylist 的独立错误分支
+                get().pushToast('这个歌单还没有曲目');
                 return;
             }
             const arr = list.map((x) => ({ ...x }));
@@ -915,6 +1032,33 @@ const doResolveAndPlay = async (song: PickUpSong, token: number, startPosSec = 0
                 }
             }
             get().playSongAt(arr[0], arr, false);
+        },
+        playPlaylist: async (pid, shuffle = false) => {
+            const s = get();
+            if (!pid) return;
+            const cached = s.playlistCache[pid];
+            if (cached && cached.tracks && cached.tracks.length) {
+                const list = cached.tracks;
+                get().playSongs(shuffle ? [...list] : list, shuffle);
+                return;
+            }
+            // 歌单卡只有摘要没有曲目：先取详情拿到 tracks 再入队播放（此前直接传空数组导致「无曲目」）
+            set({ playlistPlayPending: pid, playlistPlayError: '' });
+            try {
+                const detail = await pickupDataService.getPlaylistDetail(pid);
+                const tracks = detail?.tracks || [];
+                set((st) => ({ playlistCache: { ...st.playlistCache, [pid]: detail }, playlistPlayPending: '' }));
+                if (!tracks.length) {
+                    set({ playlistPlayError: 'empty' });
+                    get().pushToast('这个歌单里确实还没有曲目');
+                    return;
+                }
+                get().playSongs(shuffle ? [...tracks] : tracks, shuffle);
+            } catch (e) {
+                const msg = e instanceof Error ? e.message : '网络错误';
+                set({ playlistPlayPending: '', playlistPlayError: msg });
+                get().pushToast('歌单曲目加载失败，请稍后重试');
+            }
         },
         togglePlay: () => {
             const engine = getPickupAudioEngine();
@@ -971,10 +1115,60 @@ const doResolveAndPlay = async (song: PickUpSong, token: number, startPosSec = 0
             set({ volume: val });
         },
         toggleMute: () => get().setVolume(get().volume === 0 ? 72 : 0),
-        cycleQuality: () => {
-            const next = qualityLabelToNext(get().quality);
-            set({ quality: next });
-            get().pushToast(`音质已切换为 ${next}${next !== '标准' ? '（按实际可用音质播放）' : ''}`);
+        selectQuality: async (id) => {
+            const s = get();
+            const level = s.qualityLevels.find((l) => l.id === id);
+            if (!level) return;
+            const cur = s.queue[s.currentQueueIndex];
+            if (!cur) return;
+            const label = level.label || QUALITY_LABELS[id] || id;
+            set({ quality: label });
+            try { safeSet(STORAGE_KEYS.qualityPref, id); } catch { /* ignore */ }
+            get().pushToast(`已切换音质：${label}`);
+            const token = ++playTokenSeq;
+            await doResolveAndPlay(cur, token, 0, id);
+        },
+        setLyricAlign: (a) => {
+            safeSet(STORAGE_KEYS.lyricAlign, a);
+            set({ lyricAlign: a });
+        },
+        setLyricFontScale: (v) => {
+            const next = Math.min(1.4, Math.max(0.85, Math.round(v * 100) / 100));
+            safeSet(STORAGE_KEYS.lyricFontScale, String(next));
+            set({ lyricFontScale: next });
+        },
+        setLyricFontStyle: (st) => {
+            safeSet(STORAGE_KEYS.lyricFontStyle, st);
+            set({ lyricFontStyle: st });
+        },
+        setClassicTuning: (patch) => {
+            const cur = readClassicTuningLocal();
+            const next = {
+                enableWordRotation: patch.enableWordRotation ?? cur.enableWordRotation,
+                wordSpacing: typeof patch.wordSpacing === 'number' ? Math.min(2, Math.max(0, patch.wordSpacing)) : cur.wordSpacing,
+                breathingFloatMultiplier: typeof patch.breathingFloatMultiplier === 'number' ? Math.min(2, Math.max(0, patch.breathingFloatMultiplier)) : cur.breathingFloatMultiplier,
+                useLegacyLayout: patch.useLegacyLayout ?? cur.useLegacyLayout,
+                avoidOverlap: patch.avoidOverlap ?? cur.avoidOverlap,
+            };
+            safeSet(STORAGE_KEYS.classicTuning, JSON.stringify(next));
+            set({
+                classicWordRotation: next.enableWordRotation,
+                classicWordSpacing: next.wordSpacing,
+                classicBreathing: next.breathingFloatMultiplier,
+                classicLegacyLayout: next.useLegacyLayout,
+                classicAvoidOverlap: next.avoidOverlap,
+            });
+        },
+        resetClassicTuning: () => {
+            const d = { enableWordRotation: true, wordSpacing: 0.7, breathingFloatMultiplier: 1, useLegacyLayout: false, avoidOverlap: false };
+            safeSet(STORAGE_KEYS.classicTuning, JSON.stringify(d));
+            set({
+                classicWordRotation: d.enableWordRotation,
+                classicWordSpacing: d.wordSpacing,
+                classicBreathing: d.breathingFloatMultiplier,
+                classicLegacyLayout: d.useLegacyLayout,
+                classicAvoidOverlap: d.avoidOverlap,
+            });
         },
         cycleLoopMode: () => {
             const order: Array<'all' | 'one' | 'off'> = ['all', 'one', 'off'];

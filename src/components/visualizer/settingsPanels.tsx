@@ -52,6 +52,7 @@ export const ClassicSettingsPanel: React.FC<VisualizerSettingsPanelProps<Classic
             classicTuning.wordSpacing ?? DEFAULT_CLASSIC_TUNING.wordSpacing ?? 0.7
         ),
         avoidOverlap: classicTuning.avoidOverlap ?? DEFAULT_CLASSIC_TUNING.avoidOverlap ?? false,
+        lyricAlign: classicTuning.lyricAlign ?? DEFAULT_CLASSIC_TUNING.lyricAlign ?? 'auto',
     };
     const drag = { onDragStart: onSliderPointerDown, onDragEnd: onSliderCommit };
 
@@ -83,6 +84,18 @@ export const ClassicSettingsPanel: React.FC<VisualizerSettingsPanelProps<Classic
                 format={times}
                 onChange={(value) => onClassicTuningChange?.({ breathingFloatMultiplier: value })}
             />
+            <Row label={t('options.classicLyricAlign')}>
+                <Segmented
+                    value={resolvedClassicTuning.lyricAlign}
+                    options={[
+                        { value: 'auto', label: t('options.classicLyricAlignAuto') },
+                        { value: 'left', label: t('options.classicLyricAlignLeft') },
+                        { value: 'center', label: t('options.classicLyricAlignCenter') },
+                        { value: 'right', label: t('options.classicLyricAlignRight') },
+                    ]}
+                    onChange={(next) => onClassicTuningChange?.({ lyricAlign: next as ClassicTuning['lyricAlign'] })}
+                />
+            </Row>
             <Reveal when={!resolvedClassicTuning.useLegacyLayout}>
                 <SliderRow
                     {...drag}

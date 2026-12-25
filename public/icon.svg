@@ -1,12 +1,27 @@
-<svg width="512" height="512" viewBox="0 0 512 512" fill="none" xmlns="http://www.w3.org/2000/svg">
-  <!-- Background: black rounded square -->
-  <rect x="32" y="32" width="448" height="448" rx="112" fill="#000000"/>
-
-  <!-- Capital "F" stacked from a few rectangular blocks -->
-  <g fill="#FFFFFF">
-    <rect x="141" y="86" width="88" height="156" rx="10"/>
-    <rect x="241" y="86" width="150" height="84" rx="10"/>
-    <rect x="141" y="254" width="200" height="80" rx="10"/>
-    <rect x="141" y="346" width="88" height="80" rx="10"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <linearGradient id="pk-bg" x1="0" y1="0" x2="0.25" y2="1">
+      <stop offset="0%" stop-color="#15141f"/>
+      <stop offset="52%" stop-color="#0b0c11"/>
+      <stop offset="100%" stop-color="#0f0d16"/>
+    </linearGradient>
+    <radialGradient id="pk-h1" cx="22%" cy="20%" r="62%"><stop offset="0%" stop-color="#ba6e82" stop-opacity=".34"/><stop offset="100%" stop-color="#ba6e82" stop-opacity="0"/></radialGradient>
+    <radialGradient id="pk-h2" cx="86%" cy="36%" r="60%"><stop offset="0%" stop-color="#628ed0" stop-opacity=".30"/><stop offset="100%" stop-color="#628ed0" stop-opacity="0"/></radialGradient>
+    <radialGradient id="pk-h3" cx="50%" cy="102%" r="66%"><stop offset="0%" stop-color="#c08660" stop-opacity=".22"/><stop offset="100%" stop-color="#c08660" stop-opacity="0"/></radialGradient>
+    <linearGradient id="pk-glyph" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#fafafc"/><stop offset="100%" stop-color="#e8e4ee"/></linearGradient>
+    <radialGradient id="pk-dotglow" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="#ffffff" stop-opacity=".55"/><stop offset="100%" stop-color="#ffffff" stop-opacity="0"/></radialGradient>
+    <clipPath id="pk-clip"><rect x="0" y="0" width="512" height="512" rx="115"/></clipPath>
+  </defs>
+  <g clip-path="url(#pk-clip)">
+    <rect width="512" height="512" fill="url(#pk-bg)"/>
+    <rect width="512" height="512" fill="url(#pk-h1)"/>
+    <rect width="512" height="512" fill="url(#pk-h2)"/>
+    <rect width="512" height="512" fill="url(#pk-h3)"/>
+    <circle cx="300" cy="248" r="92" fill="url(#pk-dotglow)"/>
+    <!-- 弧线托举圆点（豆包方案 1「掌心拾音」几何重绘） -->
+    <path d="M84 252 C150 236 196 300 262 330 C330 360 396 330 432 190" fill="none" stroke="url(#pk-glyph)" stroke-width="62" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="300" cy="248" r="44" fill="url(#pk-glyph)"/>
   </g>
+  <rect x="1" y="1" width="510" height="510" rx="114" fill="none" stroke="#ffffff" stroke-opacity=".25" stroke-width="2"/>
+  <rect x="104" y="2" width="304" height="4" rx="2" fill="#ffffff" fill-opacity=".55"/>
 </svg>

@@ -31,6 +31,9 @@ export const StandardPlayerPage: React.FC<Props> = ({ lines, activeLineIndex }) 
     const isPlaying = usePickUpStore(s => s.isPlaying);
     const loopMode = usePickUpStore(s => s.loopMode);
     const quality = usePickUpStore(s => s.quality);
+    const qualityLevels = usePickUpStore(s => s.qualityLevels);
+    const playVia = usePickUpStore(s => s.playVia);
+    const playKbps = usePickUpStore(s => s.playKbps);
     const lyricStatus = usePickUpStore(s => s.lyricStatus);
     const isLoadingTrack = usePickUpStore(s => s.isLoadingTrack);
     const queue = usePickUpStore(s => s.queue);
@@ -42,7 +45,7 @@ export const StandardPlayerPage: React.FC<Props> = ({ lines, activeLineIndex }) 
     const prevSong = usePickUpStore(s => s.prevSong);
     const seekTo = usePickUpStore(s => s.seekTo);
     const cycleLoopMode = usePickUpStore(s => s.cycleLoopMode);
-    const cycleQuality = usePickUpStore(s => s.cycleQuality);
+    const selectQuality = usePickUpStore(s => s.selectQuality);
     const openImmersive = usePickUpStore(s => s.openImmersive);
     const setQueueOpen = usePickUpStore(s => s.setQueueOpen);
     const lyricTimeMotion = getPickupAudioEngine().lyricTime;
@@ -54,6 +57,49 @@ export const StandardPlayerPage: React.FC<Props> = ({ lines, activeLineIndex }) 
 
     const trackRef = useRef<HTMLDivElement>(null);
     const viewportRef = useRef<HTMLDivElement>(null);
+    const [qualityMenuOpen, setQualityMenuOpen] = useState(false);
+    const [qualityFocusIdx, setQualityFocusIdx] = useState(0);
+    const qualityMenuRef = useRef<HTMLDivElement>(null);
+    const qualityBtnRef = useRef<HTMLButtonElement>(null);
+
+    // 音质菜单：只有该曲实际可用档位 > 1 时才显示按钮；Esc / 点击外部关闭；上下键选择、Enter 确认
+    const hasQualityChoice = qualityLevels.length > 1;
+    useEffect(() => {
+        if (!hasQualityChoice && qualityMenuOpen) setQualityMenuOpen(false);
+    }, [hasQualityChoice, qualityMenuOpen]);
+    useEffect(() => {
+        if (!qualityMenuOpen) return;
+        const idx = Math.max(0, qualityLevels.findIndex(l => l.label === quality));
+        setQualityFocusIdx(idx);
+        const onKey = (e: KeyboardEvent) => {
+            if (e.key === 'Escape') {
+                e.preventDefault(); e.stopImmediatePropagation();
+                setQualityMenuOpen(false);
+                qualityBtnRef.current?.focus();
+            } else if (e.key === 'ArrowDown') {
+                e.preventDefault(); e.stopImmediatePropagation();
+                setQualityFocusIdx(i => (i + 1) % qualityLevels.length);
+            } else if (e.key === 'ArrowUp') {
+                e.preventDefault(); e.stopImmediatePropagation();
+                setQualityFocusIdx(i => (i - 1 + qualityLevels.length) % qualityLevels.length);
+            } else if (e.key === 'Enter') {
+                e.preventDefault(); e.stopImmediatePropagation();
+                const lv = qualityLevels[qualityFocusIdx];
+                if (lv) { setQualityMenuOpen(false); void selectQuality(lv.id); }
+            }
+        };
+        const onDown = (e: PointerEvent) => {
+            const t = e.target as Node | null;
+            if (t && (qualityMenuRef.current?.contains(t) || qualityBtnRef.current?.contains(t))) return;
+            setQualityMenuOpen(false);
+        };
+        window.addEventListener('keydown', onKey, true);
+        window.addEventListener('pointerdown', onDown, true);
+        return () => {
+            window.removeEventListener('keydown', onKey, true);
+            window.removeEventListener('pointerdown', onDown, true);
+        };
+    }, [qualityMenuOpen, qualityLevels, qualityFocusIdx, quality, selectQuality]);
     const userUntilRef = useRef<number>(0);
     const [showBackCurrent, setShowBackCurrent] = useState(false);
 
@@ -174,15 +220,55 @@ export const StandardPlayerPage: React.FC<Props> = ({ lines, activeLineIndex }) 
                     <div className="pk-p-song-title">{song.title}</div>
                     <div className="pk-p-song-sub">{song.artist}{song.album ? ` · ${song.album}` : ''} <TagBadge tag={song.tag} /></div>
                     {song.playSrc && song.playSrc !== song.originSrc ? (
-                        <div className="pk-p-src-note"><i className="pk-src-dot" />已切换来源：{PLATFORMS[song.playSrc]?.name || song.playSrc} · 歌词已跟随当前音源</div>
+                        <div className="pk-p-src-note" data-pk-play-via={playVia || 'free'}><i className="pk-src-dot" />已切换来源：{PLATFORMS[song.playSrc]?.name || song.playSrc}{playVia && playVia !== 'account' ? ` · ${viaLabel(playVia)}` : ''}{playKbps > 0 ? ` · ${Math.round(playKbps)}kbps` : ''}</div>
                     ) : (isLoadingTrack || !song.uid.startsWith('empty:')) && (
-                        <div className="pk-p-src-note"><i className="pk-src-dot" />{isLoadingTrack ? '正在解析音源与歌词…' : `播放来源：${PLATFORMS[song.playSrc || song.originSrc]?.name || ''}`}</div>
+                        <div className="pk-p-src-note" data-pk-play-via={playVia || ''}><i className="pk-src-dot" />{isLoadingTrack ? '正在解析音源与歌词…' : `播放来源：${PLATFORMS[song.playSrc || song.originSrc]?.name || ''}${playVia && playVia !== 'account' ? ` · ${viaLabel(playVia)}` : ''}${playKbps > 0 ? ` · ${Math.round(playKbps)}kbps` : ''}`}</div>
                     )}
                     <div className="pk-p-action-row">
                         {song.id > 0 && <HeartButton id={song.id} size={20} />}
-                        <button type="button" className="pk-pill-btn" onClick={cycleQuality} title="音质">
-                            {quality}{quality !== '标准' ? ' 高清' : ''}
-                        </button>
+                        {hasQualityChoice && (
+                            <div className="pk-quality-wrap">
+                                <button
+                                    ref={qualityBtnRef}
+                                    type="button"
+                                    className={`pk-pill-btn pk-quality-btn ${qualityMenuOpen ? 'open' : ''}`}
+                                    onClick={() => setQualityMenuOpen(v => !v)}
+                                    aria-haspopup="listbox"
+                                    aria-expanded={qualityMenuOpen}
+                                    title="音质（该曲实际可用档位）"
+                                    data-pk-action="open-quality-menu"
+                                    data-pk-quality-current={quality}
+                                >
+                                    <span>{quality}</span>
+                                    {qualityLevels.find(l => l.label === quality)?.kbps ? <em className="pk-quality-kbps">{Math.round(qualityLevels.find(l => l.label === quality)!.kbps)}k</em> : null}
+                                    <Ic id="chev-d" size={14} />
+                                </button>
+                                {qualityMenuOpen && (
+                                    <div className="pk-quality-menu" role="listbox" aria-label="音质选择" ref={qualityMenuRef} data-pk-quality-menu="true">
+                                        <div className="pk-quality-menu-head">音质</div>
+                                        {qualityLevels.map((lv, i) => {
+                                            const active = lv.label === quality;
+                                            return (
+                                                <button
+                                                    key={lv.id}
+                                                    type="button"
+                                                    role="option"
+                                                    aria-selected={active}
+                                                    className={`pk-quality-opt ${active ? 'active' : ''} ${i === qualityFocusIdx ? 'focused' : ''}`}
+                                                    onMouseEnter={() => setQualityFocusIdx(i)}
+                                                    onClick={() => { setQualityMenuOpen(false); void selectQuality(lv.id); }}
+                                                    data-pk-quality-option={lv.id}
+                                                >
+                                                    <span className="pk-quality-opt-name">{lv.label}{lv.format ? <em>{lv.format.toUpperCase()}</em> : null}</span>
+                                                    <span className="pk-quality-opt-meta pk-num">{lv.kbps > 0 ? `${Math.round(lv.kbps)}kbps` : ''}{active ? ' · 当前' : ''}</span>
+                                                    {active && <Ic id="check" size={14} />}
+                                                </button>
+                                            );
+                                        })}
+                                    </div>
+                                )}
+                            </div>
+                        )}
                     </div>
                     <div className="pk-p-hint">点击歌词跳转 · 滚轮浏览后可一键回到当前行</div>
                 </div>
@@ -278,3 +364,11 @@ export const StandardPlayerPage: React.FC<Props> = ({ lines, activeLineIndex }) 
         </section>
     );
 };
+
+/** 如实标注实际取流通道（界面不出现内部技术源名）。 */
+function viaLabel(via: string): string {
+    if (via === 'aggregate') return '免费通道 · 聚合';
+    if (via === 'lx') return '免费通道 · 洛雪';
+    if (via === 'free') return '免费通道';
+    return '账号取流';
+}

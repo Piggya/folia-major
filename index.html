@@ -11,11 +11,16 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="apple-mobile-web-app-title" content="拾音" />
     <link rel="icon" type="image/svg+xml" href="/icon.svg" />
-    <link rel="apple-touch-icon" href="/icon.svg" />
+    <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png" />
+    <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png" />
+    <link rel="icon" type="image/x-icon" href="/favicon.ico" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
     <title>拾音 PickUp · 静听此刻</title>
     <script src="/runtime-config.js"></script>
-      <!-- 首屏加载遮罩：内联样式，随 HTML 首帧一起绘制，不等 index.css 与 JS bundle。
-         由 src/utils/appSplash.ts 在 React 挂载后淡出并移除。 -->
+    <!-- 首屏封面（Splash）：内联样式随 HTML 首帧一起绘制，不等 index.css 与 JS bundle。
+         设计来源：豆包 CLI 生成的首屏封面方案 B（居中液态玻璃卡片 + 超大字标 + 声波环），
+         延续液态玻璃规范：低饱和深色底、边缘极淡弥散光晕、玻璃卡片 1px 内高光白边。
+         由 src/utils/appSplash.ts 在 React 挂载后淡出并移除（FADE_OUT_MS 与下方 transition 保持一致）。 -->
     <style>
       html,
       body {
@@ -29,9 +34,15 @@
         display: flex;
         align-items: center;
         justify-content: center;
-        background-color: #0b0c11;
-        font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
-        transition: opacity 320ms ease;
+        overflow: hidden;
+        background:
+          radial-gradient(58vw 58vw at 12% 6%, rgba(186, 110, 130, 0.20) 0%, rgba(186, 110, 130, 0.06) 38%, transparent 70%),
+          radial-gradient(62vw 62vw at 92% 16%, rgba(98, 142, 208, 0.22) 0%, rgba(98, 142, 208, 0.06) 40%, transparent 72%),
+          radial-gradient(64vw 64vw at 50% 112%, rgba(192, 134, 96, 0.18) 0%, rgba(192, 134, 96, 0.05) 40%, transparent 72%),
+          linear-gradient(160deg, #12111a 0%, #0b0c11 52%, #0e0d16 100%);
+        font-family: 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei UI', 'Microsoft YaHei', 'Noto Sans CJK SC', system-ui, -apple-system, 'Segoe UI', sans-serif;
+        color: #f4f4f6;
+        transition: opacity 320ms cubic-bezier(0.22, 1, 0.36, 1);
       }
 
       #app-splash.is-hiding {
@@ -39,46 +50,124 @@
         pointer-events: none;
       }
 
-      #app-splash .pickup-splash-brand {
+      /* 声波环装饰（呼应方案 A/B 的同心细线声波环，极淡） */
+      #app-splash .pickup-splash-rings {
+        position: absolute;
+        right: -6vw;
+        top: 50%;
+        width: min(72vw, 860px);
+        height: min(72vw, 860px);
+        transform: translateY(-50%);
+        opacity: 0.5;
+        pointer-events: none;
+      }
+      #app-splash .pickup-splash-rings.left {
+        right: auto;
+        left: -16vw;
+        width: min(56vw, 640px);
+        height: min(56vw, 640px);
+        opacity: 0.28;
+        transform: translateY(-50%) scaleX(-1);
+      }
+
+      #app-splash .app-splash-inner {
+        position: relative;
+        z-index: 1;
         display: flex;
         flex-direction: column;
         align-items: center;
-        gap: 10px;
-        color: #f4f4f6;
-        font-size: 22px;
-        font-weight: 650;
-        letter-spacing: 4px;
+        gap: 0;
+        opacity: 0;
+        transform: translateY(10px) scale(0.985);
+        /* 延迟淡入：命中缓存的秒开不会闪一下遮罩内容。 */
+        animation: app-splash-in 520ms cubic-bezier(0.22, 1, 0.36, 1) 140ms forwards;
+      }
+
+      /* 液态玻璃卡片：深色低饱和玻璃 + 1px 半透明白内高光边 + 柔和弥散阴影 */
+      #app-splash .pickup-splash-card {
+        position: relative;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        padding: clamp(30px, 5vh, 56px) clamp(44px, 7vw, 104px) clamp(26px, 4vh, 46px);
+        border-radius: clamp(26px, 3.2vw, 44px);
+        background: linear-gradient(135deg, rgba(255, 255, 255, 0.10) 0%, rgba(255, 255, 255, 0.035) 42%, rgba(255, 255, 255, 0.015) 68%, rgba(255, 255, 255, 0.06) 100%), rgba(26, 27, 38, 0.52);
+        border: 1px solid rgba(255, 255, 255, 0.20);
+        box-shadow:
+          inset 0 1px 0 rgba(255, 255, 255, 0.42),
+          inset 1px 0 0 rgba(255, 255, 255, 0.10),
+          inset 0 -1px 0 rgba(255, 255, 255, 0.08),
+          0 40px 100px -28px rgba(0, 0, 0, 0.72),
+          0 14px 36px -14px rgba(0, 0, 0, 0.5);
+        backdrop-filter: blur(28px) saturate(150%);
+        -webkit-backdrop-filter: blur(28px) saturate(150%);
+      }
+      /* 卡片顶部柔光 */
+      #app-splash .pickup-splash-card::before {
+        content: '';
+        position: absolute;
+        left: 16%;
+        right: 16%;
+        top: -1px;
+        height: 2px;
+        border-radius: 2px;
+        background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.75), transparent);
+        opacity: 0.8;
+      }
+
+      #app-splash .pickup-splash-brand {
+        font-size: clamp(68px, 10.4vw, 148px);
+        font-weight: 800;
+        line-height: 1;
+        letter-spacing: clamp(6px, 1vw, 18px);
+        padding-left: clamp(6px, 1vw, 18px); /* 视觉居中补偿字距 */
+        color: #f6f6f8;
+        text-shadow: 0 2px 30px rgba(255, 255, 255, 0.18), 0 12px 46px rgba(0, 0, 0, 0.5);
+      }
+      #app-splash .pickup-splash-en {
+        margin-top: clamp(10px, 1.6vh, 18px);
+        font-size: clamp(16px, 1.9vw, 28px);
+        font-weight: 500;
+        letter-spacing: clamp(8px, 1.2vw, 16px);
+        padding-left: clamp(8px, 1.2vw, 16px);
+        color: rgba(244, 244, 246, 0.72);
+      }
+      #app-splash .pickup-splash-rule {
+        width: clamp(44px, 5vw, 72px);
+        height: 1px;
+        margin: clamp(14px, 2.2vh, 22px) 0 clamp(12px, 1.9vh, 18px);
+        background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.46), transparent);
       }
       #app-splash .pickup-splash-sub {
-        font-size: 12px;
+        font-size: clamp(17px, 1.9vw, 26px);
         font-weight: 400;
-        letter-spacing: 3px;
-        color: #a4a9b8;
+        letter-spacing: clamp(10px, 1.5vw, 22px);
+        padding-left: clamp(10px, 1.5vw, 22px);
+        color: rgba(244, 244, 246, 0.80);
       }
-      #app-splash .app-splash-inner {
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        gap: 28px;
-        opacity: 0;
-        /* 延迟淡入：命中缓存的秒开不会闪一下遮罩内容。 */
-        animation: app-splash-in 420ms ease 180ms forwards;
+      #app-splash .pickup-splash-foot {
+        margin-top: clamp(22px, 3.6vh, 40px);
+        font-size: 12px;
+        letter-spacing: 3px;
+        color: rgba(164, 169, 184, 0.72);
       }
 
       @keyframes app-splash-in {
         to {
           opacity: 1;
+          transform: none;
         }
       }
 
       @media (prefers-reduced-motion: reduce) {
         #app-splash .app-splash-inner {
           opacity: 1;
+          transform: none;
           animation: none;
         }
       }
     </style>
-</head>
+  </head>
   <body>
     <!-- [Folia 自部署改动] AGPL-3.0 §13：仅在 ?legacy=1 回退到 Folia 原界面时显示（拾音新壳自带左下角 AGPL 备注） -->
     <style id="folia-legacy-agpl-style">
@@ -129,8 +218,42 @@
       <strong>AGPL-3.0</strong> 本服务基于 AGPL-3.0 项目 Folia 修改版运行，修改部分源码获取地址：<span class="folia-agpl-url">https://music.xyspace.asia/source/</span>
     </a>
     <div id="app-splash" role="status" aria-live="polite" aria-label="拾音加载中">
+      <svg class="pickup-splash-rings" viewBox="0 0 800 800" fill="none" aria-hidden="true">
+        <g stroke="rgba(255,255,255,0.22)" stroke-width="1">
+          <circle cx="400" cy="400" r="96" />
+          <circle cx="400" cy="400" r="140" stroke-dasharray="3 7" />
+          <circle cx="400" cy="400" r="186" />
+          <circle cx="400" cy="400" r="236" stroke-dasharray="2 10" />
+          <circle cx="400" cy="400" r="292" />
+          <circle cx="400" cy="400" r="352" stroke-dasharray="4 12" />
+        </g>
+        <g fill="rgba(255,255,255,0.5)">
+          <circle cx="400" cy="108" r="2.4" />
+          <circle cx="636" cy="400" r="1.8" />
+          <circle cx="400" cy="692" r="2" />
+          <circle cx="164" cy="400" r="1.6" />
+        </g>
+        <g stroke="rgba(255,255,255,0.10)" stroke-width="1">
+          <path d="M40 400 H760 M400 40 V760" />
+          <path d="M146 146 L654 654 M654 146 L146 654" />
+        </g>
+      </svg>
+      <svg class="pickup-splash-rings left" viewBox="0 0 800 800" fill="none" aria-hidden="true">
+        <g stroke="rgba(255,255,255,0.22)" stroke-width="1">
+          <circle cx="400" cy="400" r="120" />
+          <circle cx="400" cy="400" r="190" stroke-dasharray="3 9" />
+          <circle cx="400" cy="400" r="270" />
+          <circle cx="400" cy="400" r="356" stroke-dasharray="2 12" />
+        </g>
+      </svg>
       <div class="app-splash-inner">
-        <div class="pickup-splash-brand"><span>拾音</span><span class="pickup-splash-sub">静听此刻</span></div>
+        <div class="pickup-splash-card">
+          <div class="pickup-splash-brand">拾音</div>
+          <div class="pickup-splash-en">PickUp</div>
+          <div class="pickup-splash-rule"></div>
+          <div class="pickup-splash-sub">静听此刻</div>
+        </div>
+        <div class="pickup-splash-foot">拾音 PickUp</div>
       </div>
     </div>
     <script>

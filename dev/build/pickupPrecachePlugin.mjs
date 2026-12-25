@@ -73,7 +73,7 @@ export function pickupPrecacheGraphPlugin(rootDir = path.resolve(__dirname, '../
  */
 export function resolvePickupPrecacheWhitelist(graph) {
     const chunks = graph?.chunks ?? {};
-    const keep = new Set(['index.html', 'registerSW.js']);
+    const keep = new Set(['index.html', 'registerSW.js', 'icon.svg', 'favicon.ico', 'favicon-16x16.png', 'favicon-32x32.png', 'favicon-48x48.png', 'apple-touch-icon.png', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'manifest.webmanifest']);
     const visited = new Set();
     const queue = [];
 

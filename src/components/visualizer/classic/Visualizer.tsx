@@ -62,6 +62,7 @@ const resolveClassicTuning = (tuning?: ClassicTuning): ClassicTuning => ({
     useLegacyLayout: tuning?.useLegacyLayout ?? DEFAULT_CLASSIC_TUNING.useLegacyLayout,
     wordSpacing: clampClassicWordSpacing(tuning?.wordSpacing ?? DEFAULT_CLASSIC_TUNING.wordSpacing ?? 0.7),
     avoidOverlap: tuning?.avoidOverlap ?? DEFAULT_CLASSIC_TUNING.avoidOverlap,
+    lyricAlign: tuning?.lyricAlign ?? DEFAULT_CLASSIC_TUNING.lyricAlign ?? 'auto',
 });
 
 // Helper to determine if text contains CJK characters
@@ -168,9 +169,12 @@ const Visualizer: React.FC<VisualizerProps> = (props) => {
 
         const isInterlude = activeLine.fullText === "......";
 
+        // [拾音 PickUp] 歌词对齐（左/中/右）：auto 时沿用 Folia 原本按行种子随机 justify；固定对齐时整行统一，逐字高亮与计时不变。
+        const alignPref = resolvedClassicTuning.lyricAlign ?? 'auto';
+        const fixedJustify = alignPref === 'left' ? 'justify-start' : alignPref === 'right' ? 'justify-end' : 'justify-center';
         const lineConfig: LineLayoutConfig = {
-            justifyContent: isInterlude ? 'justify-center' : justifyOptions[Math.floor(seed % justifyOptions.length)], // deterministic random
-            alignItems: alignOptions[Math.floor((seed * 2) % alignOptions.length)],
+            justifyContent: isInterlude ? 'justify-center' : (alignPref === 'auto' ? justifyOptions[Math.floor(seed % justifyOptions.length)] : fixedJustify), // deterministic random
+            alignItems: alignPref === 'auto' ? alignOptions[Math.floor((seed * 2) % alignOptions.length)] : 'items-center',
             perspective: isChaotic ? 500 + (seed % 500) : 1000,
         };
 
@@ -306,7 +310,7 @@ const Visualizer: React.FC<VisualizerProps> = (props) => {
         }
 
         return { wordConfigs, lineConfig };
-    }, [activeLine, displayWords, resolvedClassicTuning.enableWordRotation, resolvedClassicTuning.useLegacyLayout, resolvedClassicTuning.wordSpacing, resolvedClassicTuning.avoidOverlap, theme, lineFontScale, viewportWidth]);
+    }, [activeLine, displayWords, resolvedClassicTuning.enableWordRotation, resolvedClassicTuning.useLegacyLayout, resolvedClassicTuning.wordSpacing, resolvedClassicTuning.avoidOverlap, resolvedClassicTuning.lyricAlign, theme, lineFontScale, viewportWidth]);
 
     const layoutVariants = buildGlowWordLayoutVariants(theme.animationIntensity, resolvedClassicTuning.enableWordRotation);
     const bodyVariants = glowWordBodyVariants;

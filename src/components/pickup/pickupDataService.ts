@@ -201,6 +201,24 @@ const normPlatform = (v: unknown): PlatformId => {
     return PLATFORM_IDS.includes(s as PlatformId) ? (s as PlatformId) : 'netease';
 };
 
+/** 封面清晰度归一（与后端 util.coverHd 同规则）：网易云 → ?param=500y500；QQ T002R300 → T002R500；其余原样。 */
+export const hdCover = (url: unknown, size = 500): string | undefined => {
+    const u = String(url || '').trim();
+    if (!u) return undefined;
+    try {
+        const parsed = new URL(u);
+        const host = parsed.hostname.toLowerCase();
+        if (host.endsWith('music.126.net')) return `${parsed.origin}${parsed.pathname}?param=${size}y${size}`;
+        if (host.endsWith('gtimg.cn') && /\/T002R300x300M000/.test(parsed.pathname)) {
+            return `${parsed.origin}${parsed.pathname.replace(/\/T002R300x300M000/, '/T002R500x500M000')}`;
+        }
+        if (host.endsWith('kugou.com') && /\{size\}/.test(u)) return u.replace('{size}', String(size));
+        return u;
+    } catch {
+        return u;
+    }
+};
+
 export const mapBackendSong = (raw: any): PickUpSong => {
     const originSrc = normPlatform(raw.originSrc || raw.platform);
     const sec = Math.max(0, Math.round(Number(raw.durationMs || 0) / 1000));
@@ -229,7 +247,7 @@ export const mapBackendSong = (raw: any): PickUpSong => {
         sec,
         tag,
         cover: typeof raw.cover === 'number' ? raw.cover : 0,
-        coverUrl: raw.coverUrl ? String(raw.coverUrl) : undefined,
+        coverUrl: hdCover(raw.coverUrl),
         originSrc,
         playSrc: raw.playSrc ? normPlatform(raw.playSrc) : '',
         pop: raw.pop !== false && raw.isOriginal !== false,
@@ -259,7 +277,7 @@ export const mapBackendPlaylist = (raw: any): PickUpPlaylist => {
         tags: Array.isArray(raw.tags) ? raw.tags.map(String).filter(Boolean) : [],
         desc: String(raw.desc || ''),
         cover: coverIndexFor(id, raw.cover),
-        coverUrl: raw.coverUrl ? String(raw.coverUrl) : undefined,
+        coverUrl: hdCover(raw.coverUrl),
         isChart: Boolean(raw.isChart || raw.kind === 'chart' || raw.kind === 'top'),
         updateFrequency: raw.updateFrequency ? String(raw.updateFrequency) : (raw.kind === 'chart' ? '每日更新' : ''),
         platform: raw.platform ? normPlatform(raw.platform) : undefined,
@@ -357,6 +375,11 @@ export interface ResolvePlaybackResult {
     playSrc?: PlatformId;
     quality?: string;
     tier?: 'account' | 'free';
+    /** 实际来源通道：account（账号取流）| aggregate（公共聚合）| lx（洛雪）| free（其他免费通道） */
+    via?: string;
+    freeLane?: boolean;
+    bitrateKbps?: number;
+    audioFormat?: string;
     switched?: boolean;
     lyric?: { ok: boolean; source?: string; format?: string; lrc?: string; yrc?: string; tlyric?: string };
     lyricRef?: PickUpSong['lyricRef'];
@@ -387,7 +410,7 @@ export const pickupDataService = {
 
     async getHome(platform: PlatformId | '', verified: PlatformId[], uid = '', force = false): Promise<{ data: PickUpHomeData; fromCache: boolean }> {
         const ns = platform || 'public';
-        const cacheKey = `online_provider_${ns}_${uid || '0'}_home_v2`;
+        const cacheKey = `online_provider_${ns}_${uid || '0'}_home_v3`;
         if (!force) {
             const cached = await idbCacheGet<PickUpHomeData>(cacheKey);
             if (cached && Array.isArray(cached.recommend) && cached.recommend.length) {
@@ -489,6 +512,28 @@ export const pickupDataService = {
     },
 
     /* ---------------- 四段取流与歌词 ---------------- */
+
+    /** 探测该曲实际可用音质档位（后端按 high/lossless 重新取流并以真实码率比较）。 */
+    async probeQualities(song: PickUpSong): Promise<{ ok: boolean; levels: Array<{ id: string; label: string; kbps: number; format?: string }> }> {
+        const payload = {
+            song: {
+                id: song.uid,
+                title: song.title,
+                artist: song.artist,
+                album: song.album,
+                durationMs: Math.round((song.sec || 0) * 1000),
+                platform: song.originSrc,
+                originSrc: song.originSrc,
+                mediaId: song.mediaId || song.uid.split(':').slice(1).join(':') || '',
+                albumId: song.albumId || '',
+                albumAudioId: song.albumAudioId || '',
+                restricted: Boolean(song.restricted || song.tag === 'vip'),
+                tag: song.tag,
+                sources: song.sources || [],
+            },
+        };
+        return fetchJson('/api/pickup/playback/qualities', { method: 'POST', body: JSON.stringify(payload) }, 40000).catch(() => ({ ok: false, levels: [] }));
+    },
 
     async resolvePlayback(song: PickUpSong, quality: string = 'standard'): Promise<ResolvePlaybackResult> {
         const payload = {

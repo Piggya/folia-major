@@ -1,5 +1,5 @@
 import { DEFAULT_CLASSIC_TUNING, type ClassicTuning } from '../../../types';
-import { defineVisualizerTuning, modNumber, MOD_SWITCH, type StoredTuningFields } from '../tuningDefinition';
+import { defineVisualizerTuning, modNumber, modChoice, MOD_SWITCH, type StoredTuningFields } from '../tuningDefinition';
 
 // src/components/visualizer/classic/tuning.ts
 // Classic's tuning: its defaults, the settings store fields it lives in, where it is stored and
@@ -24,6 +24,7 @@ export default defineVisualizerTuning<ClassicTuning>({
         breathingFloatMultiplier: modNumber(0, 2),
         wordSpacing: modNumber(0, 2),
         avoidOverlap: MOD_SWITCH,
+        lyricAlign: modChoice(['auto', 'left', 'center', 'right']),
     },
     settingsKey: 'classicTuning',
     settingsSetterKey: 'handleSetClassicTuning',
@@ -39,6 +40,7 @@ export default defineVisualizerTuning<ClassicTuning>({
             useLegacyLayout: stored.useLegacyLayout ?? DEFAULT_CLASSIC_TUNING.useLegacyLayout,
             wordSpacing: zeroToTwo(stored.wordSpacing ?? DEFAULT_WORD_SPACING, DEFAULT_WORD_SPACING),
             avoidOverlap: stored.avoidOverlap ?? DEFAULT_CLASSIC_TUNING.avoidOverlap,
+            lyricAlign: ['auto', 'left', 'center', 'right'].includes(String(stored.lyricAlign)) ? stored.lyricAlign : (DEFAULT_CLASSIC_TUNING.lyricAlign ?? 'auto'),
         }),
         merge: (held, patch) => ({
             enableWordRotation: patch.enableWordRotation ?? held.enableWordRotation,
@@ -52,6 +54,7 @@ export default defineVisualizerTuning<ClassicTuning>({
                 held.wordSpacing ?? DEFAULT_WORD_SPACING,
             ),
             avoidOverlap: patch.avoidOverlap ?? held.avoidOverlap,
+            lyricAlign: ['auto', 'left', 'center', 'right'].includes(String(patch.lyricAlign)) ? patch.lyricAlign : (held.lyricAlign ?? 'auto'),
         }),
         resetNotice: 'notifications.classicReset',
     },
