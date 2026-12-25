@@ -1,0 +1,17 @@
+{
+  "name": "folia-bodian-source",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Folia 外部网页音源 sidecar：波点音乐（包装 npm bodian-music-api）",
+  "license": "AGPL-3.0",
+  "scripts": {
+    "start": "node server.mjs"
+  },
+  "dependencies": {
+    "bodian-music-api": "0.1.2"
+  },
+  "engines": {
+    "node": ">=24"
+  }
+}

@@ -1,0 +1,41 @@
+# PickUp 拾音上线覆盖文件（追加在 compose.yaml ... compose.lx.yaml 之后）
+# 作用：
+#   1) backend 挂载拾音后端路由（只读 bind），仅 recreate folia-backend-1；内存/健康检查沿用原定义
+#   2) bodian-api 改为「按浏览器凭据无状态转发」版本（只读 bind 宿主机文件，/srv/state 用宿主机空目录只读挂载顶掉原命名卷）
+#   3) kugou / netease / qq / bodian sidecar 只读挂载 stdout/stderr 日志脱敏预加载脚本（不修改镜像内文件、不新增常驻容器）
+# 用法（必须带全原 6 个文件再追加本文件）：
+#   docker compose -f compose.yaml -f compose.netease.yaml -f compose.custom-ui.yaml -f compose.sources.yaml -f compose.bodian.yaml -f compose.lx.yaml -f compose.pickup.yaml up -d --no-deps --force-recreate backend bodian-api kugou-api netease-api qq-api
+# 回滚：不带 -f compose.pickup.yaml 执行同一命令即可恢复原镜像内代码与状态卷（state 卷本身未被写入）。
+
+services:
+  backend:
+    volumes:
+      - /opt/folia/pickup-backend/server.mjs:/app/server.mjs:ro
+      - /opt/folia/pickup-backend/pickup:/app/pickup:ro
+
+  bodian-api:
+    environment:
+      BODIAN_STATE_DIR: ""
+    volumes:
+      - /opt/folia/pickup-empty-state:/srv/state:ro
+      - /opt/folia/sidecar-bodian/server.mjs:/srv/server.mjs:ro
+      - /opt/folia/sidecar-bodian/web.mjs:/srv/web.mjs:ro
+      - /opt/folia/sidecar-bodian/lib/core.mjs:/srv/lib/core.mjs:ro
+      - /opt/folia/pickup-sanitize/pickup-log-sanitize.mjs:/opt/pickup-sanitize/pickup-log-sanitize.mjs:ro
+    command: ["node", "--import", "/opt/pickup-sanitize/pickup-log-sanitize.mjs", "server.mjs"]
+
+  kugou-api:
+    volumes:
+      - /opt/folia/pickup-sanitize/pickup-log-sanitize.mjs:/opt/pickup-sanitize/pickup-log-sanitize.mjs:ro
+    command: ["node", "--import", "/opt/pickup-sanitize/pickup-log-sanitize.mjs", "node_modules/kugoumusicapi/app.js"]
+
+  netease-api:
+    volumes:
+      - /opt/folia/pickup-sanitize/pickup-log-sanitize.mjs:/opt/pickup-sanitize/pickup-log-sanitize.mjs:ro
+    command: ["node", "--import", "/opt/pickup-sanitize/pickup-log-sanitize.mjs", "node_modules/@neteasecloudmusicapienhanced/api/app.js"]
+
+  qq-api:
+    volumes:
+      - qq-api-state:/app/.auth-state
+      - /opt/folia/pickup-sanitize/pickup-log-sanitize.mjs:/opt/pickup-sanitize/pickup-log-sanitize.mjs:ro
+    command: ["node", "--import", "/opt/pickup-sanitize/pickup-log-sanitize.mjs", "node_modules/@yakult-green-tea/qq-music-api/dist/src/app.js"]
