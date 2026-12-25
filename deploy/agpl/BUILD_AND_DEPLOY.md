@@ -9,7 +9,7 @@
 
 | 文件 | 内容说明 |
 |---|---|
-| `frontend-source.tar.gz` | 完整对应源码（`git archive` 自分支 `feat/pickup-shell` 提交 `8047ffb`，含第二轮用户反馈 15 条修正）：拾音新壳 `src/components/pickup/*`、`src/components/visualizer/classic/{Visualizer.tsx,tuning.ts}` 与 `settingsPanels.tsx`（classic 歌词对齐档位）、`index.html`（首屏液态玻璃封面）、`public/{icon.svg,favicon.ico,favicon-16x16.png,favicon-32x32.png,favicon-48x48.png,apple-touch-icon.png,icon-192.png,icon-512.png,icon-maskable-512.png}`、`vite.config.ts`、`dev/build/pickupPrecachePlugin.mjs`、`deploy/docker/backend/`（含 `/api/pickup/*` 后端：VIP/受限曲走聚合+洛雪、音质探测接口、封面高清归一）、`LICENSE`、`public/licenses/` 等；不含 `node_modules` 与 `dist` |
+| `frontend-source.tar.gz` | 完整对应源码（`git archive` 自分支 `feat/pickup-shell` 提交 `3cf569f`（HEAD），含第二轮用户反馈 15 条修正）：拾音新壳 `src/components/pickup/*`、`src/components/visualizer/classic/{Visualizer.tsx,tuning.ts}` 与 `settingsPanels.tsx`（classic 歌词对齐档位）、`index.html`（首屏液态玻璃封面）、`public/{icon.svg,favicon.ico,favicon-16x16.png,favicon-32x32.png,favicon-48x48.png,apple-touch-icon.png,icon-192.png,icon-512.png,icon-maskable-512.png}`、`vite.config.ts`、`dev/build/pickupPrecachePlugin.mjs`、`deploy/docker/backend/`（含 `/api/pickup/*` 后端：VIP/受限曲走聚合+洛雪、音质探测接口、封面高清归一）、`LICENSE`、`public/licenses/` 等；不含 `node_modules` 与 `dist` |
 | `frontend-changes.patch` | 相对本地基线提交 `ec8b699`（上游 `69dc5296` + 自部署最小基线）的统一 diff，逐个文件列出全部修改与新增（可用 `git apply` 或 `patch -p1` 应用） |
 | `backend-pickup-source.tar.gz` | **线上实际运行**的后端目录 `/opt/folia/pickup-backend/`（`server.mjs` + `pickup/*.mjs`）与 `/opt/folia/pickup-sanitize/pickup-log-sanitize.mjs`，与线上 bind mount 逐字节一致 |
 | `sidecar-bodian.tar.gz` | **线上实际运行**的波点 sidecar 目录 `/opt/folia/sidecar-bodian/`（无状态按浏览器凭据转发版 `server.mjs`、`web.mjs`、`lib/core.mjs`、`Dockerfile`、`package.json`、`package-lock.json`、`LICENSE`、`NOTICE`） |
@@ -84,7 +84,7 @@ curl -sk https://music.xyspace.asia/api/pickup/healthz   # 期望 {"ok":true,"se
 - `location ^~ /source/`：`alias /www/wwwroot/music.xyspace.asia/source/;`（独立于前端 SPA 与 `/opt/folia/dist`）。
 - 修改后仅执行 `/www/server/nginx/sbin/nginx -t && /www/server/nginx/sbin/nginx -s reload`。
 
-## 4.1 第二轮用户反馈修正要点（提交 ef5153a）
+## 4.1 第二轮用户反馈修正要点（提交 ef5153a → 3cf569f）
 
 - **首屏封面**：`index.html` 内联 `#app-splash` 改为豆包 CLI 生成方案 B（居中液态玻璃卡片 + 超大「拾音」字标 + PickUp + 静听此刻 + 声波环）；首页 hero 区（`PickUpPages.tsx` `.pk-hero-cover`）落地同一版式。
 - **登录弹层**：`PickUpShell.tsx` 在挂载后 `setTimeout(1000)` 才首次调用 `openLogin`；`LoginModal.tsx` 删除所有描述性/补充性说明句，仅保留平台按钮、扫码提示、状态与报错。
