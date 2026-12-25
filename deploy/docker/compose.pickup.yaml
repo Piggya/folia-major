@@ -32,7 +32,14 @@ services:
   netease-api:
     volumes:
       - /opt/folia/pickup-sanitize/pickup-log-sanitize.mjs:/opt/pickup-sanitize/pickup-log-sanitize.mjs:ro
-    command: ["node", "--import", "/opt/pickup-sanitize/pickup-log-sanitize.mjs", "node_modules/@neteasecloudmusicapienhanced/api/app.js"]
+    command: ["node", "--max-old-space-size=52", "--max-semi-space-size=2", "--import", "/opt/pickup-sanitize/pickup-log-sanitize.mjs", "node_modules/@neteasecloudmusicapienhanced/api/app.js"]
+    healthcheck:
+      # 用 busybox wget 而不是 node -e：96MiB cgroup 下 fork node 健康检查子进程要吃 ~40MB RSS，与主进程叠加触发 OOM（同 anonymous/lx 实践）
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:3000/"]
+      interval: 30s
+      timeout: 5s
+      retries: 10
+      start_period: 35s
 
   qq-api:
     volumes:

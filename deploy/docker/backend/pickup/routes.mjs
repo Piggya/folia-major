@@ -51,6 +51,14 @@ const wrap = (fn) => async (req, res, next) => {
     }
 };
 
+const promiseTimeout = (promise, ms, fallback) => {
+    let timer;
+    return Promise.race([
+        promise.finally(() => clearTimeout(timer)),
+        new Promise((resolve) => { timer = setTimeout(() => resolve(fallback), ms); }),
+    ]);
+};
+
 const withTimeout = (ms = 20000) => (req, res, next) => {
     const ctrl = new AbortController();
     const timer = setTimeout(() => ctrl.abort(new Error('pickup-timeout')), ms);
@@ -299,7 +307,7 @@ export function mountPickupRoutes(app, { jsonBody }) {
         res.json({ ok: true, items, total: items.length });
     }));
 
-    router.post('/api/pickup/playback/resolve', jsonBody, withTimeout(26000), wrap(async (req, res) => {
+    router.post('/api/pickup/playback/resolve', jsonBody, withTimeout(24000), wrap(async (req, res) => {
         const creds = readCredentials(req);
         const song = req.body?.song;
         if (!song || typeof song !== 'object' || !song.title) {
@@ -314,7 +322,12 @@ export function mountPickupRoutes(app, { jsonBody }) {
         // 统一封装为同源流地址（AES-GCM 不透明票据，不含任何账号 token）
         const ticket = sealStreamTicket(result.directUrl);
         const streamUrl = `/api/pickup/stream?ticket=${encodeURIComponent(ticket)}`;
-        const lyric = await resolveLyric({ song, lyricRef: result.lyricRef, creds, signal: req._pickupSignal }).catch(() => ({ ok: false, format: 'lrc', lrc: '', yrc: '', tlyric: '' }));
+        // 起播优先：歌词最多等待 2.2 秒，超时先返回空歌词让前端立即起播音频，前端随后异步补齐歌词
+        const lyric = await promiseTimeout(
+            resolveLyric({ song, lyricRef: result.lyricRef, creds }).catch(() => ({ ok: false, format: 'lrc', lrc: '', yrc: '', tlyric: '' })),
+            2200,
+            { ok: false, format: 'lrc', lrc: '', yrc: '', tlyric: '' },
+        );
         res.json({
             ok: true,
             url: streamUrl,

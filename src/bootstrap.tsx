@@ -15,6 +15,7 @@ import { installProviderSearchCommands } from './components/command-palette/prov
 import { installSourceSwitchCommands } from './components/command-palette/sourceSwitchCommandsInstaller';
 import { installSongNoteTagCommands } from './components/command-palette/songNoteTagCommandsInstaller';
 import { isModsBridgeAvailable } from './mods/ipc';
+import { isPickupShellEnabled } from './utils/pickupShellFlag';
 import { FOLIUM_SHARED_LIMITS } from './mods/folium/shared';
 import { registerWebSources } from './services/onlineMusic/web';
 import { startExternalWebSources } from './services/onlineMusic/web/externalWebSources';
@@ -111,7 +112,8 @@ if (!isModsBridgeAvailable()) registerWebSources();
 // Then the external web sources the deployer configured (services/onlineMusic/web/externalWebSources.ts): they
 // register once their modules arrive, and the first screen waits for them as long as the desktop's waits for its
 // source mods.
-const externalWebSourcesUp = isModsBridgeAvailable()
+// 拾音新壳走自己的同源 /api/pickup/* 后端（凭据仅走 X-Pickup-* 请求头），不加载会拼 ?cookie= 到 URL 的外部 web.mjs（?legacy=1 原界面照常加载）。
+const externalWebSourcesUp = isModsBridgeAvailable() || isPickupShellEnabled
     ? Promise.resolve()
     : startExternalWebSources(FOLIUM_SHARED_LIMITS.source.start.firstScreenMs);
 // The anonymous lyric fallback's policy (services/lyricFallback/policy.ts): main window only, the one with source states.

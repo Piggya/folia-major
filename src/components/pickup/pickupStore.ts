@@ -386,7 +386,34 @@ export const usePickUpStore = create<PickUpStoreState>((set, get) => {
         qrTimer = window.setInterval(() => { void tick(); }, 2000);
     };
 
-    const doResolveAndPlay = async (song: PickUpSong, token: number, startPosSec = 0) => {
+    const withTimeoutMs = <T,>(p: Promise<T>, ms: number, fallback: T): Promise<T> =>
+    new Promise<T>((resolve) => {
+        const t = window.setTimeout(() => resolve(fallback), ms);
+        p.then((v) => { window.clearTimeout(t); resolve(v); }, () => { window.clearTimeout(t); resolve(fallback); });
+    });
+
+const backfillLyricAsync = async (song: PickUpSong, token: number, lyricRef: PickUpSong['lyricRef'] | undefined) => {
+    try {
+        const l = await withTimeoutMs(pickupDataService.resolveLyric(song, lyricRef), 6000, null);
+        if (token !== playTokenSeq) return;
+        const lyricMod = await import('./pickupLyrics');
+        let lyricData = lyricMod.parseLyricPayload(l as Parameters<typeof lyricMod.parseLyricPayload>[0]);
+        if (!lyricData && token === playTokenSeq) {
+            lyricData = await withTimeoutMs(lyricMod.fetchCrossSourceFallbackLyric(song), 4500, null);
+        }
+        if (token !== playTokenSeq || !lyricData) {
+            if (token === playTokenSeq) set({ lyricStatus: get().lyricData ? get().lyricStatus : 'empty' });
+            return;
+        }
+        const curT = getPickupAudioEngine().getCurrentTime();
+        const lines = lyricData.lines || [];
+        let idx = -1;
+        for (let i = 0; i < lines.length; i++) { if (lines[i].startTime <= curT) idx = i; else break; }
+        set({ lyricData, activeLineIndex: idx, lyricStatus: 'ready' });
+    } catch { /* ignore lyric backfill failure */ }
+};
+
+const doResolveAndPlay = async (song: PickUpSong, token: number, startPosSec = 0) => {
         set({ isLoadingTrack: true, lyricStatus: 'loading' });
         let lyricData: LyricData | null = null;
         try {
@@ -405,7 +432,7 @@ export const usePickUpStore = create<PickUpStoreState>((set, get) => {
                     vipNotice: {
                         song,
                         platform: song.originSrc,
-                        title: result?.vip ? 'VIP 会员曲 · 当前暂无完整播放权益' : '暂无版权 · 暂不可在线播放',
+                        title: result?.vip === true ? 'VIP 会员曲 · 当前暂无完整播放权益' : '暂无完整免费音源 · 不换歌',
                         message: result?.message || '这首歌暂未开放完整播放权益。',
                         detail: result?.detail || '不会自动换成翻唱或其他版本。',
                     },
@@ -413,16 +440,9 @@ export const usePickUpStore = create<PickUpStoreState>((set, get) => {
                 return;
             }
 
-            // 歌词解析：parserCore 解析胜出播放源的歌词；为空则用 crossSource 跨源兜底
+            // 起播优先：拿到同源流 URL 立即加载播放，不被歌词或跨源词库查询阻塞（歌词异步补齐后按真实 currentTime 自动高亮）
             const lyricMod = await import('./pickupLyrics');
             lyricData = lyricMod.parseLyricPayload(result.lyric);
-            if (!lyricData) {
-                lyricData = await pickupDataService.resolveLyric(song, result.lyricRef).then((l) => lyricMod.parseLyricPayload(l)).catch(() => null);
-            }
-            if (!lyricData && token === playTokenSeq) {
-                lyricData = await lyricMod.fetchCrossSourceFallbackLyric(song);
-            }
-
             if (token !== playTokenSeq) return;
             const updatedSong: PickUpSong = {
                 ...song,
@@ -437,7 +457,7 @@ export const usePickUpStore = create<PickUpStoreState>((set, get) => {
                 currentSongId: updatedSong.id,
                 currentQueueIndex: curIdx >= 0 ? curIdx : get().currentQueueIndex,
                 lyricData,
-                lyricStatus: lyricData ? 'ready' : 'empty',
+                lyricStatus: lyricData ? 'ready' : 'loading',
                 isLoadingTrack: false,
             });
             if (result.switched && updatedSong.playSrc) {
@@ -448,6 +468,10 @@ export const usePickUpStore = create<PickUpStoreState>((set, get) => {
             engine.setLoop(get().loopMode === 'one');
             engine.loadSource(result.url, true);
             if (startPosSec > 0) engine.seek(startPosSec);
+
+            if (!lyricData) {
+                void backfillLyricAsync(song, token, result.lyricRef);
+            }
         } catch (err) {
             if (token !== playTokenSeq) return;
             getPickupAudioEngine().stopAndClear();

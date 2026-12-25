@@ -13,7 +13,7 @@ import { normTitle, normArtist, toInt, httpsUrl, probeAudioInfo, estimateBitrate
 import * as up from './upstream.mjs';
 
 /** 超时窗口（整体不超过 8s，保证起播响应及时） */
-const RACE_TOTAL_MS = 8000;
+const RACE_TOTAL_MS = 15000;
 
 /**
  * 并发竞速：
@@ -97,6 +97,8 @@ async function wrapVerified(raw, meta, signal) {
         br: raw.br || 0,
     };
 }
+
+function loggedNamesForDetail(_failures) { return '本地已登录平台'; }
 
 /* ------------------------------------------------------------ ① 各平台账号取流 */
 
@@ -247,17 +249,24 @@ async function anonymousFreeAudio(song, signal) {
 /** ③-d 洛雪 lx 免费通道（23 个脚本竞速，直接返回 /lx/stream 同源流）。 */
 async function lxFreeAudio(song, signal) {
     const kw = `${song.title} ${song.artist || ''}`.trim();
-    const items = await up.lxSearch(kw, 10, signal);
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 11000);
+    const sig = signal || ctrl.signal;
+    try {
+    const items = await up.lxSearch(kw, 10, sig);
     if (!items.length) return { ok: false, reason: 'no-url' };
-    const matches = items.filter((it) => {
+    // 先排除明确标注 restricted 的 LX 候选（r:1 会员曲，点了也白等探活超时），优先非受限候选
+    const nonRestricted = items.filter((it) => !it.restricted);
+    const pool = nonRestricted.length ? nonRestricted : items;
+    const matches = pool.filter((it) => {
         const artist = Array.isArray(it.artists) ? it.artists.map((a) => a.name || a).join('/') : (it.artists || it.artist || '');
         const t = typeof artist === 'string' ? artist : String(artist || '');
         return strictMatch({ title: it.title, artist: t, durationMs: toInt(it.durationMs) }, song);
-    }).slice(0, 2);
+    }).slice(0, 3);
     if (!matches.length) return { ok: false, reason: 'unmapped' };
 
     const results = await Promise.all(matches.map(async (c) => {
-        const r = await up.lxAudio(c.id, 'standard', signal);
+        const r = await up.lxAudio(c.id, 'standard', sig);
         if (r.url && !r.error) {
             return { ok: true, url: r.url, platform: 'netease', actualVia: 'lx', lxId: c.id, quality: 'standard' };
         }
@@ -267,6 +276,9 @@ async function lxFreeAudio(song, signal) {
     if (win) return win;
     if (results.some((x) => x.reason === 'subscription')) return { ok: false, reason: 'subscription' };
     return { ok: false, reason: 'no-url' };
+    } finally {
+        clearTimeout(timer);
+    }
 }
 
 /** ③-e 酷狗公开取流（若歌曲本身有酷狗 hash 或已找到酷狗匿名候选，用匿名设备指纹试 /song/url，仅限非试听完整曲）。 */
@@ -430,8 +442,10 @@ export async function resolveAudio({ song, creds, quality = 'standard', signal }
     if (nonVipTrack) {
         addBranch('free', 'ne-public', 'netease', numericNeId(song), (sig) => neteasePublicFreeAudio(song, sig));
         addBranch('free', 'qq-public', 'qq', qqMidOf(song), (sig) => qqPublicFreeAudio(song, sig));
-        addBranch('free', 'lx', 'lx', '', (sig) => lxFreeAudio(song, sig));
+        // 规范 §13.1③ 公共聚合接口（gksm 为主、qijieya 兜底，经 anonymous sidecar aggregate.* 通道；此前函数已写好但漏挂 addBranch，导致非 VIP 曲在官方试听/未映射时直接掉④）
+        addBranch('free', 'aggregate', 'netease', numericNeId(song), (sig) => aggregateFreeAudio(song, sig));
         addBranch('free', 'anon', 'netease', '', (sig) => anonymousFreeAudio(song, sig));
+        addBranch('free', 'lx', 'lx', '', (sig) => lxFreeAudio(song, sig));
     }
 
     // 竞速执行（未登录只跑③非VIP分支；VIP曲未登录或①②失败时直接走④提示卡，绝不用免费脚本绕会员墙）
@@ -471,10 +485,13 @@ export async function resolveAudio({ song, creds, quality = 'standard', signal }
     // ④ 全部失败：如实区分「需会员/付费」与「暂无版权/无可用地址」
     const reasons = failures.map((f) => f.reason);
     const anyLogged = Object.values(logged).some(Boolean);
-    const sawSubscription = Boolean(hintRestricted) || (reasons.includes('subscription') || reasons.includes('preview') || reasons.includes('preview-fragment'));
+    // 只有曲目本身明确为会员/受限（hintRestricted），或已登录账号权益取流确实遇 subscription/preview，才报「VIP 会员曲」；
+    // 未标 VIP 的普通曲若只是当前免费通道未拿到完整直链，如实返回非会员态文案（不误标 VIP），绝不换歌。
+    const sawAccountSubscription = !hintRestricted && anyLogged && (reasons.includes('subscription') || reasons.includes('preview') || reasons.includes('preview-fragment'));
+    const sawPreviewFragment = reasons.includes('preview-fragment') || reasons.includes('preview');
     const sawOnlyNetwork = reasons.length > 0 && reasons.every((r) => r === 'network' || r === 'probe-failed' || r === 'aborted');
 
-    if (hintRestricted || sawSubscription) {
+    if (hintRestricted || sawAccountSubscription) {
         const loggedNames = [];
         if (logged.netease) loggedNames.push('网易云音乐');
         if (logged.qq) loggedNames.push('QQ音乐');
@@ -514,7 +531,10 @@ export async function resolveAudio({ song, creds, quality = 'standard', signal }
         ok: false,
         code: 'not-playable',
         vip: false,
-        message: '这首歌暂未开放在线播放版权或暂无可用音源地址（不会用其他版本顶替）。',
+        message: sawPreviewFragment
+            ? '部分音源仅提供试听片段，其余免费通道暂未获取到完整音源。不会自动换歌，也不会用翻唱或 Live 版本顶替。'
+            : '这首歌暂未开放在线免费播放的完整音源（不会用其他版本或翻唱顶替）。',
+        detail: anyLogged ? `已尝试 ${loggedNamesForDetail(failures)} 账号取流与公共免费通道，均未取得完整版权益。` : '已并发尝试各平台公开免费音源均未取得完整曲；登录有权益的账号可再试。',
         failures,
     };
 }

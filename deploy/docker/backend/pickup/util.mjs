@@ -191,11 +191,14 @@ export const sameTrackVersion = (a, b, toleranceMs = 2000) => {
     const va = versionTagsOf(a.title);
     const vb = versionTagsOf(b.title);
     if (va !== vb) return false;
-    const aa = normArtist(a.artist);
-    const ba = normArtist(b.artist);
-    if (aa && ba) {
-        const okArtist = aa === ba || aa.includes(ba) || ba.includes(aa);
-        if (!okArtist) return false;
+    const listA = splitArtists(a.artist).map(normArtist).filter(Boolean);
+    const listB = splitArtists(b.artist).map(normArtist).filter(Boolean);
+    if (listA.length && listB.length) {
+        // 合唱/对唱曲目各平台歌手排列顺序不同（如「周杰伦/李玟」vs「CoCo李玟/周杰伦」），只要歌手集合有交集（含常见别名子串）即视为同一组歌手；
+        // 完全不同歌手（如翻唱者 vs 周杰伦）交集为空，绝不合并。
+        const oneMatch = (x, y) => x === y || ((x.includes(y) || y.includes(x)) && Math.abs(x.length - y.length) <= 6);
+        const overlap = listA.some((x) => listB.some((y) => oneMatch(x, y)));
+        if (!overlap) return false;
     }
     const ad = toInt(a.durationMs);
     const bd = toInt(b.durationMs);

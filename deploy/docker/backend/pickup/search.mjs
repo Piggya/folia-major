@@ -221,6 +221,17 @@ function rankEntries(entries, kw, loggedPlatforms) {
                 artistHit = Math.max(artistHit, tok.length >= 3 ? 3000 : 2000);
             }
         }
+        // 排除名字带特殊装饰符号的同名搬运账号（如「周杰伦♚」「周杰伦.」不是周杰伦本人）
+        const realArtistName = String(e.artist || '').trim();
+        if (/[♚♛★☆.…。·]{1,}$/.test(realArtistName)) {
+            artistHit = 0;
+            s -= 4000;
+        }
+        // 时长明显偏短的片段（<55s）在搜完整歌曲时降权，不作为「原唱优先」代表
+        const durSec = (toInt(e.durationMs) || 0) / 1000;
+        if (durSec > 0 && durSec < 55) s -= 3500;
+        // 专辑名含「翻唱/剪辑/片段/串烧/铃声/BGM」也降权
+        if (/翻唱|剪辑|片段|串烧|铃声|改编|BGM/i.test(String(e.album || ''))) s -= 2500;
         s += artistHit;
         if (isOriginal(e) && artistHit > 0) s += 1200;
         else if (isOriginal(e)) s += 300;
