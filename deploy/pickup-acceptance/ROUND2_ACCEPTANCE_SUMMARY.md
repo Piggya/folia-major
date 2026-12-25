@@ -45,10 +45,11 @@
 | 14 | 音质/菜单键盘与 Esc 分层 | 通过 | 见第 2 节 |
 | 15 | 液态玻璃毛玻璃（backdrop-filter 声明顺序） | 通过 | `heroBackdrop: blur(26px) saturate(1.5)`；`splash: blur(28px) saturate(1.5)`；`r2-09-quality-menu.png` 菜单 `blur(28px) saturate(1.6)`；`r2-report-A2-supplement.json` |
 
-## 4. AGPL /source/（按最新 HEAD 重打）
-- `frontend-source.tar.gz` 48,695,732 B sha256 `2ae9c1953cd764a5a1a64395d4b048abef5926d6a8a84b975f3f387810c3fab8`，6437 项，含根目录 `SOURCE_COMMIT`（`c359cac1b093df2b24f3de43d0f79de523aac7bb` + `branch: feat/pickup-shell`）、根目录 `BUILD_AND_DEPLOY.md`、`frontend-changes.patch`。
-- `frontend-changes.patch` 1,173,053 B sha256 `31a46d0460dd84914714b1304329023ee347933d11788e1bf3eb8d9aace51a7b`（`ec8b699..c359cac`）。
-- `/source/` 页面 17,715 B；10 个文件全部 HTTP 200 且 SHA256 匹配（`verify_source_public.py` → `ALL_SOURCE_FILES_VERIFIED = True`）；包内 `SOURCE_COMMIT`/`pickupStore.ts`/`PickUpShell.tsx`/patch 与本地 HEAD 逐字节一致（`verify_agpl_round2g.json`）。
+## 4. AGPL /source/（按最新 HEAD 92c51f0 重打）
+- 源码包先按 `c359cac` 重打（48,695,732 B，sha256 `2ae9c195…`，6437 项）并发布；验收记录提交为 `92c51f0`（仅新增 `deploy/pickup-acceptance/` 文档与机读报告）后，为保持 `SOURCE_COMMIT` = 最新 HEAD，再按 `92c51f0` 重打并发布：
+  - `frontend-source.tar.gz` **48,731,482 B** sha256 `eb965195007e2bfea2e728576c543f1fde74bab56b7756d69a0e51caf3147093`，6447 项，含根目录 `SOURCE_COMMIT`（`92c51f0f77567ad2ea97d86b037d7e547f4baf49` + `branch: feat/pickup-shell`）、根目录 `BUILD_AND_DEPLOY.md`、`frontend-changes.patch`。
+  - `frontend-changes.patch` **1,249,423 B** sha256 `deeca66b2105fe7b954d2c1516a183e961b1b81346e36384d6cba46aabb9d431`（`ec8b699..92c51f0`）。
+- `/source/` 页面 17,751 B；10 个文件全部 HTTP 200 且 SHA256 匹配（`verify_source_public.py` → `ALL_SOURCE_FILES_VERIFIED = True`）；包内 `SOURCE_COMMIT`/`pickupStore.ts`/`PickUpShell.tsx`/patch 与本地 HEAD `92c51f0` 逐字节一致（`verify_agpl_round2g.json`）。
 
 ## 5. 证据文件（`pickup-work/evidence/online/round2/`）
 - 机读报告：`r2-report-A.json`、`r2-report-A2-supplement.json`、`r2-report-B.json`、`r2-report-B2-playlist.json`、`r2-report-C.json`、`r2-report-D.json`、`verify_live_chunk_round2f.json`、`verify_agpl_round2g.json`
