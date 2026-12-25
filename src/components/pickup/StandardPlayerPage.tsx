@@ -38,6 +38,7 @@ export const StandardPlayerPage: React.FC<Props> = ({ lines, activeLineIndex }) 
     const isLoadingTrack = usePickUpStore(s => s.isLoadingTrack);
     const queue = usePickUpStore(s => s.queue);
     const currentPlaylistName = usePickUpStore(s => s.currentPlaylistName);
+    const playSource = usePickUpStore(s => s.playSource);
 
     const closePlayer = usePickUpStore(s => s.closePlayer);
     const togglePlay = usePickUpStore(s => s.togglePlay);
@@ -53,6 +54,7 @@ export const StandardPlayerPage: React.FC<Props> = ({ lines, activeLineIndex }) 
     const resetLyricOffset = usePickUpStore(s => s.resetLyricOffset);
     const openArtist = usePickUpStore(s => s.openArtist);
     const openAlbumFromSong = usePickUpStore(s => s.openAlbumFromSong);
+    const openPlaySource = usePickUpStore(s => s.openPlaySource);
     const lyricTimeMotion = getPickupAudioEngine().lyricTime;
     // 逐词高亮进度直接读真实 <audio> MotionValue（避免 React 200ms 粒度跳变）
     const [lyricNow, setLyricNow] = useState(() => lyricTimeMotion.get());
@@ -115,6 +117,42 @@ export const StandardPlayerPage: React.FC<Props> = ({ lines, activeLineIndex }) 
         };
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [qualityMenuOpen]);
+    // 第四轮 ⑥：歌词偏移三档菜单（+0.1 / −0.1 / 归零）——交互照抄音质菜单：Esc 关闭并还焦点、↑↓ 在 3 个 menuitem 间循环、点外部关闭；
+    // 点完任一档菜单保持打开（Q5=A，便于连续微调）；Shell 的 Esc 白名单已加入 [data-pk-offset-menu]，Esc 只关菜单不关播放页。
+    const [offsetMenuOpen, setOffsetMenuOpen] = useState(false);
+    const offsetMenuRef = useRef<HTMLDivElement>(null);
+    const offsetTriggerRef = useRef<HTMLButtonElement>(null);
+    useEffect(() => {
+        if (!offsetMenuOpen) return;
+        const onKey = (e: KeyboardEvent) => {
+            const menu = offsetMenuRef.current;
+            const items = menu ? Array.from(menu.querySelectorAll<HTMLElement>('[role="menuitem"]')) : [];
+            if (!items.length) return;
+            const cur = items.indexOf(document.activeElement as HTMLElement);
+            if (e.key === 'Escape') {
+                e.preventDefault(); e.stopImmediatePropagation();
+                setOffsetMenuOpen(false);
+                offsetTriggerRef.current?.focus();
+            } else if (e.key === 'ArrowDown') {
+                e.preventDefault(); e.stopImmediatePropagation();
+                items[(cur + 1 + items.length) % items.length]?.focus();
+            } else if (e.key === 'ArrowUp') {
+                e.preventDefault(); e.stopImmediatePropagation();
+                items[(cur - 1 + items.length) % items.length]?.focus();
+            }
+        };
+        const onDown = (e: PointerEvent) => {
+            const t = e.target as Node | null;
+            if (t && (offsetMenuRef.current?.contains(t) || offsetTriggerRef.current?.contains(t))) return;
+            setOffsetMenuOpen(false);
+        };
+        window.addEventListener('keydown', onKey, true);
+        window.addEventListener('pointerdown', onDown, true);
+        return () => {
+            window.removeEventListener('keydown', onKey, true);
+            window.removeEventListener('pointerdown', onDown, true);
+        };
+    }, [offsetMenuOpen]);
     const userUntilRef = useRef<number>(0);
     const [showBackCurrent, setShowBackCurrent] = useState(false);
     // 滚轮浏览偏移（px）：保持 overflow:hidden 与 transform 架构，滚轮时累加 manualOffset，2.6s 无操作或点「回到当前行」归零
@@ -262,16 +300,26 @@ export const StandardPlayerPage: React.FC<Props> = ({ lines, activeLineIndex }) 
                     <button type="button" className="pk-icon-btn pk-bordered" onClick={closePlayer} title="收起播放页（Esc）" aria-label="收起播放页">
                         <Ic id="chev-d" />
                     </button>
-                    <span className="pk-ellipsis">正在播放 · 来自 <b style={{ color: 'var(--text-1)', fontWeight: 600 }}>{currentPlaylistName || '每日推荐'}</b></span>
+                    {/* 第四轮 ⑨：「正在播放 · 来自 xxx」的 xxx 在来源可定位时改为可点链接（点击先 closePlayer 再进对应页面） */}
+                    <span className="pk-ellipsis">正在播放 · 来自 {playSource.kind !== 'none' ? (
+                        <button
+                            type="button"
+                            className="pk-p-link pk-p-source-link pk-ellipsis"
+                            onClick={() => { closePlayer(); openPlaySource(playSource); }}
+                            title={`查看来源：${currentPlaylistName || '每日推荐'}`}
+                            data-pk-open-source={playSource.kind}
+                        >{currentPlaylistName || '每日推荐'}</button>
+                    ) : (
+                        <b style={{ color: 'var(--text-1)', fontWeight: 600 }}>{currentPlaylistName || '每日推荐'}</b>
+                    )}</span>
                 </div>
                 <div className="pk-player-top-right">
                     <button type="button" className="pk-pill-btn" onClick={() => setQueueOpen(true)}>
-                        <Ic id="list" size={15} /><span className="pk-p-queue-txt">队列</span> <span className="pk-num">{queue.length}</span>
+                        <Ic id="list" size={15} /><span className="pk-p-queue-txt">列表</span> <span className="pk-num">{queue.length}</span>
                     </button>
-                    <button type="button" className="pk-im-entry pk-im-entry-lg" onClick={openImmersive} title="一键进入 Folia classic 沉浸动态歌词（快捷键 I）" data-pk-action="enter-immersive">
+                    <button type="button" className="pk-im-entry pk-im-entry-lg" onClick={openImmersive} title="一键进入沉浸动态歌词（快捷键 I）" data-pk-action="enter-immersive">
                         <Ic id="sparkle" size={16} />沉浸歌词
                         <Ic id="max" size={14} style={{ opacity: .85 }} />
-                        <span className="pk-im-kbd">I</span>
                     </button>
                     <button type="button" className="pk-icon-btn pk-bordered" onClick={toggleFullscreen} title="浏览器全屏" aria-label="全屏">
                         <Ic id="max" size={16} />
@@ -387,12 +435,27 @@ export const StandardPlayerPage: React.FC<Props> = ({ lines, activeLineIndex }) 
                             </div>
                         )}
                     </div>
-                    <div className="pk-offset-bar" data-pk-lyric-offset-control="player" role="group" aria-label="歌词时间偏移">
-                        <span className="pk-offset-label">歌词偏移</span>
-                        <button type="button" className="pk-offset-btn" onClick={() => adjustLyricOffset(-100)} title="歌词提前 0.1s（正向歌词更晚出现）" aria-label="歌词提前 0.1 秒" data-pk-offset-action="minus">−0.1s</button>
-                        <span className="pk-offset-val pk-num" data-pk-offset-value="true">{formatOffsetSec(lyricOffsetMs)}</span>
-                        <button type="button" className="pk-offset-btn" onClick={() => adjustLyricOffset(100)} title="歌词延后 0.1s" aria-label="歌词延后 0.1 秒" data-pk-offset-action="plus">+0.1s</button>
-                        <button type="button" className="pk-offset-btn pk-offset-reset" onClick={resetLyricOffset} title="一键归零" data-pk-offset-action="reset">归零</button>
+                    {/* 第四轮 ⑥：歌词偏移改为小按钮 + 向上弹出三档菜单（+0.1 / −0.1 / 归零，无解释文字）。
+                        [data-pk-offset-value] 节点常驻（空串时由 CSS :empty{display:none} 隐藏）；偏移非 0 时按钮后显示 +0.3s 之类小字。 */}
+                    <div className="pk-offset-wrap" data-pk-lyric-offset-control="player">
+                        <button
+                            ref={offsetTriggerRef}
+                            type="button"
+                            className="pk-pill-btn pk-offset-trigger"
+                            onClick={() => setOffsetMenuOpen(v => !v)}
+                            aria-haspopup="menu"
+                            aria-expanded={offsetMenuOpen}
+                            data-pk-offset-trigger="true"
+                        >
+                            歌词偏移<span className="pk-num pk-offset-trigger-val" data-pk-offset-value="true">{lyricOffsetMs !== 0 ? formatOffsetSec(lyricOffsetMs) : ''}</span>
+                        </button>
+                        {offsetMenuOpen && (
+                            <div className="pk-offset-menu" role="menu" aria-label="歌词偏移" data-pk-offset-menu="true" ref={offsetMenuRef}>
+                                <button type="button" role="menuitem" className="pk-offset-opt" onClick={() => adjustLyricOffset(100)} data-pk-offset-action="plus">+0.1</button>
+                                <button type="button" role="menuitem" className="pk-offset-opt" onClick={() => adjustLyricOffset(-100)} data-pk-offset-action="minus">−0.1</button>
+                                <button type="button" role="menuitem" className="pk-offset-opt pk-offset-opt-reset" onClick={resetLyricOffset} data-pk-offset-action="reset">归零</button>
+                            </div>
+                        )}
                     </div>
                     <div className="pk-p-hint">点击歌词跳转 · 滚轮上下滑动浏览后可一键回到当前行</div>
                 </div>
@@ -481,7 +544,7 @@ export const StandardPlayerPage: React.FC<Props> = ({ lines, activeLineIndex }) 
                     <button type="button" className="pk-ctrl-btn" style={{ width: 42, height: 42 }} onClick={nextSong} aria-label="下一首">
                         <Ic id="next" size={24} />
                     </button>
-                    <button type="button" className="pk-ctrl-btn" onClick={() => setQueueOpen(true)} title="播放队列" aria-label="播放队列">
+                    <button type="button" className="pk-ctrl-btn" onClick={() => setQueueOpen(true)} title="列表" aria-label="列表">
                         <Ic id="list" size={20} />
                     </button>
                 </div>

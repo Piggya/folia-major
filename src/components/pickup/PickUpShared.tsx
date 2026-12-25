@@ -2,7 +2,7 @@
 // PickUp 新壳共享展示组件：封面、心形、标签、歌单卡、榜单卡、曲目表与反馈提示。
 
 import React, { useRef, useState } from 'react';
-import type { PickUpPlaylist, PickUpSong, PlatformId, SongTag } from './pickupTypes';
+import type { PickUpPlaylist, PickUpPlaySource, PickUpSong, PlatformId, SongTag } from './pickupTypes';
 import { COVER_PALETTES, PLATFORMS, shortCoverLabel } from './pickupMockData';
 import { usePickUpStore, selectCurrentSong } from './pickupStore';
 import { Ic } from './PickUpIcons';
@@ -163,6 +163,8 @@ export const ChartCard: React.FC<{ def: PickUpPlaylist & { sub?: string }; name:
     const playSongs = usePickUpStore(s => s.playSongs);
     const playSongAt = usePickUpStore(s => s.playSongAt);
     const openPlayer = usePickUpStore(s => s.openPlayer);
+    // 第四轮 ⑨：榜单卡预览曲目的播放来源 = 该榜单（id 即 playlist pid）
+    const chartSource: PickUpPlaySource = { kind: 'chart', pid: def.id, name };
     return (
         <div className="pk-chart-card">
             <div
@@ -182,7 +184,7 @@ export const ChartCard: React.FC<{ def: PickUpPlaylist & { sub?: string }; name:
                     className="pk-icon-btn pk-bordered"
                     title={`播放 ${name}`}
                     aria-label={`播放 ${name}`}
-                    onClick={(e) => { e.stopPropagation(); playSongs(allSongs); }}
+                    onClick={(e) => { e.stopPropagation(); playSongs(allSongs, false, chartSource); }}
                 >
                     <Ic id="play" size={16} />
                 </button>
@@ -193,8 +195,8 @@ export const ChartCard: React.FC<{ def: PickUpPlaylist & { sub?: string }; name:
                         key={s.id}
                         type="button"
                         className={`pk-chart-song ${k === 0 ? 'top' : ''}`}
-                        onClick={() => { playSongAt(s, previewSongs, false, name); }}
-                        onDoubleClick={(e) => { e.preventDefault(); playSongAt(s, previewSongs, true, name); openPlayer(); }}
+                        onClick={() => { playSongAt(s, previewSongs, false, name, chartSource); }}
+                        onDoubleClick={(e) => { e.preventDefault(); playSongAt(s, previewSongs, true, name, chartSource); openPlayer(); }}
                     >
                         <i className="pk-num">0{k + 1}</i>
                         <span className="pk-cs-name">{s.title}</span>
@@ -210,7 +212,7 @@ export const ChartCard: React.FC<{ def: PickUpPlaylist & { sub?: string }; name:
     );
 };
 
-export const TrackTable: React.FC<{ songs: PickUpSong[]; showOrig?: boolean; playlistName?: string; emptyKeyword?: string }> = ({ songs, showOrig = false, playlistName, emptyKeyword }) => {
+export const TrackTable: React.FC<{ songs: PickUpSong[]; showOrig?: boolean; playlistName?: string; emptyKeyword?: string; source?: PickUpPlaySource }> = ({ songs, showOrig = false, playlistName, emptyKeyword, source }) => {
     const currentSong = usePickUpStore(selectCurrentSong);
     const isPlaying = usePickUpStore(s => s.isPlaying);
     const playSongAt = usePickUpStore(s => s.playSongAt);
@@ -248,9 +250,9 @@ export const TrackTable: React.FC<{ songs: PickUpSong[]; showOrig?: boolean; pla
                         className={`pk-st-row ${playing ? 'playing' : ''}`}
                         tabIndex={0}
                         aria-label={`播放 ${s.title}`}
-                        onClick={() => playSongAt(s, songs, false, playlistName)}
-                        onDoubleClick={(e) => { e.preventDefault(); playSongAt(s, songs, true, playlistName); openPlayer(); }}
-                        onKeyDown={(e) => { if (e.key === 'Enter') playSongAt(s, songs, false, playlistName); }}
+                        onClick={() => playSongAt(s, songs, false, playlistName, source)}
+                        onDoubleClick={(e) => { e.preventDefault(); playSongAt(s, songs, true, playlistName, source); openPlayer(); }}
+                        onKeyDown={(e) => { if (e.key === 'Enter') playSongAt(s, songs, false, playlistName, source); }}
                     >
                         <div className="pk-st-num">
                             {playing

@@ -134,7 +134,7 @@ export const FloatingDock: React.FC = () => {
                             <Ic id={isPlaying ? 'pause' : 'play'} size={20} />
                         </button>
                         <button type="button" className="pk-ctrl-btn" title="下一首" onClick={nextSong} aria-label="下一首"><Ic id="next" /></button>
-                        <button type="button" className={`pk-ctrl-btn ${queueOpen ? 'active' : ''}`} title="播放队列（Q）" onClick={() => setQueueOpen(!queueOpen)} aria-label="播放队列">
+                        <button type="button" className={`pk-ctrl-btn ${queueOpen ? 'active' : ''}`} title="列表（Q）" onClick={() => setQueueOpen(!queueOpen)} aria-label="列表">
                             <Ic id="list" size={17} />
                         </button>
                     </div>
@@ -188,7 +188,7 @@ export const FloatingDock: React.FC = () => {
                         </div>
                     )}
                     <button type="button" className={`pk-chip-btn ${playerOpen ? 'active' : ''}`} onClick={openPlayer} title="打开普通播放页">歌词</button>
-                    <button type="button" className="pk-im-entry" onClick={openImmersive} title="一键进入 Folia 沉浸动态歌词（快捷键 I）" data-pk-action="dock-immersive">
+                    <button type="button" className="pk-im-entry" onClick={openImmersive} title="一键进入沉浸动态歌词（快捷键 I）" data-pk-action="dock-immersive">
                         <Ic id="sparkle" size={14} />
                         <span className="pk-im-txt">沉浸歌词</span>
                     </button>

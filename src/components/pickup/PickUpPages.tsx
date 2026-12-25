@@ -301,10 +301,10 @@ export const PlaylistPage: React.FC<{ pid: string }> = ({ pid }) => {
                             </div>
                             {meta.desc && <p className="pk-pl-desc">{meta.desc.slice(0, 220)}{meta.desc.length > 220 ? '…' : ''}</p>}
                             <div className="pk-pl-actions">
-                                <button type="button" className="pk-btn-primary" onClick={() => playSongs(songs)}>
+                                <button type="button" className="pk-btn-primary" onClick={() => playSongs(songs, false, { kind: 'playlist', pid, name: meta.name })}>
                                     <Ic id="play" size={17} />播放全部
                                 </button>
-                                <button type="button" className="pk-btn-outline" onClick={() => playSongs(songs, true)}>
+                                <button type="button" className="pk-btn-outline" onClick={() => playSongs(songs, true, { kind: 'playlist', pid, name: meta.name })}>
                                     <Ic id="shuffle" size={16} />随机播放
                                 </button>
                                 <button
@@ -338,7 +338,7 @@ export const PlaylistPage: React.FC<{ pid: string }> = ({ pid }) => {
                         </label>
                     </div>
                     {playlistLoading && !songs.length ? <TableSkeleton /> : (
-                        <TrackTable songs={filtered} playlistName={meta.name} emptyKeyword={kw} />
+                        <TrackTable songs={filtered} playlistName={meta.name} emptyKeyword={kw} source={{ kind: 'playlist', pid, name: meta.name }} />
                     )}
                 </>
             )}
@@ -352,16 +352,13 @@ export const LibraryPage: React.FC = () => {
     const route = usePickUpStore(s => s.route);
     const likedFocusSeq = usePickUpStore(s => s.likedFocusSeq);
     const likedRef = useRef<HTMLDivElement>(null);
-    const [likedFlash, setLikedFlash] = useState(false);
     const isLikedFocus = route.name === 'library' && Boolean(route.focusLiked);
     useEffect(() => {
-        // 点「我喜欢的音乐」：只显示我喜欢的音乐区块并高亮提示，不调用 scrollIntoView（杜绝整页抬高与平滑滚动抖动）
+        // 点「我喜欢的音乐」：只显示我喜欢的音乐区块，不调用 scrollIntoView（杜绝整页抬高与平滑滚动抖动）。
+        // 第四轮 ③：已删除 likedFlash 高亮（灰框闪烁）；likedFocusSeq 保留，用于本 effect 复位滚动。
         if (!isLikedFocus) return;
         const contentEl = document.querySelector('.pk-content') as HTMLElement | null;
         if (contentEl && contentEl.scrollTop !== 0) contentEl.scrollTop = 0;
-        setLikedFlash(true);
-        const off = window.setTimeout(() => setLikedFlash(false), 1600);
-        return () => { window.clearTimeout(off); setLikedFlash(false); };
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [likedFocusSeq, isLikedFocus]);
     const navigate = usePickUpStore(s => s.navigate);
@@ -390,17 +387,20 @@ export const LibraryPage: React.FC = () => {
     const localCollected = Object.values(collectedItems);
 
     const likedBlock = (
-        <div ref={likedRef} id="pk-liked-section" className={`pk-liked-section ${likedFlash ? 'flash' : ''}`} data-pk-section="liked" data-pk-liked-focus={isLikedFocus ? likedFocusSeq : 0}>
+        <div ref={likedRef} id="pk-liked-section" className="pk-liked-section" data-pk-section="liked" data-pk-liked-focus={isLikedFocus ? likedFocusSeq : 0}>
             <div className="pk-section-head" style={isLikedFocus ? { marginTop: 4 } : undefined}>
-                <div className="pk-section-title">我喜欢的音乐 <small className="pk-num">{likedSongs.length}</small></div>
+                {/* 第四轮 ④：focus 视图里 h1 已显示「我喜欢的音乐」，区块内不再重复标题文字（仅保留数量与「播放全部」） */}
+                {isLikedFocus
+                    ? <span className="pk-sr-only">我喜欢的音乐 <span className="pk-num">{likedSongs.length}</span></span>
+                    : <div className="pk-section-title">我喜欢的音乐 <small className="pk-num">{likedSongs.length}</small></div>}
                 {likedSongs.length > 0 && (
-                    <button type="button" className="pk-btn-primary" style={{ padding: '8px 18px', fontSize: 13 }} onClick={() => playSongs(likedSongs)}>
+                    <button type="button" className="pk-btn-primary" style={{ padding: '8px 18px', fontSize: 13 }} onClick={() => playSongs(likedSongs, false, { kind: 'liked' })}>
                         <Ic id="play" size={15} />播放全部
                     </button>
                 )}
             </div>
             {likedSongs.length > 0
-                ? <TrackTable songs={likedSongs} playlistName="我喜欢的音乐" />
+                ? <TrackTable songs={likedSongs} playlistName="我喜欢的音乐" source={{ kind: 'liked' }} />
                 : <StateBox type="empty" title="还没有喜欢的歌曲" desc="在任意曲目行点击心形，即可加入「我喜欢的音乐」。" btnText="去首页发现好歌" onClick={() => navigate({ name: 'home' })} />}
         </div>
     );
@@ -408,14 +408,13 @@ export const LibraryPage: React.FC = () => {
     if (isLikedFocus) {
         return (
             <section className="pk-page" aria-label="我喜欢的音乐" data-pk-page="library-liked" data-pk-liked-only="true">
+                {/* 第四轮 ④：右上角「查看我的歌单与全部」按钮已删（左侧栏「我的歌单」/ 底栏「我的」已有入口）；
+                    focus 视图里标题只保留 h1 一处，区块内不再重复渲染「我喜欢的音乐」标题文字。 */}
                 <div className="pk-hero-row" style={{ marginBottom: 8 }}>
                     <div>
                         <div className="pk-eyebrow">我的音乐</div>
                         <h1 className="pk-hero-title" style={{ fontSize: 28 }}>我喜欢的音乐</h1>
                     </div>
-                    <button type="button" className="pk-btn-outline" style={{ padding: '7px 15px', fontSize: 12 }} onClick={() => navigate({ name: 'library' })} data-pk-action="back-all-library">
-                        查看我的歌单与全部
-                    </button>
                 </div>
                 {libraryError && (
                     <div className="pk-lib-error" role="alert" data-pk-library-error={libraryErrorCode || 'error'}>
@@ -634,7 +633,7 @@ export const SearchPage: React.FC<{ kw: string; tab: SearchTab }> = ({ kw, tab }
                             </div>
                         </div>
                         <div data-pk-search-song-count={songs.length}>
-                            <TrackTable songs={songs} showOrig playlistName={`搜索「${kw}」`} />
+                            <TrackTable songs={songs} showOrig playlistName={`搜索「${kw}」`} source={{ kind: 'search', kw, tab }} />
                         </div>
                     </>
                 ) : (
@@ -856,7 +855,7 @@ export const ArtistPage: React.FC<{ nameStr: string; platform?: PlatformId | '';
             ) : loading ? (
                 <TableSkeleton n={8} />
             ) : filtered.length ? (
-                <TrackTable songs={filtered} showOrig playlistName={`${displayName}${platform ? `（${PLATFORMS[platform]?.short || ''}）` : ''}`} />
+                <TrackTable songs={filtered} showOrig playlistName={`${displayName}${platform ? `（${PLATFORMS[platform]?.short || ''}）` : ''}`} source={{ kind: 'artist', name: displayName, platform: platform || undefined, album: album || undefined }} />
             ) : (
                 <StateBox
                     type="empty"
@@ -922,7 +921,7 @@ export const AlbumFilterPage: React.FC<{ title: string; albumId?: string; platfo
                     <p className="pk-hero-sub" style={{ marginTop: 6 }}>按专辑名匹配聚合结果中的专辑字段（每条保留原唱/翻唱版本与平台来源标签）</p>
                 </div>
                 {filtered.length > 0 && (
-                    <button type="button" className="pk-btn-primary" style={{ padding: '8px 18px', fontSize: 13 }} onClick={() => playSongs(filtered, false)}>
+                    <button type="button" className="pk-btn-primary" style={{ padding: '8px 18px', fontSize: 13 }} onClick={() => playSongs(filtered, false, { kind: 'album', albumId: albumId || undefined, title, platform: platform || undefined })}>
                         <Ic id="play" size={15} />播放全部
                     </button>
                 )}
@@ -932,7 +931,7 @@ export const AlbumFilterPage: React.FC<{ title: string; albumId?: string; platfo
             ) : loading ? (
                 <TableSkeleton n={8} />
             ) : filtered.length ? (
-                <TrackTable songs={filtered} showOrig playlistName={`专辑「${title}」`} />
+                <TrackTable songs={filtered} showOrig playlistName={`专辑「${title}」`} source={{ kind: 'album', albumId: albumId || undefined, title, platform: platform || undefined }} />
             ) : (
                 <StateBox type="empty" title={`未找到专辑「${title}」的曲目`} desc="该专辑可能未公开专辑字段，试试搜索专辑内单曲。" btnText="去搜索" onClick={() => usePickUpStore.getState().doSearch(title)} />
             )}

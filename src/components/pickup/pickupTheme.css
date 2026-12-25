@@ -36,6 +36,8 @@
     /* 统一过渡时长：进入略短（220–280ms）、退出略快（160–200ms），全部只动 transform / opacity */
     --dur-in: 260ms;
     --dur-out: 180ms;
+    /* 普通播放页离场（下沉收起）时长：第四轮按报告 A 档占位（220ms），待用户拍板 Q3 后可能调整 */
+    --dur-player-out: 220ms;
     --dur-fast: 140ms;
     --stagger: 12ms;
     --ease: cubic-bezier(.22, 1, .36, 1);
@@ -191,17 +193,46 @@
     transition: background-color var(--dur-3) var(--ease), color var(--dur-3) var(--ease);
 }
 
+/* 根因 A 修复（第四轮）：不再用 `.pk-root button { background:none; border:0; color:inherit }` 重置——
+   该选择器 specificity (0,1,1) 会压过所有单类按钮规则（.pk-pill-btn/.pk-im-entry/.pk-play-main/.pk-p-play-big/
+   .pk-btn-primary/.pk-btn-outline/.pk-quick-card/.pk-platform-pill 等），把底色与边框全部清空。
+   这里只保留字体/焦点/点击相关的非视觉重置；"裸按钮"在各自规则里显式写 background: transparent / border: 0。 */
 .pk-root button,
 .pk-root input {
     font: inherit;
-    color: inherit;
-    background: none;
-    border: 0;
     outline: none;
 }
 .pk-root button {
     cursor: pointer;
     -webkit-tap-highlight-color: transparent;
+}
+.pk-root button:not([class]) {
+    background: transparent;
+    border: 0;
+    color: inherit;
+    padding: 0;
+}
+/* 根因 A 修复后显式保持"裸按钮"观感（原本依赖重置才无底无边的按钮/文字按钮）。
+   注意：.pk-back-current 有自己的 --glass-overlay-bg 底色与边框，不在此列。 */
+.pk-root .pk-icon-btn,
+.pk-root .pk-ctrl-btn,
+.pk-root .pk-search-mag-btn,
+.pk-root .pk-heart-btn,
+.pk-root .pk-chip-btn,
+.pk-root .pk-section-more,
+.pk-root .pk-nav-item,
+.pk-root .pk-side-pl,
+.pk-root .pk-tab-btn,
+.pk-root .pk-m-tab,
+.pk-root .pk-p-link,
+.pk-root .pk-chart-song,
+.pk-root .pk-mini-song,
+.pk-root .pk-queue-drawer .pk-qd-foot button {
+    background: transparent;
+}
+.pk-root .pk-p-link,
+.pk-root .pk-queue-drawer .pk-qd-foot button {
+    border: 0;
 }
 /* 焦点可见性（液态玻璃观感）：鼠标点击不出现突兀描边，键盘 Tab 聚焦显示 2px 半透明浅色外发光 + 极淡内高光 */
 .pk-root button:focus,
@@ -222,7 +253,7 @@
 .pk-root .pk-search-box input:focus-visible {
     outline: none !important;
     box-shadow: none !important;
-    background: transparent;
+    background: transparent !important;
 }
 .pk-root .pk-search-box:has(input:focus-visible) {
     box-shadow: var(--glass-inset-strong), 0 0 0 2px var(--focus-halo), 0 0 0 6px var(--focus-halo-soft), var(--glass-shadow);
@@ -251,6 +282,8 @@
 }
 .pk-num { font-variant-numeric: tabular-nums; font-feature-settings: "tnum" 1; }
 .pk-ellipsis { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* 仅读屏可见（视觉隐藏但保留可访问名）：第四轮 ④ focus 视图隐藏重复的「我喜欢的音乐」区块标题文字时使用 */
+.pk-sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
 
 /* 画布弥散光晕（附 A.3） */
 .pk-ambient { position: absolute; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; }
@@ -347,7 +380,7 @@
 .pk-agpl-line {
     position: absolute;
     left: 14px;
-    bottom: calc(var(--bb-h) + 14px);
+    bottom: calc(var(--bb-h) + 18px);
     z-index: 38;
     display: inline-block;
     font-size: 10px;
@@ -363,7 +396,6 @@
     margin: 0;
     box-shadow: none;
     text-shadow: none;
-    -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-sat)); backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-sat));
     white-space: nowrap;
     cursor: pointer;
     transition: color var(--dur-2) var(--ease);
@@ -491,16 +523,21 @@
 .pk-section-more:hover { color: var(--text-1); background: var(--glass-panel-bg-hover); gap: 5px; }
 
 /* 液态玻璃卡基础组合 */
+/* 根因 B 修复（第四轮）：--glass-sheen 本身就是整段 linear-gradient，不能塞进另一个渐变的色标位置
+   （`linear-gradient(130deg, var(--glass-sheen) 0%, transparent 100%)` 是非法值，会让整条 background 失效）。
+   改为 background-color + background-image 两层合法声明。 */
 .pk-quick-card, .pk-chart-card, .pk-panel-card, .pk-song-table, .pk-login-banner, .pk-storage-card, .pk-search-meta {
-    background: linear-gradient(130deg, var(--glass-sheen) 0%, transparent 100%), var(--glass-card-bg);
+    background-color: var(--glass-card-bg);
+    background-image: var(--glass-sheen);
     border: 1px solid var(--glass-rim);
     box-shadow: var(--glass-inset), var(--glass-shadow);
     -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-sat)); backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-sat));
 }
 .pk-quick-cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; margin-bottom: 6px; }
-.pk-quick-card { position: relative; overflow: hidden; border-radius: var(--glass-radius); padding: 18px; display: flex; align-items: center; gap: 16px; text-align: left; transition: transform var(--dur-2) var(--ease), box-shadow var(--dur-2) var(--ease), border-color var(--dur-2) var(--ease), background var(--dur-2) var(--ease); will-change: transform; }
+.pk-quick-card { position: relative; overflow: hidden; border-radius: var(--glass-radius); padding: 18px; display: flex; align-items: center; gap: 16px; text-align: left; transition: transform var(--dur-2) var(--ease), box-shadow var(--dur-2) var(--ease), border-color var(--dur-2) var(--ease), background-color var(--dur-2) var(--ease); will-change: transform; }
 .pk-quick-card::before { content: ""; position: absolute; inset: 0; background: var(--glass-sheen); pointer-events: none; }
-.pk-quick-card:hover { background: var(--glass-card-bg-hover); border-color: var(--glass-rim-hover); box-shadow: var(--glass-inset-strong), var(--glass-shadow-hover); transform: translate3d(0, -3px, 0); }
+/* 悬停态只换底色（根因 B 修复后底色改由 background-color 承载；不再用 background 简写把 background-image 冲掉） */
+.pk-quick-card:hover { background-color: var(--glass-card-bg-hover); border-color: var(--glass-rim-hover); box-shadow: var(--glass-inset-strong), var(--glass-shadow-hover); transform: translate3d(0, -3px, 0); }
 .pk-quick-card:active { transform: translate3d(0, -1px, 0) scale(.99); transition-duration: var(--dur-fast); }
 .pk-quick-art { width: 82px; height: 82px; border-radius: 16px; flex-shrink: 0; color: #fff; position: relative; overflow: hidden; box-shadow: 0 10px 24px -8px rgba(0, 0, 0, .28), inset 0 1px 0 rgba(255, 255, 255, .3); transition: transform var(--dur-3) var(--ease); }
 .pk-quick-card:hover .pk-quick-art { transform: scale(1.05) rotate(-2deg); }
@@ -538,8 +575,8 @@
 .pk-pl-meta { font-size: var(--fs-xs); color: var(--text-3); margin-top: 4px; }
 
 .pk-charts-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; }
-.pk-chart-card { border-radius: var(--r-lg); padding: 20px; display: flex; flex-direction: column; gap: 14px; transition: transform var(--dur-2) var(--ease), box-shadow var(--dur-2) var(--ease), border-color var(--dur-2) var(--ease), background var(--dur-2) var(--ease); will-change: transform; }
-.pk-chart-card:hover { background: var(--glass-card-bg-hover); border-color: var(--glass-rim-hover); box-shadow: var(--glass-inset-strong), var(--glass-shadow-hover); transform: translate3d(0, -3px, 0); }
+.pk-chart-card { border-radius: var(--r-lg); padding: 20px; display: flex; flex-direction: column; gap: 14px; transition: transform var(--dur-2) var(--ease), box-shadow var(--dur-2) var(--ease), border-color var(--dur-2) var(--ease), background-color var(--dur-2) var(--ease); will-change: transform; }
+.pk-chart-card:hover { background-color: var(--glass-card-bg-hover); border-color: var(--glass-rim-hover); box-shadow: var(--glass-inset-strong), var(--glass-shadow-hover); transform: translate3d(0, -3px, 0); }
 .pk-chart-top { display: flex; align-items: center; gap: 14px; cursor: pointer; }
 .pk-chart-art { width: 78px; height: 78px; border-radius: var(--r-md); flex-shrink: 0; overflow: hidden; box-shadow: 0 8px 18px rgba(0, 0, 0, .22); }
 .pk-chart-art svg, .pk-chart-art img { width: 100%; height: 100%; display: block; object-fit: cover; }
@@ -713,8 +750,7 @@
 .pk-root[data-theme="light"] .pk-im-entry::after { background: linear-gradient(100deg, transparent, rgba(255, 255, 255, .75), transparent); }
 @keyframes pkLgSheen { 0%, 78% { transform: translateX(-20%) skewX(-20deg); opacity: 0; } 82% { opacity: 1; } 100% { transform: translateX(620%) skewX(-20deg); opacity: 0; } }
 .pk-im-entry-lg { font-size: 14px; padding: 11px 20px; gap: 8px; }
-.pk-im-kbd { font-size: 10px; font-weight: 600; padding: 1px 6px; border-radius: 4px; background: rgba(255, 255, 255, .18); margin-left: 2px; }
-.pk-root[data-theme="light"] .pk-im-kbd { background: rgba(25, 27, 33, .08); }
+/* 第四轮 ⑧：删 .pk-im-kbd（播放页沉浸按钮不再显示 I 徽标；快捷键 I 的说明只在 title 里） */
 
 /* Floating Dock（附 B） */
 .pk-bottombar {
@@ -775,8 +811,11 @@
 .pk-m-tab { transition: color var(--dur-1) var(--ease), transform var(--dur-1) var(--ease); }
 .pk-m-tab:active { transform: scale(.94); }
 
-/* 普通播放页（D10 / D11） */
-.pk-overlay-page { position: absolute; inset: 0; z-index: 60; background: var(--bg-canvas); display: flex; flex-direction: column; opacity: 0; transform: translate3d(0, 5%, 0) scale(.992); pointer-events: none; visibility: hidden; transition: opacity var(--dur-out) var(--ease), transform var(--dur-out) var(--ease), visibility 0s linear var(--dur-out); will-change: opacity, transform; }
+/* 普通播放页（D10 / D11）
+   第四轮 ⑨：跳转来源/歌手/专辑前先 closePlayer()，播放页失去 .active 后 pointer-events 立即为 none、结果页不被遮挡；
+   离场幅度暂按评估报告 Q3 的 A 档占位（下沉 6% + 缩 .99 + 淡出，--dur-player-out: 220ms）——
+   此项待用户拍板后可能调整（Q3 另一档为整页下滑 100%）。进场仍为 5% 上浮 260ms。 */
+.pk-overlay-page { position: absolute; inset: 0; z-index: 60; background: var(--bg-canvas); display: flex; flex-direction: column; opacity: 0; transform: translate3d(0, 6%, 0) scale(.99); pointer-events: none; visibility: hidden; transition: opacity var(--dur-player-out) var(--ease), transform var(--dur-player-out) var(--ease), visibility 0s linear var(--dur-player-out); will-change: opacity, transform; }
 .pk-overlay-page.active { opacity: 1; transform: none; pointer-events: auto; visibility: visible; transition: opacity var(--dur-in) var(--ease), transform var(--dur-in) var(--ease), visibility 0s; }
 .pk-p-bg { position: absolute; inset: 0; overflow: hidden; pointer-events: none; z-index: 0; }
 .pk-p-blob { position: absolute; border-radius: 50%; filter: blur(90px); opacity: .36; will-change: transform; }
@@ -983,7 +1022,7 @@
     .pk-tabbar { display: flex; position: absolute; left: 0; right: 0; bottom: 0; height: calc(var(--tabbar-h) + 8px); padding-bottom: 8px; z-index: 39; background: var(--glass-overlay-bg); -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-sat)); backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-sat)); box-shadow: inset 0 1px 0 var(--glass-specular); border-top: 1px solid var(--glass-divider); }
     .pk-m-tab { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; font-size: 11px; color: var(--text-3); }
     .pk-m-tab.active { color: var(--text-1); font-weight: 600; }
-    .pk-agpl-line { bottom: calc(var(--tabbar-h) + var(--mini-h) + 20px); left: 12px; font-size: 10px; line-height: 1.3; }
+    .pk-agpl-line { bottom: calc(var(--tabbar-h) + var(--mini-h) + 24px); left: 12px; font-size: 10px; line-height: 1.3; }
     .pk-mini-song .pk-heart-btn { opacity: 1; }
 
     .pk-player-top { padding: 48px 16px 12px; }
@@ -1102,9 +1141,8 @@
 .pk-im-set-slider input[type="range"] { width: 100%; accent-color: #f4f4f6; height: 18px; }
 .pk-im-set-slider input[type="range"]:disabled { opacity: .4; }
 
-/* 我喜欢的音乐区块：点击侧栏后滚动到位并高亮提示 */
-.pk-liked-section { scroll-margin-top: 12px; border-radius: var(--r-lg); transition: box-shadow var(--dur-3) var(--ease), background var(--dur-3) var(--ease); }
-.pk-liked-section.flash { box-shadow: 0 0 0 2px var(--glass-rim-hover), 0 0 0 6px var(--glass-panel-bg-hover); background: var(--glass-panel-bg); }
+/* 第四轮 ③：我喜欢的音乐区块不再有 .flash 高亮（灰框闪烁已删）；仅保留 scroll-margin 与区块标题间距 */
+.pk-liked-section { scroll-margin-top: 12px; border-radius: var(--r-lg); }
 .pk-liked-section .pk-section-head { margin-top: 24px; }
 
 /* 首屏封面响应式：窄屏收紧卡片与字标 */
@@ -1126,10 +1164,12 @@
         transition-delay: 0ms !important;
         scroll-behavior: auto !important;
     }
-    .pk-page > *, .pk-pl-grid > *, .pk-song-table .pk-st-row, .pk-modal, .pk-modal-backdrop, .pk-quality-menu, .pk-im-settings { animation: none !important; opacity: 1 !important; transform: none !important; }
+    .pk-page > *, .pk-pl-grid > *, .pk-song-table .pk-st-row, .pk-modal, .pk-modal-backdrop, .pk-quality-menu, .pk-offset-menu, .pk-im-settings { animation: none !important; opacity: 1 !important; transform: none !important; }
     .pk-hero-rings { transform: translateY(-50%) !important; }
     .pk-quality-menu { transform: translateX(-50%) !important; }
+    .pk-offset-menu { transform: translateX(-50%) !important; }
     .pk-pl-card:hover, .pk-quick-card:hover, .pk-chart-card:hover, .pk-st-row:hover, .pk-mini-song:hover, .pk-side-pl:hover { transform: none !important; }
+    .pk-p-link:hover, .pk-p-link:focus-visible { transform: none !important; }
     .pk-overlay-page, .pk-im-page { transition: opacity 1ms linear, visibility 0s !important; transform: none !important; }
     .pk-queue-drawer { transition: none !important; }
 }
@@ -1137,51 +1177,75 @@
 /* ============================================================================
    第三轮反馈新增样式（歌词偏移 / 歌手专辑可点与筛选页 / 登录提示语 / 库错误条 / 窄屏面板保护）
    ============================================================================ */
+/* 第四轮 ⑨：播放页文字链接统一悬停反馈（来源 / 歌手 / 专辑三处共用本规则）——
+   display:inline-block 才能 transform（行内元素 transform 无效）；hover 缩放 1.05（区间 1.04–1.06 中值）+ 下划线渐显。 */
 .pk-p-link {
+    display: inline-block;
     color: var(--text-2);
     font-size: var(--fs-body);
     border: 0;
-    background: none;
+    background: transparent;
     padding: 0 1px 1px;
     cursor: pointer;
-    border-bottom: 1px solid transparent;
+    text-decoration: underline;
+    text-decoration-color: transparent;
+    text-underline-offset: 3px;
+    text-decoration-thickness: 1px;
     border-radius: 0;
-    transition: color var(--dur-2) var(--ease), border-color var(--dur-2) var(--ease), transform var(--dur-1) var(--ease);
+    transform-origin: center;
+    transition: color var(--dur-2) var(--ease), text-decoration-color var(--dur-2) var(--ease), transform var(--dur-2) var(--ease);
 }
-.pk-p-link:hover { color: var(--text-1); border-bottom-color: var(--glass-rim-hover); }
+.pk-p-link:hover, .pk-p-link:focus-visible { color: var(--text-1); text-decoration-color: var(--glass-specular-strong); transform: scale(1.05); }
+.pk-root[data-theme="light"] .pk-p-link:hover, .pk-root[data-theme="light"] .pk-p-link:focus-visible { text-decoration-color: rgba(25, 27, 33, .55); }
 .pk-p-link:active { transform: scale(.98); }
+/* 来源链接（「正在播放 · 来自 xxx」里的 xxx）：挂 .pk-ellipsis 由按钮自身做单行省略（外层 .pk-ellipsis 对 inline-block 子元素不生效） */
+.pk-p-source-link { max-width: min(46vw, 420px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; }
 .pk-p-artist-links { display: inline-flex; align-items: center; flex-wrap: wrap; justify-content: center; }
 .pk-p-dot { color: var(--text-3); margin: 0 1px; }
 
-.pk-offset-bar {
-    margin-top: 14px;
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    padding: 5px 8px 5px 12px;
-    border-radius: var(--r-pill);
-    background: linear-gradient(130deg, var(--glass-sheen) 0%, transparent 100%), var(--glass-card-bg);
+/* 第四轮 ⑥：播放页「歌词偏移」小按钮 + 向上展开的三档菜单（+0.1 / −0.1 / 归零，无任何解释文字）
+   旧的 .pk-offset-bar / .pk-offset-label / .pk-offset-val / .pk-offset-btn / .pk-offset-reset 已整段删除。 */
+.pk-offset-wrap { position: relative; display: inline-flex; margin-top: 14px; }
+.pk-offset-trigger { padding: 7px 13px; font-size: 12px; gap: 6px; }
+.pk-offset-trigger-val { font-size: 11px; font-weight: 500; color: var(--text-3); }
+.pk-offset-trigger-val:empty { display: none; }
+.pk-offset-menu {
+    position: absolute;
+    bottom: calc(100% + 8px);
+    left: 50%;
+    transform: translateX(-50%);
+    transform-origin: 50% 100%;
+    min-width: 116px;
+    padding: 6px;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    border-radius: 14px;
+    background: var(--glass-overlay-bg);
     border: 1px solid var(--glass-rim);
-    box-shadow: var(--glass-inset), var(--glass-shadow);
+    box-shadow: var(--glass-inset-strong), var(--glass-shadow);
+    z-index: 95;
     -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-sat)); backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-sat));
+    animation: pkOffsetMenuUp var(--dur-in) var(--ease) both;
 }
-.pk-offset-label { font-size: 11px; color: var(--text-3); margin-right: 2px; white-space: nowrap; }
-.pk-offset-val { font-size: 12px; font-weight: 600; color: var(--text-1); min-width: 44px; text-align: center; white-space: nowrap; font-variant-numeric: tabular-nums; }
-.pk-offset-btn {
-    font-size: 11px;
+@keyframes pkOffsetMenuUp { from { opacity: 0; transform: translate(-50%, 8px) scale(.96); } to { opacity: 1; transform: translate(-50%, 0) scale(1); } }
+.pk-offset-opt {
+    padding: 8px 12px;
+    border-radius: 10px;
+    font-size: 13px;
     font-weight: 500;
-    line-height: 1.3;
-    white-space: nowrap;
     color: var(--text-2);
-    padding: 4px 8px;
-    border-radius: 999px;
-    border: 1px solid var(--glass-rim-subtle);
-    background: var(--glass-panel-bg);
-    transition: background var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease), transform var(--dur-fast) var(--ease);
+    text-align: center;
+    font-variant-numeric: tabular-nums;
+    transition: background var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease);
 }
-.pk-offset-btn:hover { color: var(--text-1); background: var(--glass-panel-bg-hover); border-color: var(--glass-rim-hover); }
-.pk-offset-btn:active { transform: scale(.95); }
-.pk-offset-reset { padding: 4px 9px; }
+/* 键盘焦点用底色表达（.pk-root button:focus-visible 的 box-shadow 会盖过单类规则，按踩坑预案 4 不靠 box-shadow） */
+.pk-offset-opt:hover, .pk-offset-opt:focus-visible { background: var(--glass-panel-bg-hover); color: var(--text-1); }
+.pk-offset-opt-reset { color: var(--text-3); }
+.pk-offset-opt-reset:hover, .pk-offset-opt-reset:focus-visible { color: var(--text-1); }
+@media (max-height: 560px) {
+    .pk-offset-menu { bottom: auto; top: calc(100% + 8px); }
+}
 
 .pk-im-offset-ctrl { display: inline-flex; align-items: center; gap: 4px; flex-shrink: 0; }
 .pk-im-offset-btn {
@@ -1263,7 +1327,8 @@
     padding: 14px;
     text-align: left;
     border-radius: var(--glass-radius);
-    background: linear-gradient(130deg, var(--glass-sheen) 0%, transparent 100%), var(--glass-card-bg);
+    background-color: var(--glass-card-bg);
+    background-image: var(--glass-sheen);
     border: 1px solid var(--glass-rim);
     box-shadow: var(--glass-inset), var(--glass-shadow);
     -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-sat)); backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-sat));

@@ -15,6 +15,20 @@ export type PickUpRoute =
 
 export type SearchTab = 'song' | 'playlist' | 'album' | 'artist';
 
+/**
+ * 第四轮 ⑨：播放来源结构化信息（决定播放页左上「正在播放 · 来自 xxx」的 xxx 点击后去哪）。
+ * currentPlaylistName 仍只负责展示文案；playSource 只描述跳转目标。
+ * kind='none' 表示无对应页面（首页新歌/热歌、默认「静听此刻」等），渲染为不可点的 <b>。
+ */
+export type PickUpPlaySource =
+    | { kind: 'playlist'; pid: string; name: string }
+    | { kind: 'album'; albumId?: string; title: string; platform?: PlatformId | '' }
+    | { kind: 'artist'; name: string; platform?: PlatformId | ''; album?: string }
+    | { kind: 'search'; kw: string; tab?: SearchTab }
+    | { kind: 'liked' }
+    | { kind: 'chart'; pid: string; name: string }
+    | { kind: 'none' };
+
 export type SongTag = 'vip' | 'try' | '';
 
 /** 跨源候选信息（用于四段取流①②与歌词跟随实际播放源；不含任何凭据）。 */

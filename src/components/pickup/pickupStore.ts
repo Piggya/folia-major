@@ -19,6 +19,7 @@ import { useOnlineProviderAccountStore } from '../../stores/useOnlineProviderAcc
 import type {
     PickUpHomeData,
     PickUpLibraryData,
+    PickUpPlaySource,
     PickUpPlaylist,
     PickUpRoute,
     PickUpSong,
@@ -261,6 +262,8 @@ export interface PickUpStoreState {
     currentSongId: number;
     currentQueueIndex: number;
     currentPlaylistName: string;
+    /** 第四轮 ⑨：当前播放来源的结构化目标（歌单/专辑/歌手/搜索/喜欢/榜单/无），供播放页来源链接跳转 */
+    playSource: PickUpPlaySource;
     currentUid: string;
     isPlaying: boolean;
     isLoadingTrack: boolean;
@@ -362,8 +365,8 @@ export interface PickUpStoreState {
     loadLibrary: () => Promise<void>;
     runSearch: (kw: string, tab: SearchTab) => Promise<void>;
 
-    playSongAt: (song: PickUpSong, list: PickUpSong[], openPage?: boolean, playlistName?: string) => void;
-    playSongs: (list: PickUpSong[], shuffle?: boolean) => void;
+    playSongAt: (song: PickUpSong, list: PickUpSong[], openPage?: boolean, playlistName?: string, source?: PickUpPlaySource) => void;
+    playSongs: (list: PickUpSong[], shuffle?: boolean, source?: PickUpPlaySource) => void;
     togglePlay: () => void;
     nextSong: () => void;
     prevSong: () => void;
@@ -381,6 +384,8 @@ export interface PickUpStoreState {
     resetLyricOffset: () => void;
     openArtist: (name: string, platform?: PlatformId | '', album?: string) => void;
     openAlbumFromSong: (song: PickUpSong) => void;
+    /** 第四轮 ⑨：跳转到当前播放来源（歌单/专辑/歌手/搜索/喜欢/榜单）；先收起播放页再切路由，结果页不被遮挡 */
+    openPlaySource: (ps: PickUpPlaySource) => void;
     handlePopState: () => void;
     setClassicTuning: (patch: { enableWordRotation?: boolean; wordSpacing?: number; breathingFloatMultiplier?: number; useLegacyLayout?: boolean; avoidOverlap?: boolean }) => void;
     resetClassicTuning: () => void;
@@ -690,6 +695,7 @@ const doResolveAndPlay = async (song: PickUpSong, token: number, startPosSec = 0
         currentSongId: 0,
         currentQueueIndex: -1,
         currentPlaylistName: '静听此刻',
+        playSource: { kind: 'none' },
         currentUid: '',
         isPlaying: false,
         isLoadingTrack: false,
@@ -824,6 +830,8 @@ const doResolveAndPlay = async (song: PickUpSong, token: number, startPosSec = 0
         openArtist: (name, platform, album) => {
             const cleanName = String(name || '').trim();
             if (!cleanName) return;
+            // 第四轮 ⑨：跳转前先收起播放页，让结果页（歌手页）不再被播放页浮层遮挡
+            get().closePlayer();
             get().navigate({ name: 'artist', nameStr: cleanName, platform: platform || '', album: album || undefined });
         },
         openAlbumFromSong: (song) => {
@@ -839,10 +847,51 @@ const doResolveAndPlay = async (song: PickUpSong, token: number, startPosSec = 0
                 else if (platform === 'netease' && /^\d+$/.test(raw)) albumId = `al-ne:${raw}`;
                 else if (platform === 'qq' && /^[a-zA-Z0-9]+$/.test(raw) && !/^\d+$/.test(raw)) albumId = `al-qq:${raw}`;
             }
+            // 第四轮 ⑨：跳转前先收起播放页
+            get().closePlayer();
             if (albumId) {
                 get().navigate({ name: 'playlist', pid: albumId });
             } else {
                 get().navigate({ name: 'albumFilter', title, platform: platform || undefined });
+            }
+        },
+        openPlaySource: (ps) => {
+            if (!ps || ps.kind === 'none') return;
+            // 第四轮 ⑨：跳转来源前先收起播放页（closePlayer 同时清 immersiveOpen / queueOpen 并在全屏时退出全屏）
+            get().closePlayer();
+            switch (ps.kind) {
+                case 'playlist':
+                    if (ps.pid) get().navigate({ name: 'playlist', pid: ps.pid });
+                    break;
+                case 'chart':
+                    if (ps.pid) get().navigate({ name: 'playlist', pid: ps.pid });
+                    break;
+                case 'album': {
+                    const platform: PlatformId | '' = ps.platform || '';
+                    let albumId = '';
+                    if (ps.albumId) {
+                        const raw = String(ps.albumId);
+                        if (/^al-(ne|qq):/.test(raw)) albumId = raw;
+                        else if (platform === 'netease' && /^\d+$/.test(raw)) albumId = `al-ne:${raw}`;
+                        else if (platform === 'qq' && /^[a-zA-Z0-9]+$/.test(raw) && !/^\d+$/.test(raw)) albumId = `al-qq:${raw}`;
+                    }
+                    if (albumId) get().navigate({ name: 'playlist', pid: albumId });
+                    else get().navigate({ name: 'albumFilter', title: ps.title, platform: platform || undefined });
+                    break;
+                }
+                case 'artist': {
+                    const cleanName = String(ps.name || '').trim();
+                    if (cleanName) get().navigate({ name: 'artist', nameStr: cleanName, platform: ps.platform || '', album: ps.album || undefined });
+                    break;
+                }
+                case 'search':
+                    if (ps.kw) get().navigate({ name: 'search', kw: ps.kw, tab: ps.tab });
+                    break;
+                case 'liked':
+                    get().openLibraryLiked();
+                    break;
+                default:
+                    break;
             }
         },
 
@@ -1150,7 +1199,7 @@ const doResolveAndPlay = async (song: PickUpSong, token: number, startPosSec = 0
             }
         },
 
-        playSongAt: (song, list, openPage = false, playlistName) => {
+        playSongAt: (song, list, openPage = false, playlistName, source) => {
             if (!song || !song.title) return;
             const s = get();
             const queue = (list && list.length ? list : [song]).map((x) => ({ ...x }));
@@ -1167,6 +1216,8 @@ const doResolveAndPlay = async (song: PickUpSong, token: number, startPosSec = 0
                 currentUid: song.uid,
                 currentQueueIndex: idx,
                 currentPlaylistName: playlistName || s.currentPlaylistName || '正在播放',
+                // 第四轮 ⑨：未传 source（如 nextSong/prevSong/playFromQueue）沿用原来源；显式传入则覆盖
+                playSource: source === undefined ? s.playSource : source,
                 durationSec: song.sec || 0,
                 positionSec: 0,
                 isPlaying: true,
@@ -1181,7 +1232,7 @@ const doResolveAndPlay = async (song: PickUpSong, token: number, startPosSec = 0
             syncFoliaPlayerState(true);
             void doResolveAndPlay(song, token);
         },
-        playSongs: (list, shuffle = false) => {
+        playSongs: (list, shuffle = false, source?: PickUpPlaySource) => {
             if (!list || !list.length) {
                 // 只有调用方明确拿到「空曲目列表」才提示空歌单；加载失败走 playPlaylist 的独立错误分支
                 get().pushToast('这个歌单还没有曲目');
@@ -1194,7 +1245,7 @@ const doResolveAndPlay = async (song: PickUpSong, token: number, startPosSec = 0
                     [arr[i], arr[j]] = [arr[j], arr[i]];
                 }
             }
-            get().playSongAt(arr[0], arr, false);
+            get().playSongAt(arr[0], arr, false, undefined, source);
         },
         playPlaylist: async (pid, shuffle = false) => {
             const s = get();
@@ -1202,7 +1253,7 @@ const doResolveAndPlay = async (song: PickUpSong, token: number, startPosSec = 0
             const cached = s.playlistCache[pid];
             if (cached && cached.tracks && cached.tracks.length) {
                 const list = cached.tracks;
-                get().playSongs(shuffle ? [...list] : list, shuffle);
+                get().playSongs(shuffle ? [...list] : list, shuffle, { kind: 'playlist', pid, name: cached.meta?.name || pid });
                 return;
             }
             // 歌单卡只有摘要没有曲目：先取详情拿到 tracks 再入队播放（此前直接传空数组导致「无曲目」）
@@ -1216,7 +1267,7 @@ const doResolveAndPlay = async (song: PickUpSong, token: number, startPosSec = 0
                     get().pushToast('这个歌单里确实还没有曲目');
                     return;
                 }
-                get().playSongs(shuffle ? [...tracks] : tracks, shuffle);
+                get().playSongs(shuffle ? [...tracks] : tracks, shuffle, { kind: 'playlist', pid, name: detail?.meta?.name || pid });
             } catch (e) {
                 const msg = e instanceof Error ? e.message : '网络错误';
                 set({ playlistPlayPending: '', playlistPlayError: msg });
@@ -1226,7 +1277,7 @@ const doResolveAndPlay = async (song: PickUpSong, token: number, startPosSec = 0
         togglePlay: () => {
             const engine = getPickupAudioEngine();
             if (!get().currentUid || !engine.el.getAttribute('src')) {
-                // 尚未播放任何歌：播放当前首页热歌第一首
+                // 尚未播放任何歌：播放当前首页热歌第一首（来源不可定位，保持 none）
                 const hot = get().homeData?.hotSongs || get().homeData?.newSongs || [];
                 if (hot.length) get().playSongs(hot);
                 else get().pushToast('请先点选一首歌曲');

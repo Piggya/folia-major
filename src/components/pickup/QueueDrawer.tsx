@@ -1,5 +1,5 @@
 // src/components/pickup/QueueDrawer.tsx
-// PickUp 悬浮玻璃队列抽屉（规范 §7.5 / D12）。
+// PickUp 悬浮玻璃列表抽屉（规范 §7.5 / D12）。第四轮 ⑦：可见文案统一为「列表」（组件名/类名/data 属性/快捷键不变）。
 
 import React from 'react';
 import { usePickUpStore } from './pickupStore';
@@ -26,17 +26,17 @@ export const QueueDrawer: React.FC = () => {
             />
             <aside
                 className={`pk-queue-drawer ${open && !immersiveOpen ? 'open' : ''}`}
-                aria-label="播放队列"
+                aria-label="列表"
                 data-pk-drawer="queue"
                 {...(open && !immersiveOpen ? { 'data-folia-sheet': 'true', 'data-folia-keyboard-window': 'true' } : {})}
             >
                 <div className="pk-qd-head">
-                    <div className="pk-qd-title">播放队列 <span className="pk-num" style={{ fontSize: 12, color: 'var(--text-3)', fontWeight: 400 }}>{queue.length}</span></div>
+                    <div className="pk-qd-title">列表 <span className="pk-num" style={{ fontSize: 12, color: 'var(--text-3)', fontWeight: 400 }}>{queue.length}</span></div>
                     <div style={{ display: 'flex', gap: 6 }}>
-                        <button type="button" className="pk-icon-btn" onClick={() => { shuffleQueue(); if (queue.length > 1) pushToast('已按随机顺序打乱当前队列'); }} title="随机打乱队列" aria-label="随机打乱队列">
+                        <button type="button" className="pk-icon-btn" onClick={() => { shuffleQueue(); if (queue.length > 1) pushToast('已按随机顺序打乱当前列表'); }} title="随机打乱列表" aria-label="随机打乱列表">
                             <Ic id="shuffle" size={16} />
                         </button>
-                        <button type="button" className="pk-icon-btn" onClick={() => setQueueOpen(false)} aria-label="关闭队列">
+                        <button type="button" className="pk-icon-btn" onClick={() => setQueueOpen(false)} aria-label="关闭列表">
                             <Ic id="x" size={17} />
                         </button>
                     </div>
@@ -63,8 +63,8 @@ export const QueueDrawer: React.FC = () => {
                     ))}
                 </div>
                 <div className="pk-qd-foot">
-                    <span>队列仅保存在当前浏览器会话</span>
-                    <button type="button" style={{ color: 'var(--text-1)', fontWeight: 600 }} onClick={clearQueue}>清空队列</button>
+                    <span>列表仅保存在当前浏览器会话</span>
+                    <button type="button" style={{ color: 'var(--text-1)', fontWeight: 600 }} onClick={clearQueue}>清空列表</button>
                 </div>
             </aside>
         </>
