@@ -351,13 +351,12 @@ const clearQrTimer = () => {
 
 const localLikedSongs = (): PickUpSong[] => {
     const arr = readJson<PickUpSong[]>(STORAGE_KEYS.likedSongs, []);
-    return Array.isArray(arr) ? arr : [];
+    if (!Array.isArray(arr)) return [];
+    return arr.filter((s) => s && typeof s.title === 'string' && Number.isFinite(s.id) && s.id > 0);
 };
 const localLikedIds = (songs: PickUpSong[]): number[] => {
-    const saved = readJson<number[]>(STORAGE_KEYS.likedIds, []);
-    const fromSongs = songs.map((s) => s.id);
-    const merged = Array.from(new Set([...saved, ...fromSongs])).filter((n) => Number.isFinite(n) && n > 0);
-    return merged;
+    // 只保留本地确实存有完整曲目对象的喜欢 id，避免「角标计数 1、列表 0」不一致（旧版本在搜索结果页收藏时只写了 id）
+    return Array.from(new Set(songs.map((s) => s.id)));
 };
 
 const syncFoliaPlayerState = (isPlaying: boolean) => {
@@ -530,7 +529,8 @@ const doResolveAndPlay = async (song: PickUpSong, token: number, startPosSec = 0
             }
             // 如实标注实际来源通道与音质（免费通道 = 公共聚合/洛雪等免费可用通道给出的可播直链）
             const qId: QualityId = result.quality === 'lossless' ? 'lossless' : (result.quality === 'high' ? 'high' : 'standard');
-            const qLabel = QUALITY_LABELS[qId];
+            // 若后端音质探测已按真实码率给出档位标签（如 high 档实测 1647kbps FLAC 标为「无损」），按钮与提示沿用同一标签，避免菜单当前项勾选丢失
+            const qLabel = get().qualityLevels.find((l) => l.id === qId)?.label || QUALITY_LABELS[qId];
             const haveLevels = get().qualityLevels.length > 0;
             set({
                 quality: qLabel,
@@ -849,13 +849,26 @@ const doResolveAndPlay = async (song: PickUpSong, token: number, startPosSec = 0
             const has = s.likedIds.includes(id);
             let nextSongs = s.likedSongs;
             if (!has) {
-                // 若收藏的是当前队列里的歌，把完整曲目对象存进本机喜欢列表
-                const found = s.queue.find((x) => x.id === id) || Object.values(s.playlistCache).flatMap((x) => x.tracks).find((x) => x.id === id);
+                // 在当前已加载的所有曲源里找完整曲目对象（队列、搜索结果、首页新歌/热歌/日推/榜单、排行榜预览、歌单缓存、曲库、当前播放曲）
+                const h = s.homeData;
+                const lib = s.libraryData;
+                const candidates: Array<PickUpSong | undefined> = [
+                    s.queue.find((x) => x.id === id),
+                    s.searchResult?.songs.find((x) => x.id === id),
+                    ...Object.values(s.playlistCache).map((x) => x.tracks.find((t) => t.id === id)),
+                    ...(h?.hotSongs || []), ...(h?.newSongs || []), ...(h?.daily || []),
+                    ...((h?.chartTracks || []).flat()),
+                    ...(s.chartsPreviews || []).flat(),
+                    ...(lib?.likedSongs || []), ...(lib?.dailySongs || []),
+                    selectCurrentSong(s),
+                ];
+                const found = candidates.find((x) => x && x.id === id);
                 if (found && !nextSongs.some((x) => x.id === id)) nextSongs = [found, ...nextSongs];
             } else {
                 nextSongs = nextSongs.filter((x) => x.id !== id);
             }
-            const nextIds = has ? s.likedIds.filter((x) => x !== id) : Array.from(new Set([...s.likedIds, id]));
+            // likedIds 始终以存有完整曲对象的 nextSongs 为准，保证角标数与列表数一致
+            const nextIds = nextSongs.map((x) => x.id);
             safeSet(STORAGE_KEYS.likedIds, JSON.stringify(nextIds));
             safeSet(STORAGE_KEYS.likedSongs, JSON.stringify(nextSongs));
             set({ likedIds: nextIds, likedSongs: nextSongs });

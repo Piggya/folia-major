@@ -2,14 +2,14 @@
 
 - 许可协议：GNU Affero General Public License v3.0（AGPL-3.0，与上游 Folia 相同）。
 - 上游仓库：`https://github.com/chthollyphile/folia-major`（提交 `69dc5296`）。
-- 本地源码基线快照提交：`ec8b699`（仅包含自部署调整基线），新壳与后续修正提交序列：`ec8b699` → `09daae3` → `73b0799` → `25bd8ae` → `837163a` → `4dafad9` → `c35299d` → `ef5153a` → `95ef603` → `8047ffb`（第二轮用户反馈 15 条修正 + backdrop-filter 声明顺序修复）。
+- 本地源码基线快照提交：`ec8b699`（仅包含自部署调整基线），工作分支 `feat/pickup-shell`；对应源码包由该分支指定提交经 `git archive` 导出（精确完整提交哈希见压缩包根目录 `SOURCE_COMMIT` 文件，避免在受 git 跟踪的文档中硬编码 HEAD 哈希产生自引用变更）。
 - 对应源码获取地址：`https://music.xyspace.asia/source/`（本目录 `BUILD_AND_DEPLOY.md` 同步放入各源码包）。
 
 ## 1. 包含内容
 
 | 文件 | 内容说明 |
 |---|---|
-| `frontend-source.tar.gz` | 完整对应源码（`git archive` 自分支 `feat/pickup-shell` 提交 `3cf569f`（HEAD），含第二轮用户反馈 15 条修正）：拾音新壳 `src/components/pickup/*`、`src/components/visualizer/classic/{Visualizer.tsx,tuning.ts}` 与 `settingsPanels.tsx`（classic 歌词对齐档位）、`index.html`（首屏液态玻璃封面）、`public/{icon.svg,favicon.ico,favicon-16x16.png,favicon-32x32.png,favicon-48x48.png,apple-touch-icon.png,icon-192.png,icon-512.png,icon-maskable-512.png}`、`vite.config.ts`、`dev/build/pickupPrecachePlugin.mjs`、`deploy/docker/backend/`（含 `/api/pickup/*` 后端：VIP/受限曲走聚合+洛雪、音质探测接口、封面高清归一）、`LICENSE`、`public/licenses/` 等；不含 `node_modules` 与 `dist` |
+| `frontend-source.tar.gz` | 完整对应源码（`git archive` 自分支 `feat/pickup-shell` 分支 `feat/pickup-shell` 指定提交（精确哈希见根目录 `SOURCE_COMMIT`），含第二轮用户反馈 15 条修正）：拾音新壳 `src/components/pickup/*`、`src/components/visualizer/classic/{Visualizer.tsx,tuning.ts}` 与 `settingsPanels.tsx`（classic 歌词对齐档位）、`index.html`（首屏液态玻璃封面）、`public/{icon.svg,favicon.ico,favicon-16x16.png,favicon-32x32.png,favicon-48x48.png,apple-touch-icon.png,icon-192.png,icon-512.png,icon-maskable-512.png}`、`vite.config.ts`、`dev/build/pickupPrecachePlugin.mjs`、`deploy/docker/backend/`（含 `/api/pickup/*` 后端：VIP/受限曲走聚合+洛雪、音质探测接口、封面高清归一）、`LICENSE`、`public/licenses/` 等；不含 `node_modules` 与 `dist` |
 | `frontend-changes.patch` | 相对本地基线提交 `ec8b699`（上游 `69dc5296` + 自部署最小基线）的统一 diff，逐个文件列出全部修改与新增（可用 `git apply` 或 `patch -p1` 应用） |
 | `backend-pickup-source.tar.gz` | **线上实际运行**的后端目录 `/opt/folia/pickup-backend/`（`server.mjs` + `pickup/*.mjs`）与 `/opt/folia/pickup-sanitize/pickup-log-sanitize.mjs`，与线上 bind mount 逐字节一致 |
 | `sidecar-bodian.tar.gz` | **线上实际运行**的波点 sidecar 目录 `/opt/folia/sidecar-bodian/`（无状态按浏览器凭据转发版 `server.mjs`、`web.mjs`、`lib/core.mjs`、`Dockerfile`、`package.json`、`package-lock.json`、`LICENSE`、`NOTICE`） |
@@ -84,7 +84,7 @@ curl -sk https://music.xyspace.asia/api/pickup/healthz   # 期望 {"ok":true,"se
 - `location ^~ /source/`：`alias /www/wwwroot/music.xyspace.asia/source/;`（独立于前端 SPA 与 `/opt/folia/dist`）。
 - 修改后仅执行 `/www/server/nginx/sbin/nginx -t && /www/server/nginx/sbin/nginx -s reload`。
 
-## 4.1 第二轮用户反馈修正要点（提交 ef5153a → 3cf569f）
+## 4.1 第二轮用户反馈修正要点（提交 ef5153a 及后续修正）
 
 - **首屏封面**：`index.html` 内联 `#app-splash` 改为豆包 CLI 生成方案 B（居中液态玻璃卡片 + 超大「拾音」字标 + PickUp + 静听此刻 + 声波环）；首页 hero 区（`PickUpPages.tsx` `.pk-hero-cover`）落地同一版式。
 - **登录弹层**：`PickUpShell.tsx` 在挂载后 `setTimeout(1000)` 才首次调用 `openLogin`；`LoginModal.tsx` 删除所有描述性/补充性说明句，仅保留平台按钮、扫码提示、状态与报错。
@@ -98,6 +98,8 @@ curl -sk https://music.xyspace.asia/api/pickup/healthz   # 期望 {"ok":true,"se
 - **歌单卡直接播放**：`pickupStore.playPlaylist(pid)` 先取 `/api/pickup/playlist` 详情拿 `tracks` 再入队；区分「歌单为空」与「加载失败」提示；`PlaylistCard` 播放按钮绑定 `playPlaylist` 并显示 pending 转圈。
 - **音质切换**：删除装饰性 `cycleQuality` 循环；新增 `POST /api/pickup/playback/qualities`（按 standard/high/lossless 重新取流并以真实码率比较，单档时 `levels.length===1` 前端不显示按钮）；`StandardPlayerPage.tsx` / `FloatingDock.tsx` 改为向上展开的液态玻璃下拉菜单（Esc/外部点击关闭、↑↓ 选择、Enter 确认，选中后按该档重新取流并提示「已切换音质：XX」）。
 - **沉浸层可调项**：`ImmersiveClassicPage.tsx` 新增「调节」面板：歌词对齐（自动/左/中/右，经 `ClassicTuning.lyricAlign` 传入 Folia classic `Visualizer.tsx` 真正影响 `justifyContent`）、字号（0.85–1.4）、字体（黑/宋/等宽）、逐字旋转、排版模式（自适应/旧版）、呼吸浮动、单词间距、防止文字重叠；`tuning.ts`/`settingsPanels.tsx`/`zh-CN.ts` 同步补齐。
+
+- **外网回归中补抓并修复的细节**：① `pickupStore.toggleLike` 补全搜索结果/首页/榜单等曲对象查找来源并以 `likedSongs` 推导 `likedIds`，修复搜索结果页点喜欢后「角标 1、列表 0」的问题；② `PickUpShell.tsx` 全局 Escape 让位给已打开的音质下拉菜单与沉浸层调节面板（按 Esc 先关子层而不退出底层播放页或沉浸层，子层关闭后再按 Esc 才关闭底层页）；③ 音质当前标签与探测档位标签保持一致（避免菜单当前勾选丢失、按钮显示与菜单不一致）；④ `pickupTheme.css` 清除第 541 行字面量 `\n` 残留；⑤ 音质菜单键盘 ↑↓ 使用 ref 避免 useEffect 重置焦点、Dock 菜单上移 40px 不压播放条；⑥ `backdrop-filter` 统一 `-webkit-` 在前、标准属性在后，确保 lightningcss 压缩后 Chrome 毛玻璃生效。
 
 ## 5. 凭据与许可证边界
 
