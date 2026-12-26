@@ -66,10 +66,31 @@
 5. **服务器构建目录不是 git 仓库**：`/opt/folia/agpl-build-20261225` 无 `.git`，`SOURCE_COMMIT` 只是文本文件；重打源码包必须先把新提交的源码树同步到服务器再跑 `build_source_packages.py`。
 6. **服务器 python3 只有 3.6.8**：`build_source_page.py` 用了 `from __future__ import annotations`（3.7+ 特性），不能在服务器 3.6 上跑；页面生成放本地（Python 3.14）做，再把生成的 `index.html` 上传。
 
-## 5. 遗留项（不阻塞）
+## 5. 补测（2026-12-27 01:55–02:15，补齐完成标准中前两轮探针未覆盖项）
+
+上线（`bba6d066e`）后，第一轮探针（`r5-online-probe.json`）的 `offset` 因播放页 overlay 未展开超时、`immersive.tabs` 为空（面板未打开），部分完成标准项只有间接证据。01:55–02:15 用同一套真实浏览器（系统 Chrome + `--mute-audio`，真实取流、不 mock 音频）补测，结果如下（证据 `r5-online-probe3.json` / `r5-online-probe4.json` / `r5-online-switch.json` 与同目录 PNG；脚本 `r5-online-probe3.mjs` / `r5-online-probe4.mjs` / `r5-online-switch-probe.mjs`）：
+
+| 项 | 结论 | 关键实测 |
+|---|---|---|
+| 首页真实出声 | 通过 | 首页「今日热门」快捷卡（`.pk-quick-card` 第 1 个）起播：`currentTime` 0.91 → 0.93 → 1.92 → 2.87 → 3.79 → 4.73s（推进 3.8s）、`readyState=4`、`paused=false`、`error=null`、`/api/pickup/stream?ticket=…` 206 `audio/mpeg`；Dock 显示《醉红尘》00:05/03:31；截图 `r5-online-home-playing.png`。 |
+| 播放页真实出声 | 通过 | 搜索《刀马旦》第 1 行起播 → 点 Dock 打开播放页：`currentTime` 5.18 → 7.40s、`readyState=4`、`paused=false`、无 error；歌词 45 行。 |
+| 歌词滚轮上下滑动 + 回到当前行 | 通过 | 真实 `mouse.wheel`：`.pk-p-lyrics-viewport` `data-pk-manual-offset` 0 → −120 → −240 → −360 → −480（轨道 `translate3d` Y 207 → 87 → −33 → −153 → −273），上滚 −360；`window.scrollY` 全程 0；`backShown=true`、按钮文本「回到当前行 ↓」；点击后 `manual=0`、`backShown=false`；再滚 −120 后等 3.3s 自动归 0（`autoResumed=true`）。截图 `r5-online-wheel-browsed.png`。 |
+| 歌词偏移三档（+0.1 / −0.1 / 归零）与 Esc | 通过 | 初始「歌词偏移」；点 `−0.1` → 文本「歌词偏移-0.1s」；再点 `+0.1` → 回「歌词偏移」；再点 `+0.1` → 「歌词偏移+0.1s」；菜单项恰为 `+0.1 / −0.1 / 归零`；点选后菜单保持打开；**Esc 只关菜单**（`menuOpenAfterEsc=false`、`playerStillOpenAfterEsc=true`、焦点回到触发按钮）；菜单关着再按 Esc 才收起播放页（`playerOpenAfterPlainEsc=false`）；归零后回「歌词偏移」。 |
+| 切歌预取「正在切换」提示 + 延迟提交 | 通过 | 路由延迟第 2 次 `/api/pickup/playback/resolve` 2.6s（真实取流）：点击后 `1463ms` 首次出现提示、共 24 帧 `data-pk-switching-visible="1"`；Dock 歌手行 `.pk-bb-artist` = `正在切换 →《晴天 (Live)》`（`hintInDockArtist=true`）、`pendingDuringHint=true`；提示期间主标题仍「晴天」（`titleUnchangedDuringHint=true`）、旧声持续播放（`oldAudioPlayingDuringHint=true`、t 27.48→27.63s）；`5453ms` 提交：《晴天 (Live)》`t=0.48 paused=false readyState=4`、toast「已切换至网易云音乐」、终态 `t=2.21` 持续出声。另 3 次 VIP/暂无音源尝试均「提示出现 → 失败不换歌、旧曲继续播」（`r5-online-switch.json → attempts[0..2]`）。 |
+| 沉浸调节面板三页签真实切换 | 通过 | 点 `歌词 / 副字幕 / 背景` 三个页签：`data-pk-panel-active-tab` 与 `data-pk-panel-body` 同步切换；歌词页 8 行、副字幕页 2 行（副字幕：仅译文/译文+下句/关闭；和声字幕）、背景页 5 行（封面柔光 35%/50%/75%、背景动画、呼吸浮动 1.00×、单词间距 0.70×、防止文字重叠）；截图 `r5-online-im-panel-subtitle.png` / `r5-online-im-panel-background.png`。 |
+| 面板开着不隐身 / 关面板 3.5s 隐身 | 通过 | 面板开着静止 4.2s：`idleAttr=0`、`.pk-im-btns opacity=1`（不隐）；关面板后静止 4.4s：`pk-im-page` 带 `pk-idle`、`idleAttr=1`、`.pk-im-btns opacity=0`。 |
+| 窄屏 390 无横向滚动 + 歌词不叠封面 | 通过 | 390×844：`innerW=scrollW=390`；搜索框 `358×46 @x=16`、顶栏 `390×113`、Dock `366×68 @x=12`、Tab 栏 `390×60`、输入字号 16px；播放页：封面 `top=58 bottom=322`、歌词视口 `top=328 bottom=704`、`gapCoverToLyrics=6px`、`lyricsOverlapCover=false`；仅背景装饰 `.pk-p-blob` 溢出（`overflow:hidden` 内，不产生滚动）。 |
+| 窄屏 360 无横向滚动 + 歌词不叠封面 | 通过 | 360×800：`innerW=scrollW=360`；搜索框 `328×46 @x=16`、Dock `336×68 @x=12`、Tab 栏 `360×60`；播放页：封面 `top=58 bottom=315`、歌词视口 `top=321 bottom=660`、`gapCoverToLyrics=6px`、`lyricsOverlapCover=false`。截图 `r5-online-m360-home.png` / `r5-online-m360-player.png`。 |
+| 本地↔线上逐文件 SHA256 | 通过 | 第五轮构建（`57d214cb…`）时：1,929 文件 / 29,740,119 B 逐文件比对 `onlyLocal=0 onlyRemote=0 diff=0`（`r5_dist_compare.json`）。并发 round6 上线后（`9143db8d…`）再次全量比对：1,929 文件 / 29,740,321 B 仍 `identical=true`（`r5_dist_compare_after_round6.json`）。 |
+
+**说明（并发 round6，非本任务操作）**：补测期间（02:00–02:12）Bunny 主对话的收尾轮在本机并行完成了两处热修并上线——`3cbc422d7` 手机横屏（844×390）播放页歌词高度约束（`src/components/pickup/pickupTheme.css`）、`compose.netease.yaml` / `compose.pickup.yaml` 的 netease-api 内存 cgroup 96→192 MiB 与 V8 堆 52→96 MiB（仅重建 `folia-netease-api-1`，重建后 `RestartCount=0`，现 80 MiB/192 MiB）；`/opt/folia/dist` 以同一 inode `523270` 原子替换为 `PickUpShell-CgYcYvI7.css` / `PickUpShell-LUrPljOS.js`（index `9143db8d…`、sw `205b05a6…`，公网与线上一致），并新建 `/opt/folia/backup-pre-pickup-round6-20261227-020524/`（其 `dist/index.html` 即第五轮 `57d214cb…`）与 `/opt/folia/stage/`，`/source/` 亦按 `3cbc422d7` 重打（`SHA256SUMS.txt` 10 项 `sha256sum -c` 全 OK、`/source/files/` 目录仍 403、页面 12 个 `/source/files/…` 文件链接均为 200/206）。本补测 01:59–02:06 采集的页面为第五轮构建（`57d214cb…`），02:07 后的 `mobile390/360` 与 `switch` 采集时线上已是 round6 构建（`9143db8d…`），两版在这些项上行为一致。本任务未执行任何 round6 操作。
+
+## 6. 遗留项（不阻塞）
 
 1. 真机 iOS 刘海 / home indicator 的 `env(safe-area-inset-*)` 实际数值：本地桌面 Chrome 模拟恒为 0，公式已落齐并随 `viewport-fit=cover` 上线，需真机或 DevTools 设备模拟复核。
 2. 窄屏 `calm` 模式下已唱歌词仍带 Folia 上游 `passedRotate` 余晖倾斜（上游既有行为，未改原版文件；用户可在面板里关「逐字旋转」）。
 3. 本机误建目录 `C:\Users\<user>\trackferry-upgrade\folia-deploy\build\folia-major-69dc5296b825fa23b2e1673b5abe5a6fe`（写脚本时路径笔误，多出一份探针副本）：回收站删除被运行时策略拒绝（目标在工作区外），需手工删除。
-4. `/source/` 的 10 个源码包与公开页按最新 HEAD 统一重打、`SHA256SUMS.txt` 与公网校验在本轮收尾阶段完成。
+4. `/source/` 的 10 个源码包与公开页：第五轮按 `20bbef9ee` 重打（`3ab9011d6`），并发 round6 又按 `3cbc422d7` 重打；当前公网 `/source/` 200、10 文件 + `SHA256SUMS.txt` 校验全 OK。
 5. 第五轮实施与上线都在本机主对话完成（免费档额度见底，任务池连续三次被限流打断），任务记录、记忆库与清理在收尾阶段补齐。
+6. netease-api 内存上限已由并发 round6 抬到 192 MiB / V8 堆 96 MiB，待 24–48h 观察是否零重启。
+7. 本任务补测脚本 `r5_online_gap_probe*.mjs` / `r5_online_switch_probe.mjs` 归档为 `deploy/pickup-acceptance/round5/r5-online-probe3.mjs` / `r5-online-probe4.mjs` / `r5-online-switch-probe.mjs`；本地 `pickup-work` 同名脚本与 `r5_dist_manifest.py` 等为一次性工具，保留在 pickup-work 不入库。

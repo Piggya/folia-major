@@ -1,0 +1,39 @@
+{
+  "localCount": 1929,
+  "remoteCount": 1929,
+  "localBytes": 29740119,
+  "remoteBytes": 29740119,
+  "onlyLocal": [],
+  "onlyRemote": [],
+  "hashOrSizeDiff": [],
+  "onlyLocalCount": 0,
+  "onlyRemoteCount": 0,
+  "diffCount": 0,
+  "identical": true,
+  "indexHtml": {
+    "local": [
+      "57d214cb48e7fb15794c6efee0e9579621a22045dc14e486d64a2e6ac23dd0a2",
+      14387
+    ],
+    "remote": [
+      "57d214cb48e7fb15794c6efee0e9579621a22045dc14e486d64a2e6ac23dd0a2",
+      14387
+    ]
+  },
+  "swJs": {
+    "local": [
+      "5623248b633760bf10157012adfe67dac032c17a76dad43e55973d66b2270ec1",
+      8515
+    ],
+    "remote": [
+      "5623248b633760bf10157012adfe67dac032c17a76dad43e55973d66b2270ec1",
+      8515
+    ]
+  },
+  "pickupShellCss": {
+    "assets/PickUpShell-CAdYRYvi.css": [
+      "813514478c347bc20a0db191841e002231f4c762339c1fa71bccf3f928eee6d3",
+      100296
+    ]
+  }
+}
