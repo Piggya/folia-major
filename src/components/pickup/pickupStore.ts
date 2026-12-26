@@ -42,6 +42,15 @@ export type QualityId = 'standard' | 'high' | 'lossless';
 export interface QualityLevel { id: QualityId; label: string; kbps: number; format?: string; }
 export type LyricAlign = 'auto' | 'left' | 'center' | 'right';
 
+/** 第五轮 Q8=A 沉浸层可调项：动效强度（auto = 跟随设备默认：窄屏 calm / 桌面 normal） */
+export type ImmersiveAnimation = 'auto' | 'calm' | 'normal' | 'chaotic';
+/** 第五轮 Q8=A 沉浸层可调项：副字幕档位 */
+export type ImmersiveSubtitleMode = 'translation' | 'translationNext' | 'off';
+/** 第五轮 Q8=A 沉浸层可调项：歌词字重 */
+export type ImmersiveFontWeight = 500 | 600 | 700;
+/** 第五轮 Q8=A 沉浸层可调项：封面柔光浓度（映射 common.opacity，单位 %） */
+export type ImmersiveGlow = 35 | 50 | 75;
+
 export const STORAGE_KEYS = {
     theme: 'pickup_theme_mode',
     loginPromptSeen: 'folia_login_prompt_seen',
@@ -56,6 +65,13 @@ export const STORAGE_KEYS = {
     classicTuning: 'pickup_classic_tuning',
     qualityPref: 'pickup_quality_pref',
     lyricOffsetMs: 'pickup_lyric_offset_ms',
+    // 第五轮 Q8=A：沉浸层 6 项新增可调项（本机持久化）
+    immersiveFontWeight: 'pickup_immersive_font_weight',
+    immersiveAnimation: 'pickup_immersive_animation',
+    immersiveSubtitleMode: 'pickup_immersive_subtitle_mode',
+    immersiveGlow: 'pickup_immersive_glow',
+    immersiveBgAnim: 'pickup_immersive_bg_anim',
+    immersiveHarmony: 'pickup_immersive_harmony',
 } as const;
 
 /** 第四轮 ② 切歌内核参数（可调，对应评估报告第三部分 ② E 参数表） */
@@ -125,6 +141,30 @@ const readLyricFontScale = (): number => {
 const readLyricFontStyle = (): 'sans' | 'serif' | 'mono' => {
     const v = safeGet(STORAGE_KEYS.lyricFontStyle);
     return v === 'serif' || v === 'mono' ? v : 'sans';
+};
+
+/* ── 第五轮 Q8=A：沉浸层 6 项可调项的读取（值非法时回落到默认值，不写坏值） ── */
+const readImmersiveFontWeight = (): ImmersiveFontWeight => {
+    const n = Number(safeGet(STORAGE_KEYS.immersiveFontWeight));
+    return n === 500 || n === 600 ? n : 700;
+};
+const readImmersiveAnimation = (): ImmersiveAnimation => {
+    const v = safeGet(STORAGE_KEYS.immersiveAnimation);
+    return v === 'calm' || v === 'normal' || v === 'chaotic' ? v : 'auto';
+};
+const readImmersiveSubtitleMode = (): ImmersiveSubtitleMode => {
+    const v = safeGet(STORAGE_KEYS.immersiveSubtitleMode);
+    return v === 'translationNext' || v === 'off' ? v : 'translation';
+};
+const readImmersiveGlow = (): ImmersiveGlow => {
+    const n = Number(safeGet(STORAGE_KEYS.immersiveGlow));
+    return n === 35 || n === 75 ? n : 50;
+};
+const readImmersiveBool = (key: string, dflt: boolean): boolean => {
+    const v = safeGet(key);
+    if (v === '1') return true;
+    if (v === '0') return false;
+    return dflt;
 };
 
 const safeGet = (key: string): string | null => {
@@ -359,6 +399,20 @@ export interface PickUpStoreState {
     classicLegacyLayout: boolean;
     classicAvoidOverlap: boolean;
 
+    /** 第五轮 Q8=A 沉浸层 6 项可调项 */
+    /** 歌词字重（500 清秀 / 600 适中 / 700 粗体，默认 700） */
+    immersiveFontWeight: ImmersiveFontWeight;
+    /** 动效强度（auto = 窄屏 calm / 桌面 normal；用户选过则固定） */
+    immersiveAnimation: ImmersiveAnimation;
+    /** 副字幕档位（仅译文 / 译文+下一句 / 关闭翻译） */
+    immersiveSubtitleMode: ImmersiveSubtitleMode;
+    /** 封面柔光浓度（35 清透 / 50 适中 / 75 经典，默认 50） */
+    immersiveGlow: ImmersiveGlow;
+    /** 背景动画开关（默认开；关掉时冻结背景动画，不影响歌词扫光） */
+    immersiveBgAnim: boolean;
+    /** 和声字幕开关（默认开） */
+    immersiveHarmony: boolean;
+
     searchResult: {
         kw: string;
         tab: SearchTab;
@@ -431,6 +485,15 @@ export interface PickUpStoreState {
     handlePopState: () => void;
     setClassicTuning: (patch: { enableWordRotation?: boolean; wordSpacing?: number; breathingFloatMultiplier?: number; useLegacyLayout?: boolean; avoidOverlap?: boolean }) => void;
     resetClassicTuning: () => void;
+    /** 第五轮 Q8=A：沉浸层 6 项可调项的 setter（全部本机持久化） */
+    setImmersiveFontWeight: (w: ImmersiveFontWeight) => void;
+    setImmersiveAnimation: (a: ImmersiveAnimation) => void;
+    setImmersiveSubtitleMode: (m: ImmersiveSubtitleMode) => void;
+    setImmersiveGlow: (g: ImmersiveGlow) => void;
+    setImmersiveBgAnim: (on: boolean) => void;
+    setImmersiveHarmony: (on: boolean) => void;
+    /** 恢复沉浸层 6 项可调项默认值（动效回到 auto = 跟随设备） */
+    resetImmersivePrefs: () => void;
 
     openPlayer: () => void;
     closePlayer: () => void;
@@ -1312,6 +1375,12 @@ const doResolveAndPlay = async (song: PickUpSong, token: number, startPosSec = 0
         classicBreathing: readClassicTuningLocal().breathingFloatMultiplier,
         classicLegacyLayout: readClassicTuningLocal().useLegacyLayout,
         classicAvoidOverlap: readClassicTuningLocal().avoidOverlap,
+        immersiveFontWeight: readImmersiveFontWeight(),
+        immersiveAnimation: readImmersiveAnimation(),
+        immersiveSubtitleMode: readImmersiveSubtitleMode(),
+        immersiveGlow: readImmersiveGlow(),
+        immersiveBgAnim: readImmersiveBool(STORAGE_KEYS.immersiveBgAnim, true),
+        immersiveHarmony: readImmersiveBool(STORAGE_KEYS.immersiveHarmony, true),
 
         searchResult: null,
         searchLoading: false,
@@ -1965,6 +2034,51 @@ const doResolveAndPlay = async (song: PickUpSong, token: number, startPosSec = 0
                 classicBreathing: d.breathingFloatMultiplier,
                 classicLegacyLayout: d.useLegacyLayout,
                 classicAvoidOverlap: d.avoidOverlap,
+            });
+        },
+        /* ── 第五轮 Q8=A：沉浸层 6 项可调项 ── */
+        setImmersiveFontWeight: (w) => {
+            const v: ImmersiveFontWeight = w === 500 || w === 600 ? w : 700;
+            safeSet(STORAGE_KEYS.immersiveFontWeight, String(v));
+            set({ immersiveFontWeight: v });
+        },
+        setImmersiveAnimation: (a) => {
+            const v: ImmersiveAnimation = a === 'calm' || a === 'normal' || a === 'chaotic' ? a : 'auto';
+            safeSet(STORAGE_KEYS.immersiveAnimation, v);
+            set({ immersiveAnimation: v });
+        },
+        setImmersiveSubtitleMode: (m) => {
+            const v: ImmersiveSubtitleMode = m === 'translationNext' || m === 'off' ? m : 'translation';
+            safeSet(STORAGE_KEYS.immersiveSubtitleMode, v);
+            set({ immersiveSubtitleMode: v });
+        },
+        setImmersiveGlow: (g) => {
+            const v: ImmersiveGlow = g === 35 || g === 75 ? g : 50;
+            safeSet(STORAGE_KEYS.immersiveGlow, String(v));
+            set({ immersiveGlow: v });
+        },
+        setImmersiveBgAnim: (on) => {
+            safeSet(STORAGE_KEYS.immersiveBgAnim, on ? '1' : '0');
+            set({ immersiveBgAnim: on });
+        },
+        setImmersiveHarmony: (on) => {
+            safeSet(STORAGE_KEYS.immersiveHarmony, on ? '1' : '0');
+            set({ immersiveHarmony: on });
+        },
+        resetImmersivePrefs: () => {
+            safeSet(STORAGE_KEYS.immersiveFontWeight, '700');
+            safeSet(STORAGE_KEYS.immersiveAnimation, 'auto');
+            safeSet(STORAGE_KEYS.immersiveSubtitleMode, 'translation');
+            safeSet(STORAGE_KEYS.immersiveGlow, '50');
+            safeSet(STORAGE_KEYS.immersiveBgAnim, '1');
+            safeSet(STORAGE_KEYS.immersiveHarmony, '1');
+            set({
+                immersiveFontWeight: 700,
+                immersiveAnimation: 'auto',
+                immersiveSubtitleMode: 'translation',
+                immersiveGlow: 50,
+                immersiveBgAnim: true,
+                immersiveHarmony: true,
             });
         },
         cycleLoopMode: () => {

@@ -945,7 +945,30 @@
 .pk-im-pill:hover { background: rgba(255, 255, 255, .18); border-color: rgba(255, 255, 255, .28); }
 .pk-im-brand-tag { display: inline-flex; align-items: center; gap: 6px; padding: 8px 13px; border-radius: var(--r-pill); font-size: var(--fs-xs); font-weight: 600; letter-spacing: 1px; color: rgba(255, 255, 255, .72); background: rgba(255, 255, 255, .07); border: 1px solid rgba(255, 255, 255, .12); -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-sat)); backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-sat)); }
 .pk-im-bottom { position: absolute; bottom: 0; left: 0; right: 0; z-index: 5; padding: 20px 32px 26px; background: linear-gradient(180deg, transparent, rgba(0, 0, 0, .28)); pointer-events: none; transition: opacity var(--dur-3); }
-.pk-im-page.pk-idle .pk-im-top, .pk-im-page.pk-idle .pk-im-bottom { opacity: .35; }
+.pk-im-top-left, .pk-im-top-right, .pk-im-bar, .pk-im-btns {
+    transition: opacity var(--dur-out) var(--ease), visibility 0s linear 0s;
+}
+/* 第五轮 Q9=A：鼠标/触控静止 3.5s 后沉浸层控件「彻底隐身」（不留 .35 鬼影）。
+   只对四组控件下手（顶栏左 / 顶栏右 / 进度条 / 底部按钮），根容器 .pk-im-page 仍保持 pointer-events: auto，
+   歌词区照常可点可滑。visibility 延迟 var(--dur-out)=220ms 切 hidden，避免淡出过程中误点与 Tab 聚焦；
+   唤回态延迟 0s 立即恢复 visibility，再按 var(--dur-in)=260ms 淡入。 */
+.pk-im-page.pk-idle .pk-im-top-left,
+.pk-im-page.pk-idle .pk-im-top-right,
+.pk-im-page.pk-idle .pk-im-bar,
+.pk-im-page.pk-idle .pk-im-btns {
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none !important;
+    transition: opacity var(--dur-out) var(--ease), visibility 0s linear var(--dur-out);
+}
+/* 鼠标移出窗口（或页面切到后台）时立即隐藏：过渡压到 1ms */
+.pk-im-page.pk-idle-hard .pk-im-top-left,
+.pk-im-page.pk-idle-hard .pk-im-top-right,
+.pk-im-page.pk-idle-hard .pk-im-bar,
+.pk-im-page.pk-idle-hard .pk-im-btns {
+    transition: opacity 1ms linear, visibility 0s linear 1ms;
+}
+.pk-im-page:focus { outline: none; }
 .pk-im-bar { max-width: 760px; margin: 0 auto 18px; display: flex; align-items: center; gap: 12px; font-size: var(--fs-xs); color: rgba(255, 255, 255, .78); font-variant-numeric: tabular-nums; pointer-events: auto; }
 .pk-im-bar .pk-progress-track::before { background: rgba(255, 255, 255, .22); }
 .pk-im-bar .pk-progress-fill { background: #ffffff; }
@@ -1197,11 +1220,20 @@
 @keyframes pkPanelIn { from { opacity: 0; transform: translate3d(8px, -8px, 0) scale(.97); } to { opacity: 1; transform: none; } }
 .pk-im-settings-head { display: flex; align-items: center; justify-content: space-between; padding: 2px 2px 8px; }
 .pk-im-settings-title { font-size: 13px; font-weight: 700; letter-spacing: .3px; }
+
+/* 第五轮 Q8=A：调节面板内部分页签（歌词 ｜ 副字幕 ｜ 背景），一行 28px；宽仍 300px。
+   目的是把原本 9 行 + 新增 6 行的长列表拆成 8 / 2 / 5 行，面板不再是一根长滚动条。
+   页签按钮同样受 Q7 约束：11px、不竖排（flex-wrap: nowrap + white-space: nowrap）。 */
+.pk-im-tabs { display: flex; flex-wrap: nowrap; align-items: center; gap: 3px; height: 28px; padding: 2px; margin: 0 0 4px; border-radius: 999px; background: rgba(255, 255, 255, .07); border: 1px solid rgba(255, 255, 255, .12); }
+.pk-im-tab { flex: 1 1 0; min-width: 0; height: 22px; padding: 0 4px; border: 0; border-radius: 999px; background: transparent; color: rgba(255, 255, 255, .70); font-size: 11px; line-height: 1; white-space: nowrap; cursor: pointer; transition: background var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease); }
+.pk-im-tab:hover { color: #fff; }
+.pk-im-tab.active { background: #f4f4f6; color: #14151a; font-weight: 600; }
+.pk-im-tab-body { display: block; }
 /* 第五轮 ⑧ Q7=A：只降右侧选项，左侧 .pk-im-set-label 12px 与歌词字号四档 0.85/1.0/1.15/1.3 一律不动。
    根因修复后右侧选项从实测 14px 直降到 11px，形成「左标签 12px > 右选项 11px」的清晰主从。 */
 .pk-im-settings-reset { font-size: 11px; color: rgba(255, 255, 255, .66); padding: 2px 9px; border-radius: 999px; border: 1px solid rgba(255, 255, 255, .16); background: rgba(255, 255, 255, .06); transition: background var(--dur-fast), color var(--dur-fast); }
 .pk-im-settings-reset:hover { background: rgba(255, 255, 255, .14); color: #fff; }
-.pk-im-set-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 7px 2px; border-top: 1px solid rgba(255, 255, 255, .07); }
+.pk-im-set-row { display: flex; flex-wrap: nowrap; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 2px; border-top: 1px solid rgba(255, 255, 255, .07); }
 .pk-im-set-label { font-size: 12px; color: rgba(255, 255, 255, .82); white-space: nowrap; display: inline-flex; align-items: center; gap: 4px; flex-shrink: 0; }
 .pk-im-set-label em { font-style: normal; font-size: 11px; color: rgba(255, 255, 255, .55); }
 .pk-im-seg { display: inline-flex; padding: 2px; gap: 2px; border-radius: 999px; background: rgba(255, 255, 255, .07); border: 1px solid rgba(255, 255, 255, .12); flex-shrink: 0; }
@@ -1459,7 +1491,6 @@
 .pk-plat-filter-chip em { font-style: normal; font-size: 11px; color: var(--text-3); }
 
 @media (max-width: 380px) {
-    .pk-im-set-row { flex-wrap: wrap; }
     .pk-im-seg, .pk-im-offset-ctrl { flex-wrap: nowrap; }
 }
 
@@ -1490,7 +1521,18 @@
     /* 沉浸调节面板右侧选项（第五轮 ⑧ Q7=A 定为 11px）：窄屏纵向 padding 5px 保证好按 */
     .pk-im-seg-btn { padding: 5px 8px; }
     .pk-im-offset-btn { padding: 5px 6px; }
+    /* 窄屏页签化后每页 8/2/5 行，行 padding 收到 4px 让整页在 50vh 内一屏全显、不再截掉最后一行 */
+    .pk-im-settings .pk-im-set-row { padding: 4px 2px; }
     /* 播放页「歌词偏移」小字按钮：视觉 11px 小字不变，用透明伪元素把热区扩到约 40px */
     .pk-root .pk-offset-trigger { position: relative; }
     .pk-root .pk-offset-trigger::after { content: ""; position: absolute; left: -10px; right: -10px; top: -9px; bottom: -9px; }
+}
+
+/* 第五轮 Q8=A：≤380px（360px 窄屏）调节面板不换行、不竖排；保持左侧标签 12px、右侧选项 11px（Q7 不动字号），
+   只微调右侧胶囊横向 padding 与行内距，保证「字号四档」「歌词微调三档」「副字幕三档」全部单行放下。 */
+@media (max-width: 380px) {
+    .pk-im-set-row { flex-wrap: nowrap; gap: 5px; padding: 5px 1px; }
+    .pk-im-seg-btn { padding: 5px 6px; font-size: 11px; }
+    .pk-im-offset-btn { padding: 5px 5px; font-size: 11px; }
+    .pk-im-settings { padding: 10px 11px; }
 }
