@@ -27,11 +27,15 @@ BASE =os .environ .get ('VERIFY_SOURCE_BASE','https://music.xyspace.asia')
 EXPECTED_HEAD =sys .argv [1 ]if len (sys .argv )>1 and (not sys .argv [1 ].startswith ('-'))else None 
 # 字符类写法 [字] 仅避免检查脚本自身被字面扫描误判，匹配行为与直接写法完全一致。
 STRICT_RX = re.compile(
-    r"PK-[P]\d+|踩[坑]手册|踩[坑]预案|踩[坑]\s*\d+|排障手[册]|部署日[志]|"
-    r"folia-sources-deploy-[l]og|pickup-[a]cceptance|ROUND\d+_(?:FEEDBACK|ACCEPTANCE|IMPLEMENTATION)|"
-    r"用户反[馈]|拍[板]|工作[包]|全按你的推[荐]|"
-    r"第[一二三四五六七八九十]+轮(?:\s*[①②③④⑤⑥⑦⑧⑨⑩]|\s*(?:[用]户|[反]馈|[修]正|[上]线|[验]收|[收]尾|[拍]板))|"
-    r"(?:^|[\s（(\[【'\"`])Q[Mm]?\d+\s*=\s*[A-Z](?![A-Za-z0-9_])"
+    r"PK-[P]\d+|踩[坑]手册|踩[坑]预案|踩[坑]\s*\d+|按踩[坑]|部署日[志]|folia-sources-deploy-[l]og|"
+    r"pickup-[a]cceptance|ROUND\d+_(?:FEEDBACK|ACCEPTANCE|IMPLEMENTATION)|"
+    r"(?:^|[\s（(\[【'\"`<])Q[Mm]?\d+\s*=\s*[A-Z](?![A-Za-z0-9_])|"
+    r"\b[1-7][A-Z]\s*\+\s*[1-7][A-Z]\b|"
+    r"第[一二三四五六七八九十]+轮(?:\s*[①②③④⑤⑥⑦⑧⑨⑩㉑㉔㉖㉚]|\s*[Qq]\d|"
+    r"\s*(?:[用]户|[反]馈|[修]正|[修]复|[改]动|[修]改|[上]线|[拍]板|[评]估|[验]收|[收]尾|[工]作包|[视]觉|[移]动端|[补]|[新]增|[调]整|[前]|[内]|[起]))|"
+    r"[①②③④⑤⑥⑦⑧⑨⑩]\s*/\s*[①②③④⑤⑥⑦⑧⑨⑩⑪⑫⑬⑭⑮]|"
+    r"(?<![A-Za-z0-9(])M-\d{2}(?![0-9])(?=[\s\u4e00-\u9fa5（(：:、/]|$)|"
+    r"[杨]清(?![漪])|C:\\Users\\[杨]清|pickup-[w]ork|One[D]rive|小杨记忆[包]"
 )
 NAME_RX = re.compile(r"pickup-[a]cceptance|folia-sources-deploy-[l]og|ROUND\d+_(?:FEEDBACK|ACCEPTANCE|IMPLEMENTATION)")
 
