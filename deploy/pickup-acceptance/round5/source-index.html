@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="index,follow">
+<title>拾音 PickUp — 基于 Folia 二次开发的源码与许可说明</title>
+<style>
+  :root {
+    color-scheme: light dark;
+    --bg: #ffffff;
+    --fg: #17181a;
+    --muted: #5b6068;
+    --line: #e3e5e9;
+    --soft: #f5f6f8;
+    --code-bg: #f0f1f4;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0d0e10;
+      --fg: #e9eaec;
+      --muted: #9aa1a9;
+      --line: #26282d;
+      --soft: #16181b;
+      --code-bg: #1a1c20;
+    }
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--fg);
+    font: 15px/1.78 system-ui, -apple-system, "Segoe UI", "PingFang SC",
+      "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+  }
+  main { max-width: 940px; margin: 0 auto; padding: 36px 20px 72px; }
+  h1 { font-size: clamp(20px, 3.4vw, 26px); line-height: 1.4; margin: 0 0 10px; font-weight: 650; }
+  h2 {
+    font-size: 17px; margin: 38px 0 10px; font-weight: 650;
+    border-bottom: 1px solid var(--line); padding-bottom: 7px;
+  }
+  p { margin: 8px 0; }
+  .sub { color: var(--muted); margin: 0 0 8px; }
+  a { color: inherit; text-underline-offset: 3px; }
+  a:hover { text-decoration-thickness: 2px; }
+  code {
+    background: var(--code-bg); border-radius: 5px; padding: 1px 6px;
+    font-family: ui-monospace, SFMono-Regular, Consolas, "Liberation Mono", monospace;
+    font-size: 13px; word-break: break-all;
+  }
+  ul { margin: 6px 0 6px; padding-left: 22px; }
+  li { margin: 6px 0; }
+  .files { margin-top: 12px; }
+  .files a {
+    display: block; padding: 12px 14px; margin: 8px 0;
+    border: 1px solid var(--line); border-radius: 10px;
+    text-decoration: none; background: var(--soft);
+  }
+  .files a:hover { border-color: var(--muted); }
+  .files strong { display: block; font-weight: 620; word-break: break-all; }
+  .files small { display: block; margin-top: 4px; color: var(--muted); }
+  .files small.code-line { font-size: 12.5px; }
+  .files small code { font-size: 11px; }
+  .table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; margin: 10px 0 6px; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; min-width: 460px; }
+  th, td {
+    text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line);
+    vertical-align: top; word-break: break-word;
+  }
+  th { font-weight: 620; white-space: nowrap; }
+  td.num { text-align: right; white-space: nowrap; }
+  td.sha code { font-size: 11px; }
+  footer {
+    margin-top: 46px; padding-top: 14px; border-top: 1px solid var(--line);
+    color: var(--muted); font-size: 12.5px;
+  }
+  @media (max-width: 520px) {
+    main { padding: 24px 16px 56px; }
+    h2 { margin-top: 30px; }
+    .files a { padding: 10px 12px; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <h1>拾音 PickUp — 基于 Folia 二次开发</h1>
+  <p class="sub">
+    本站（<a href="https://music.xyspace.asia">https://music.xyspace.asia</a>）是在开源音乐播放器
+    Folia 基础上进行二次开发的在线音乐站点。
+    Folia 上游项目：<a href="https://github.com/chthollyphile/folia-major" rel="noopener noreferrer">https://github.com/chthollyphile/folia-major</a>
+    （采用 GNU Affero General Public License v3.0，即 AGPL-3.0 授权）。
+    根据 AGPL-3.0 第 13 条，凡通过网络与本修改版交互的用户，均可通过本页面免费获取当前线上运行的修改版完整对应源码，无需登录、无需注册。
+    页面提供完整对应源码压缩包、统一补丁文件与 SHA-256 校验清单。
+  </p>
+
+  <h2>一、修改版源码下载</h2>
+  <p>以下为本站当前运行版本的完整对应源码与补丁文件，可全部下载核对；SHA-256 校验值见页面底部清单及 SHA256SUMS.txt。</p>
+  <div class="files">
+    <a href="/source/files/frontend-source.tar.gz" download><strong>frontend-source.tar.gz</strong><small>前端完整对应源码（含二次开发界面、播放与歌词适配、同源接口代码与部署脚本），不含 node_modules 与构建产物 dist。</small><small class="code-line">大小 59.38 MiB · sha256 <code>da0b4441df7ddef7…</code></small></a>
+    <a href="/source/files/frontend-changes.patch" download><strong>frontend-changes.patch</strong><small>相对 Folia 上游基线的统一代码补丁（含前端与服务端改动，可用 git apply 应用）。</small><small class="code-line">大小 2.18 MiB · sha256 <code>43c248f56ce7741b…</code></small></a>
+    <a href="/source/files/backend-pickup-source.tar.gz" download><strong>backend-pickup-source.tar.gz</strong><small>本站同源后端接口与部署辅助脚本源码（与线上运行的服务端代码对应）。</small><small class="code-line">大小 66.7 KiB · sha256 <code>adba060231449c96…</code></small></a>
+    <a href="/source/files/sidecar-bodian.tar.gz" download><strong>sidecar-bodian.tar.gz</strong><small>波点音源接入服务源码与构建配置，附其依赖 bodian-music-api 的 LICENSE 与 NOTICE。</small><small class="code-line">大小 56.6 KiB · sha256 <code>9c329c71d0e6a46e…</code></small></a>
+    <a href="/source/files/sidecar-anonymous.tar.gz" download><strong>sidecar-anonymous.tar.gz</strong><small>第三方聚合音源接入服务源码与构建配置。</small><small class="code-line">大小 32.9 KiB · sha256 <code>38d6aa34d88316bf…</code></small></a>
+    <a href="/source/files/sidecar-lx-api.tar.gz" download><strong>sidecar-lx-api.tar.gz</strong><small>洛雪自定义源接入胶水代码、NOTICE.md 与第三方脚本哈希清单 scripts-manifest.json（不含第三方脚本本体）。</small><small class="code-line">大小 45.4 KiB · sha256 <code>eabc47e0bcfc8f8e…</code></small></a>
+    <a href="/source/files/compose-overrides.tar.gz" download><strong>compose-overrides.tar.gz</strong><small>服务编排配置（Docker Compose 文件），已移除 .env 与密钥。</small><small class="code-line">大小 18.1 KiB · sha256 <code>a007777913b252bb…</code></small></a>
+    <a href="/source/files/licenses-and-notices.tar.gz" download><strong>licenses-and-notices.tar.gz</strong><small>第三方组件许可证与版权声明合集（LICENSE、NOTICE 与脚本清单），以及构建与部署说明。</small><small class="code-line">大小 30.8 KiB · sha256 <code>9e03455ced2ec3ec…</code></small></a>
+    <a href="/source/files/third-party-bodian-music-api.tar.gz" download><strong>third-party-bodian-music-api.tar.gz</strong><small>第三方依赖 bodian-music-api 原样分发的源码包、LICENSE 与 NOTICE（AGPL-3.0）。</small><small class="code-line">大小 38.7 KiB · sha256 <code>c235cba7be8f0631…</code></small></a>
+    <a href="/source/files/BUILD_AND_DEPLOY.md" download><strong>BUILD_AND_DEPLOY.md</strong><small>构建与部署说明文档（Markdown 格式，同时附于各源码压缩包根目录）。</small><small class="code-line">大小 25.6 KiB · sha256 <code>463f06f00d4590fc…</code></small></a>  </div>
+
+  <h2>二、主要改动概述</h2>
+  <p>在保留 Folia 经典动态歌词渲染核心的基础上，本站主要做了以下二次开发：</p>
+  <ul>
+    <li>界面与交互：重做为常规在线音乐播放器界面，包括首页内容、歌单广场、排行榜、搜索（支持歌曲、歌手、专辑、歌单）、音乐库与收藏、底部悬浮播放栏、普通播放页与沉浸歌词全屏切换。</li>
+    <li>视觉与主题：采用液态玻璃风格与浅色 / 深色双主题，重绘品牌图标、网站标题与首屏品牌开场画面，界面配色以黑白灰为主并跟随封面色调。</li>
+    <li>播放与歌词：接入同源音频流播放与逐词歌词同步，支持切歌平滑过渡与预加载、歌词滚轮浏览、歌词时间偏移微调、沉浸歌词常用参数调节（对齐、字号、字体等）与来源跳转。</li>
+    <li>账号与数据：支持平台账号扫码登录与本机浏览器内保存登录状态，支持歌单同步与收藏；服务端日志对登录凭据字段做脱敏处理，不持久化保存用户登录凭据。</li>
+    <li>音源说明：音频播放使用第三方聚合音源。</li>  </ul>
+
+  <h2>三、文件 SHA-256 校验</h2>
+  <p>也可直接下载 <a href="/source/files/SHA256SUMS.txt">SHA256SUMS.txt</a> 校验文件完整性。</p>
+  <div class="table-wrap">
+  <table>
+    <tr><th>文件名</th><th>字节数</th><th>SHA-256</th></tr>
+    <tr><td><code>frontend-source.tar.gz</code></td><td class="num">62,261,349</td><td class="sha"><code>da0b4441df7ddef77b40f70568da96eb593d5cff07d228577e3854f0d1c3e23a</code></td></tr>
+    <tr><td><code>frontend-changes.patch</code></td><td class="num">2,288,464</td><td class="sha"><code>43c248f56ce7741b3765d175d9d98576d128c0565c7836eb2a6694f3805c8b3a</code></td></tr>
+    <tr><td><code>backend-pickup-source.tar.gz</code></td><td class="num">68,292</td><td class="sha"><code>adba060231449c9607bed485101061f09802ef71520b39e3620c4c6c5fac7780</code></td></tr>
+    <tr><td><code>sidecar-bodian.tar.gz</code></td><td class="num">57,986</td><td class="sha"><code>9c329c71d0e6a46ecc24e72b6dc2f30428065806e9d85db9b14176f3d7bf4f4b</code></td></tr>
+    <tr><td><code>sidecar-anonymous.tar.gz</code></td><td class="num">33,642</td><td class="sha"><code>38d6aa34d88316bf471aec015df66bd4cd10beb43c882c14e5163b6e2b93e7a1</code></td></tr>
+    <tr><td><code>sidecar-lx-api.tar.gz</code></td><td class="num">46,462</td><td class="sha"><code>eabc47e0bcfc8f8eafe16ee8a661bb8b8cdcee934387b680db51abff7853793f</code></td></tr>
+    <tr><td><code>third-party-bodian-music-api.tar.gz</code></td><td class="num">39,600</td><td class="sha"><code>c235cba7be8f0631a83b02df347bd8963cdca3d3116058c3e9a18019060ca72d</code></td></tr>
+    <tr><td><code>licenses-and-notices.tar.gz</code></td><td class="num">31,540</td><td class="sha"><code>9e03455ced2ec3ece8cd1129dfe27ae7984d56a8c1d058fd0493b806ef44c216</code></td></tr>
+    <tr><td><code>compose-overrides.tar.gz</code></td><td class="num">18,495</td><td class="sha"><code>a007777913b252bb8087da8d560d9fa1345d532159a2533ac43b9dc9d5084acd</code></td></tr>
+    <tr><td><code>BUILD_AND_DEPLOY.md</code></td><td class="num">26,183</td><td class="sha"><code>463f06f00d4590fc319550c1546606693f312079244686a16ad453467b164992</code></td></tr>  </table>
+  </div>
+
+  <h2>四、自行构建</h2>
+  <p>完整构建与运行说明见 <a href="/source/files/BUILD_AND_DEPLOY.md">BUILD_AND_DEPLOY.md</a>（已放入每个源码包根目录）。基本前端构建步骤：解压 frontend-source.tar.gz 后，在 Node.js 20 或更高版本环境下执行 <code>npm ci &amp;&amp; npm run build</code>。</p>
+
+  <h2>五、许可证与版权声明</h2>
+  <ul>
+    <li>Folia 上游以 GNU Affero General Public License v3.0（AGPL-3.0）授权；本站基于 Folia 的修改版（含前端、服务端接入代码、音源接入胶水与部署编排脚本）同样以 AGPL-3.0 授权。上游根目录 LICENSE 全文随 frontend-source.tar.gz 原样保留，未删除或修改任何上游许可证声明。</li>
+    <li>依据 AGPL-3.0 第 13 条，所有通过网络与修改版交互的用户均可通过本页面（https://music.xyspace.asia/source/）获得当前运行的修改版对应源码；包内根目录的 SOURCE_COMMIT 文件记录了打包对应的源码版本标识。</li>
+    <li>第三方组件许可：bodian-music-api（来源 Mintcolour/folia-major）以 AGPL-3.0 授权，其 LICENSE 与 NOTICE 随波点源码包、third-party-bodian-music-api.tar.gz 与 licenses-and-notices.tar.gz 原样分发。</li>
+    <li>第三方自定义源脚本：洛雪自定义源脚本由各第三方作者发布并保留其各自权利（名称、版本、作者与 sha256 记录于 scripts-manifest.json）。这些脚本不属于 Folia 或其修改版的组成部分，本页仅提供其哈希与来源清单供核验，不分发脚本本体。</li>  </ul>
+
+  <footer>
+    <p>拾音 PickUp · 基于 Folia（AGPL-3.0）二次开发 · 修改版源码获取：https://music.xyspace.asia/source/</p>
+  </footer>
+</main>
+</body>
+</html>
