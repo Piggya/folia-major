@@ -2002,16 +2002,22 @@
     .pk-agpl-line::after { content: ""; position: absolute; inset: -7px -8px; }
     .pk-player-top { padding: 6px 12px 4px; }
     .pk-player-top-left > .pk-ellipsis { display: none; }
+    .pk-overlay-page { overflow: hidden; }
     .pk-player-body {
         grid-template-columns: 190px minmax(0, 1fr);
         grid-template-rows: minmax(0, 1fr);
         gap: 12px;
         padding: 0 16px;
+        min-height: 0;
+        align-items: stretch;
+        align-content: stretch;
     }
+    .pk-p-cover-col { min-height: 0; }
     .pk-big-cover-wrap { width: 86px; }
     .pk-p-song-title { font-size: 15px; margin-top: 4px; }
     .pk-p-src-note, .pk-p-action-row { display: none; }
-    .pk-p-lyrics-viewport { height: 100%; min-height: 0; }
+    .pk-p-lyrics-col { min-height: 0; height: 100%; overflow: hidden; }
+    .pk-p-lyrics-viewport { flex: 1 1 0; height: auto; min-height: 0; max-height: none; }
     .pk-player-controls { padding: 2px 16px 6px; }
 }
 
