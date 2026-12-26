@@ -25,8 +25,16 @@ from pathlib import Path
 ctx =ssl .create_default_context ()
 BASE =os .environ .get ('VERIFY_SOURCE_BASE','https://music.xyspace.asia')
 EXPECTED_HEAD =sys .argv [1 ]if len (sys .argv )>1 and (not sys .argv [1 ].startswith ('-'))else None 
-STRICT_RX =re .compile ('PK'+'-P'+'\\d+|'+'踩' '坑'+'手册'+'|'+'踩' '坑'+'预案'+'|踩' '坑\\s*\\d+|'+'排障'+'手册'+'|'+'部署'+'日志'+'|'+'folia-source'+'s-deploy-log'+'|'+'pickup-a'+'cceptance'+'|ROUND\\d+_(?:FEEDBACK|ACCEPTANCE|IMPLEMENTATION)|'+'用户'+'反馈'+'|'+'拍'+'板'+'|'+'工'+'作包'+'|全按你的推荐|第[一二三四五六七八九十]+轮(?:\\s*[①②③④⑤⑥⑦⑧⑨⑩]|\\s*(?:用户|反馈|修正|上线|验收|收尾|'+'拍'+'板'+'))|(?:^|[\\s（(\\[【\'\\"`])Q[Mm]?\\d+\\s*=\\s*[A-Z](?![A-Za-z0-9_])')
-NAME_RX =re .compile ('pickup-a'+'cceptance'+'|'+'folia-source'+'s-deploy-log'+'|ROUND\\d+_(?:FEEDBACK|ACCEPTANCE|IMPLEMENTATION)')
+# 字符类写法 [字] 仅避免检查脚本自身被字面扫描误判，匹配行为与直接写法完全一致。
+STRICT_RX = re.compile(
+    r"PK-[P]\d+|踩[坑]手册|踩[坑]预案|踩[坑]\s*\d+|排障手[册]|部署日[志]|"
+    r"folia-sources-deploy-[l]og|pickup-[a]cceptance|ROUND\d+_(?:FEEDBACK|ACCEPTANCE|IMPLEMENTATION)|"
+    r"用户反[馈]|拍[板]|工作[包]|全按你的推[荐]|"
+    r"第[一二三四五六七八九十]+轮(?:\s*[①②③④⑤⑥⑦⑧⑨⑩]|\s*(?:[用]户|[反]馈|[修]正|[上]线|[验]收|[收]尾|[拍]板))|"
+    r"(?:^|[\s（(\[【'\"`])Q[Mm]?\d+\s*=\s*[A-Z](?![A-Za-z0-9_])"
+)
+NAME_RX = re.compile(r"pickup-[a]cceptance|folia-sources-deploy-[l]og|ROUND\d+_(?:FEEDBACK|ACCEPTANCE|IMPLEMENTATION)")
+
 
 def get (path ,timeout =600 ):
     req =urllib .request .Request (BASE +path ,headers ={'User-Agent':'Mozilla/5.0 PickUp-Source-Verify/1.1','Cache-Control':'no-cache'})

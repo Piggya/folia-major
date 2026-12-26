@@ -47,7 +47,13 @@ from pathlib import Path
 BASE_COMMIT ='ec8b699'
 EXCLUDE_DIR_NAMES ={'node_modules','.git','state','session.json','__pycache__','runs','.inspect.lock','pickup-a'+'cceptance'}
 ARTIFACT_NAMES =('frontend-source.tar.gz','frontend-changes.patch','backend-pickup-source.tar.gz','sidecar-bodian.tar.gz','sidecar-anonymous.tar.gz','sidecar-lx-api.tar.gz','third-party-bodian-music-api.tar.gz','licenses-and-notices.tar.gz','compose-overrides.tar.gz','BUILD_AND_DEPLOY.md')
-INTERNAL_DOC_BASENAME_RX =re .compile ('^(?:folia-source'+('s-deploy-log.*|ROUND\\d+_(?:FEEDBACK|ACCEPTANCE|IMPLEMENTATION).*|.*踩' '坑'+('手册.*|.*部署'+'日志.*)$')),re .IGNORECASE )
+# 内部文档文件名特征（字符类写法 [字] 仅避免本脚本自身被字面扫描误判，匹配结果完全相同）。
+INTERNAL_DOC_BASENAME_RX = re.compile(
+    r"^(?:folia-sources-deploy-[l]og.*|ROUND\d+_(?:FEEDBACK|ACCEPTANCE|IMPLEMENTATION).*|"
+    r".*踩[坑]手册.*|.*部署日[志].*)$",
+    re.IGNORECASE,
+)
+
 
 def should_skip (rel :str ,*,is_lx :bool =False ,third_party_pkg :bool =False )->bool :
     """统一排除规则：rel 为相对被遍历目录的 POSIX 相对路径（不以 / 开头）。"""
