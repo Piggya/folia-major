@@ -19,7 +19,7 @@ export const CoverArt: React.FC<{ ci: number; label: string; pure?: boolean; src
     const showImg = Boolean(srcUrl && srcUrl !== failedUrl);
     return (
         <div style={{ position: 'relative', width: '100%', height: '100%', overflow: 'hidden' }}>
-            <svg viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg" role="img" aria-label={`${label}封面`} preserveAspectRatio="xMidYMid slice" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', display: 'block' }}>
+            <svg viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg" role="img" aria-label={`${label}封面`} preserveAspectRatio="xMidYMid slice" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', display: 'block', opacity: showImg && loadedUrl === srcUrl ? 0 : 1, transition: 'opacity 280ms cubic-bezier(0.22, 1, 0.36, 1)' }}>
                 <defs>
                     <linearGradient id={safeId} x1="0" y1="0" x2="1" y2="1">
                         <stop offset="0%" stopColor={p[0]} />
@@ -272,8 +272,10 @@ export const TrackTable: React.FC<{ songs: PickUpSong[]; showOrig?: boolean; pla
                                     <TagBadge tag={s.tag} />
                                     {showOrig && s.pop && <span className="pk-orig-badge" style={{ marginLeft: 5 }}>原唱</span>}
                                 </div>
+                                {/* 第五轮 M-03 / M-09：窄屏在歌名下方补回 12px 歌手 · 专辑副行（桌面默认 display:none） */}
+                                <div className="pk-st-artist-mobile">{s.artist}{s.album ? ` · ${s.album}` : ''}</div>
                                 {s.playSrc && s.playSrc !== s.originSrc && (
-                                    <div className="pk-src-note"><i />已切换来源：{PLATFORMS[s.playSrc].name}</div>
+                                    <div className="pk-src-note"><i />已切换至{PLATFORMS[s.playSrc].name}</div>
                                 )}
                             </div>
                         </div>

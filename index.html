@@ -2,7 +2,7 @@
 <html lang="zh-CN">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="referrer" content="no-referrer" />
     <meta name="description" content="拾音 PickUp · 静听此刻 —— 常规在线音乐播放器，支持多平台聚合搜索与 Folia 沉浸动态歌词" />
     <meta name="theme-color" content="#0b0c11" />
@@ -284,6 +284,36 @@
           transition: opacity 180ms linear !important;
           transform: none !important;
           opacity: 0 !important;
+        }
+      }
+
+      /* 第五轮 M-10 / QM3=C（P2）：小屏开场页卡片比例与声波环（只在窄屏生效，时长与曲线不动） */
+      @media (max-width: 767.98px) {
+        #app-splash .pickup-splash-card {
+          /* 显式 border-box：主 CSS bundle（Tailwind preflight）尚未加载时内联样式先按 content-box 计算，
+             min-width 264px 会变成 264+padding 的 346px 导致开场瞬间卡片宽度跳变。 */
+          box-sizing: border-box;
+          padding: 32px 40px 28px;
+          border-radius: 26px;
+          min-width: min(264px, calc(100vw - 64px));
+        }
+        #app-splash .pickup-splash-brand {
+          font-size: clamp(52px, 14vw, 60px);
+          letter-spacing: 6px;
+          padding-left: 6px;
+        }
+        #app-splash .pickup-splash-rings {
+          width: min(105vw, 460px);
+          height: min(105vw, 460px);
+          right: -32vw;
+          margin-top: min(-52.5vw, -230px);
+          opacity: 0.42;
+        }
+        #app-splash .pickup-splash-rings.left {
+          width: min(88vw, 380px);
+          height: min(88vw, 380px);
+          left: -38vw;
+          margin-top: min(-44vw, -190px);
         }
       }
     </style>

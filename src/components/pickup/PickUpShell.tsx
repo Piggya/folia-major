@@ -279,6 +279,8 @@ export const PickUpShell: React.FC = () => {
 
                 <div className="pk-main">
                     <header className={`pk-topbar ${scrolled ? 'scrolled' : ''}`}>
+                        {/* 第五轮 QM1=A：窄屏第一行左侧小字标，桌面 CSS 强制 display:none（踩坑 20） */}
+                        <span className="pk-m-brand">拾音</span>
                         <div className="pk-back-fwd">
                             <button type="button" className="pk-icon-btn" onClick={goBack} title="返回上一页" aria-label="返回">
                                 <Ic id="chev-l" size={16} />

@@ -488,7 +488,7 @@ export const StandardPlayerPage: React.FC<Props> = ({ lines, activeLineIndex }) 
                                     data-pk-line-index={i}
                                     data-pk-line-start={l.startTime.toFixed(3)}
                                     {...(active ? { 'data-pk-active-line-index': activeLineIndex, 'data-pk-lyric-now': lyricNow.toFixed(3) } : {})}
-                                    style={active ? { fontSize: 26, transform: 'scale(1.02)', padding: '18px 12px', color: 'var(--lyric-hi)' } : undefined}
+                                    style={active ? { fontSize: 26, padding: '16px 12px', color: 'var(--lyric-hi)' } : undefined}
                                     onClick={() => handleLyricLineClick(l)}
                                 >
                                     {l.words.map((w, wi) => {
