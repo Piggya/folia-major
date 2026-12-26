@@ -1,8 +1,8 @@
 // src/components/pickup/pickupDataService.ts
-// PickUp「登录态与数据落点」数据入口（规范 §12 / §13，第二段真实实现）。
+// PickUp 登录态与数据访问入口。
 //
 // 硬约束：
-// 1. 凭据只读写浏览器 localStorage（CREDENTIAL_KEYS 遵循 §12.2），不进 URL、不写 sessionStorage/IndexedDB、不打 console；
+// 1. 凭据只读写浏览器 localStorage（CREDENTIAL_KEYS 固定键名表），不进 URL、不写 sessionStorage/IndexedDB、不打 console；
 // 2. 跨域请求经同源 Folia backend `/api/pickup/*` 在内存中转发：浏览器通过自定义请求头 `X-Pickup-*` 传递凭据，
 //    服务端仅在内存转发给内网 sidecar（转发即丢），服务端不落盘、不入库、不写日志；
 // 3. IndexedDB（库 `pickup_local_cache`）只缓存账号歌单/收藏快照（键名 `online_provider_<id>_<uid>_...`），方便秒显；
@@ -14,7 +14,7 @@ import { PLATFORMS, fmtTime, stableNumericId } from './pickupMockData';
 
 export { PLATFORMS };
 
-/** §12.2 平台凭据 localStorage 键名登记表（令牌只存本浏览器）。 */
+/** 平台凭据 localStorage 键名登记表（令牌只存本浏览器）。 */
 export const CREDENTIAL_KEYS: Record<PlatformId, readonly string[]> = {
     netease: ['online_provider:netease:cookie'],
     qq: ['online_provider:qq:cookie'],
@@ -748,7 +748,7 @@ export const pickupDataService = {
         }, 24000, false);
     },
 
-    /** 扫码确认成功后写入本浏览器 localStorage（§12.2 键名），绝不写服务端。 */
+    /** 扫码确认成功后写入本浏览器 localStorage（固定键名），绝不写服务端。 */
     persistCredential(platform: PlatformId, cred: any): void {
         if (!cred) return;
         if (platform === 'netease') {

@@ -1,5 +1,5 @@
 // Folia 匿名兜底音源 sidecar —— 三家公开接口（酷狗移动端 / 酷我 / 咪咕）
-// 调用链来自调研报告 2.1 A/B/C 节与 TrackFerry internal/online 的实现。
+// 三家平台公开搜索与取流调用链实现（参考 TrackFerry internal/online 的接口约定）。
 // 全部是公开接口，不需要任何账号、cookie 或 token。
 
 import { fetchWithTimeout, toHttps } from './core.mjs';

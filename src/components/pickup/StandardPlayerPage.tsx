@@ -1,5 +1,5 @@
 // src/components/pickup/StandardPlayerPage.tsx
-// PickUp 普通播放页（规范 D10 / D11）：左大封面 + 唱片侧露 + 操作组，右逐词扫高歌词列表，底部限宽播放控制条。
+// PickUp 普通播放页：左大封面 + 唱片侧露 + 操作组，右逐词扫高歌词列表，底部限宽播放控制条。
 // 歌词解析来自 Folia parserCore（见 pickupBridge.ts），此处只负责常规列表展示与点击跳转。
 
 import React, { useEffect, useRef, useState } from 'react';
@@ -38,7 +38,7 @@ export const StandardPlayerPage: React.FC<Props> = ({ lines, activeLineIndex }) 
     const queue = usePickUpStore(s => s.queue);
     const currentPlaylistName = usePickUpStore(s => s.currentPlaylistName);
     const playSource = usePickUpStore(s => s.playSource);
-    // 第四轮 ② Q2=A：「正在切换 →《下一首》」轻提示复用播放页来源行（.pk-p-src-note）显示，不增高、不挤压标题、主标题不动
+    // 「正在切换 →《下一首》」轻提示复用播放页来源行（.pk-p-src-note）显示，不增高、不挤压标题、主标题不动
     const switchingHint = usePickUpStore(s => s.switchingHint);
     const switchingText = usePickUpStore(s => s.switchingText);
     const switchingTargetName = usePickUpStore(s => s.switchingTargetName);
@@ -122,8 +122,8 @@ export const StandardPlayerPage: React.FC<Props> = ({ lines, activeLineIndex }) 
         };
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [qualityMenuOpen]);
-    // 第四轮 ⑥：歌词偏移三档菜单（+0.1 / −0.1 / 归零）——交互照抄音质菜单：Esc 关闭并还焦点、↑↓ 在 3 个 menuitem 间循环、点外部关闭；
-    // 点完任一档菜单保持打开（Q5=A，便于连续微调）；Shell 的 Esc 白名单已加入 [data-pk-offset-menu]，Esc 只关菜单不关播放页。
+    // 歌词偏移三档菜单（+0.1 / −0.1 / 归零），交互与音质菜单一致：Esc 关闭并归还焦点、↑↓ 在 menuitem 间循环、点外部关闭；
+    // 点选任一档后菜单保持打开以便连续微调；Shell 的 Esc 白名单包含 [data-pk-offset-menu]，Esc 只关菜单不关播放页。
     const [offsetMenuOpen, setOffsetMenuOpen] = useState(false);
     const offsetMenuRef = useRef<HTMLDivElement>(null);
     const offsetTriggerRef = useRef<HTMLButtonElement>(null);
@@ -305,8 +305,7 @@ export const StandardPlayerPage: React.FC<Props> = ({ lines, activeLineIndex }) 
                     <button type="button" className="pk-icon-btn pk-bordered" onClick={closePlayer} title="收起播放页（Esc）" aria-label="收起播放页">
                         <Ic id="chev-d" />
                     </button>
-                    {/* 第四轮 ⑨：「正在播放 · 来自 xxx」的 xxx 在来源可定位时改为可点链接（点击先 closePlayer 再进对应页面）
-                        第五轮 ④：去掉「正在播放 · 」前缀，只留「来自 xxx」。 */}
+                    {/* 来源可定位时渲染为可点链接（点击先 closePlayer 再进入对应页面）；前缀统一为「来自 xxx」 */}
                     <span className="pk-ellipsis">来自 {playSource.kind !== 'none' ? (
                         <button
                             type="button"
@@ -402,7 +401,7 @@ export const StandardPlayerPage: React.FC<Props> = ({ lines, activeLineIndex }) 
                                 <span key={switchingText} className="pk-switching-text" data-pk-switching-text-node="player">{switchingText}</span>
                             ) : isLoadingTrack
                                 ? '正在加载…'
-                                /* 第五轮 ④：来源胶囊简化为「聚合通道」/「账号取流」，去掉「来源：」前缀与码率后缀；
+                                /* 来源标签显示为「聚合通道」或「账号取流」，不带「来源：」前缀与码率后缀；
                                    data-pk-play-via 与 data-pk-switching-* 属性全部保留。 */
                                 : viaLabel(playVia || 'free')}
                         </div>
@@ -453,10 +452,8 @@ export const StandardPlayerPage: React.FC<Props> = ({ lines, activeLineIndex }) 
                             </div>
                         )}
                     </div>
-                    {/* 第五轮 ⑥：删掉「点击歌词跳转 · 滚轮上下滑动浏览后可一键回到当前行」提示 DOM。
-                        滚轮浏览 / 触摸滑动 / 「回到当前行 ↓」/ 点击歌词跳转等功能代码一行未动。 */}
-                    {/* 第五轮 ⑦ Q6=A：歌词偏移入口已挪到右侧歌词区右下角（.pk-p-lyrics-col 内、
-                        .pk-p-lyrics-viewport 外部的同级容器），不再占封面列独占行。 */}
+                    {/* 歌词区直接提供滚轮浏览、触摸滑动、「回到当前行 ↓」与点击跳转功能，不额外渲染操作提示 DOM。 */}
+                    {/* 歌词偏移入口位于右侧歌词区右下角（.pk-p-lyrics-col 内、.pk-p-lyrics-viewport 外部的同级容器），不占封面列。 */}
                 </div>
 
                 <div className="pk-p-lyrics-col">
@@ -470,7 +467,7 @@ export const StandardPlayerPage: React.FC<Props> = ({ lines, activeLineIndex }) 
                     <div ref={trackRef} className="pk-p-lyrics-track" data-pk-lyric-status={lyricStatus}>
                         {!lines.length && (
                             <div style={{ padding: '40px 12px', textAlign: 'center', color: 'var(--lyric-mid)', fontSize: 15, lineHeight: 1.9 }}>
-                                {/* 第五轮 ④：歌词空态文案改短（去掉「静听音乐本身」「开启此刻好音乐」这类文艺腔） */}
+                                {/* 歌词空态使用简短状态文案 */}
                                 {lyricStatus === 'loading' || isLoadingTrack
                                     ? '正在加载歌词…'
                                     : (lyricStatus === 'empty' || lyricStatus === 'error')
@@ -526,10 +523,10 @@ export const StandardPlayerPage: React.FC<Props> = ({ lines, activeLineIndex }) 
                     </div>
                     <button type="button" className={`pk-back-current ${showBackCurrent ? 'show' : ''}`} onClick={resumeFollow}>回到当前行 ↓</button>
                     </div>
-                    {/* 第五轮 ⑦ Q6=A：歌词偏移小按钮放在歌词区右下角、viewport 外部的同级容器里。
-                        弱化样式见第五轮 ⑤ Q5=A（无底透明小字，常态 opacity .62，非 0 时 .95 并显示数值）。
-                        菜单仍向上弹、三档（+0.1 / −0.1 / 归零）、点选后保持打开、Esc 只关菜单；
-                        右对齐用专用 .pk-align-right keyframe（见 CSS 踩坑 4 说明）。 */}
+                    {/* 歌词偏移按钮位于歌词区右下角、viewport 外部同级容器。
+                        采用无底透明小字样式（常态 opacity .62，偏移非 0 时 .95 并显示数值）。
+                        菜单向上弹出三档（+0.1 / −0.1 / 归零），点选后保持打开，Esc 只关闭菜单；
+                        右对齐使用专用 .pk-align-right keyframe 避免居中位移动画拉回。 */}
                     <div className="pk-offset-wrap pk-offset-wrap-lyrics" data-pk-lyric-offset-control="player">
                         <button
                             ref={offsetTriggerRef}

@@ -225,7 +225,7 @@ export function rankEntries(entries, kw, loggedPlatforms) {
         return s.size;
     };
 
-    // 2B（2026-12-25）：计算每个作品组（同基础歌名）内主流曲长中位数（仅统计 >=150s 的版本，避免全组都是片段时拉低基准）
+    // 计算每个作品组（同基础歌名）内主流曲长中位数（仅统计 >=150s 的版本，避免全组都是片段时拉低基准）
     // 以及同一基础歌名 + 主歌手集合下的主流曲长（跨平台短版识别，如 QQ 的 116s《晴天》对照 269s 原唱）。
     const durMedian = (arr) => {
         const v = arr.filter((x) => x >= 150000).sort((a, b) => a - b);
@@ -291,7 +291,7 @@ export function rankEntries(entries, kw, loggedPlatforms) {
         s += artistHit;
         const exactTitle = isExactTitleForKw(e);
         if (exactTitle) s += 6500;
-        // 原版权威度信号（2B 加强）：歌名与纯主歌手都精确匹配时，「被多个平台共同收录（sources 平台覆盖数）」
+        // 原版权威度信号：歌名与纯主歌手都精确匹配时，「被多个平台共同收录（sources 平台覆盖数）」
         // 是识别录音室原版最有效的特征（衍生加长/翻录短版通常只挂在 1–2 个平台）；会员标记不做惩罚，因为第③段免费通道照样能取流。
         if (exactTitle && isPureKeywordArtist(e)) {
             s += 4000;

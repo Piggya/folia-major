@@ -1,6 +1,6 @@
 // src/components/pickup/PickUpShell.tsx
-// PickUp「拾音」新壳主入口（第二轮反馈修正版）。
-// - 首屏封面（index.html 内联 #app-splash）：豆包方案 B 液态玻璃卡片 + 超大字标；本文件只负责挂载后 1 秒再弹登录引导；
+// PickUp「拾音」新壳主入口。
+// - 首屏封面（index.html 内联 #app-splash）：液态玻璃卡片 + 品牌字标；本文件负责挂载约 1 秒后再弹登录引导；
 // - 侧栏歌单区只属于用户个人：登录后展示该平台账号歌单（真实数据），未登录只展示本机收藏的歌单，其余为简洁空态，绝无「精选/推荐」；
 // - 左上角品牌区：Logo 放大到 34px，与「拾音 PickUp / 静听此刻」字标间距、基线对齐重调；
 // - 快捷键统一收口在 window capture 阶段：弹层/抽屉打开、文本输入、滑杆 focus 时让路，防 e.repeat 连发与双触发。
@@ -143,7 +143,7 @@ export const PickUpShell: React.FC = () => {
 
             if (e.key === 'Escape') {
                 // 音质下拉菜单 / 歌词偏移菜单 / 沉浸层调节面板打开时，Esc 交给它们各自后注册的 window capture 监听器关闭自身（此处不 stopPropagation、不退出底层播放页或沉浸层）。
-                // 第四轮 ⑥：Shell 的 window capture 先注册先跑，[data-pk-offset-menu] 必须在白名单里，否则 Esc 会直接 closePlayer() 而不是只关菜单。
+                // Shell 的 window capture 先注册先执行，[data-pk-offset-menu] 必须在放行白名单里，否则 Esc 会直接关闭播放页而非只关菜单。
                 if (document.querySelector('[data-pk-quality-menu], [data-pk-offset-menu], [data-pk-panel="immersive-settings"]')) return;
                 if (st.queueOpen) { e.preventDefault(); e.stopImmediatePropagation(); st.setQueueOpen(false); return; }
                 if (st.loginOpen) { e.preventDefault(); e.stopImmediatePropagation(); st.closeLogin(true); return; }
@@ -279,7 +279,7 @@ export const PickUpShell: React.FC = () => {
 
                 <div className="pk-main">
                     <header className={`pk-topbar ${scrolled ? 'scrolled' : ''}`}>
-                        {/* 第五轮 QM1=A：窄屏第一行左侧小字标，桌面 CSS 强制 display:none（踩坑 20） */}
+                        {/* 窄屏第一行左侧小字标（桌面 CSS 强制 display:none） */}
                         <span className="pk-m-brand">拾音</span>
                         <div className="pk-back-fwd">
                             <button type="button" className="pk-icon-btn" onClick={goBack} title="返回上一页" aria-label="返回">
@@ -348,7 +348,7 @@ export const PickUpShell: React.FC = () => {
     );
 };
 
-/** 第四轮 ② Q2=A 说明：内核批的 display:none 占位 <SwitchingHintProbe/> 已移除；
+/** 「正在切换」提示的呈现位置说明：
     「正在切换 →《下一首》」提示现直接绑定到真实 UI 元素——
       - Dock 歌手行 .pk-bb-artist（FloatingDock.tsx，data-pk-switching-hint="dock"）
       - 播放页来源行 .pk-p-src-note（StandardPlayerPage.tsx，data-pk-switching-hint="player"）

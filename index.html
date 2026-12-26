@@ -18,7 +18,7 @@
     <title>拾音 PickUp · 静听此刻</title>
     <script src="/runtime-config.js"></script>
     <!-- 品牌开场页（Splash）：内联样式随 HTML 首帧一起绘制，不等 index.css 与 JS bundle。
-         Q1=A / ① / ⑬ / ⑮：站名字标 44–86px 字距收敛、右侧声波环 28s 旋转 + 呼吸动效、跟随 data-pickup-theme 明暗主题；
+         站名字标 44–86px 字距收敛、右侧声波环 28s 旋转 + 呼吸动效、跟随 data-pickup-theme 明暗主题；
          停留 ≥520ms 后由 src/utils/appSplash.ts 做 PPT 式平滑汇聚过渡（480ms 三段 transform/opacity）并移除。 -->
     <style>
       html,
@@ -287,7 +287,7 @@
         }
       }
 
-      /* 第五轮 M-10 / QM3=C（P2）：小屏开场页卡片比例与声波环（只在窄屏生效，时长与曲线不动） */
+      /* 小屏开场页卡片比例与声波环适配（只在窄屏生效，时长与曲线不动） */
       @media (max-width: 767.98px) {
         #app-splash .pickup-splash-card {
           /* 显式 border-box：主 CSS bundle（Tailwind preflight）尚未加载时内联样式先按 content-box 计算，

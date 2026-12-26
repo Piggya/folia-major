@@ -64,11 +64,11 @@ export const HomePage: React.FC = () => {
 
     return (
         <section className="pk-page" aria-label="首页" data-pk-page="home" data-pk-home-source={homeData?.source || 'loading'}>
-            {/* Q1=A：首页顶部不再出现站名大字 banner（站名只在品牌开场页出现一次）；改为 28px 标题行，保留问候语与「随便听听」 */}
+            {/* 首页顶部为 28px 标题行（不放大字站名 banner），保留问候语与「随便听听」 */}
             <div className="pk-home-titlebar" data-pk-region="home-titlebar">
                 <div className="pk-home-title-left">
                     <h1 className="pk-home-title">今天听点什么</h1>
-                    {/* 第五轮 ⑨：未登录时不再显示副句，登录态仍显示平台昵称标签 */}
+                    {/* 登录态显示平台昵称标签，未登录时不显示副标题 */}
                     {isLogged && profName && <div className="pk-home-tagline">{profName.homeTag}</div>}
                 </div>
                 <button
@@ -356,7 +356,7 @@ export const LibraryPage: React.FC = () => {
     const isLikedFocus = route.name === 'library' && Boolean(route.focusLiked);
     useEffect(() => {
         // 点「我喜欢的音乐」：只显示我喜欢的音乐区块，不调用 scrollIntoView（杜绝整页抬高与平滑滚动抖动）。
-        // 第四轮 ③：已删除 likedFlash 高亮（灰框闪烁）；likedFocusSeq 保留，用于本 effect 复位滚动。
+        // likedFocusSeq 用于触发「我喜欢的音乐」视图复位滚动，不做额外闪烁高亮。
         if (!isLikedFocus) return;
         const contentEl = document.querySelector('.pk-content') as HTMLElement | null;
         if (contentEl && contentEl.scrollTop !== 0) contentEl.scrollTop = 0;
@@ -390,7 +390,7 @@ export const LibraryPage: React.FC = () => {
     const likedBlock = (
         <div ref={likedRef} id="pk-liked-section" className="pk-liked-section" data-pk-section="liked" data-pk-liked-focus={isLikedFocus ? likedFocusSeq : 0}>
             <div className="pk-section-head" style={isLikedFocus ? { marginTop: 4 } : undefined}>
-                {/* 第四轮 ④：focus 视图里 h1 已显示「我喜欢的音乐」，区块内不再重复标题文字（仅保留数量与「播放全部」） */}
+                {/* focus 视图里 h1 已显示「我喜欢的音乐」，区块内用 sr-only 保留可访问名，不重复可见标题 */}
                 {isLikedFocus
                     ? <span className="pk-sr-only">我喜欢的音乐 <span className="pk-num">{likedSongs.length}</span></span>
                     : <div className="pk-section-title">我喜欢的音乐 <small className="pk-num">{likedSongs.length}</small></div>}
@@ -409,7 +409,7 @@ export const LibraryPage: React.FC = () => {
     if (isLikedFocus) {
         return (
             <section className="pk-page" aria-label="我喜欢的音乐" data-pk-page="library-liked" data-pk-liked-only="true">
-                {/* 第四轮 ④：右上角「查看我的歌单与全部」按钮已删（左侧栏「我的歌单」/ 底栏「我的」已有入口）；
+                {/* 右侧不再放「查看我的歌单与全部」按钮（左侧栏与底栏已有入口）；
                     focus 视图里标题只保留 h1 一处，区块内不再重复渲染「我喜欢的音乐」标题文字。 */}
                 <div className="pk-hero-row" style={{ marginBottom: 8 }}>
                     <div>
@@ -488,7 +488,7 @@ export const LibraryPage: React.FC = () => {
             )}
 
             <div className="pk-storage-card">
-                {/* 第五轮 ㉑：删除三栏技术说明格（localStorage / IndexedDB / 服务端转发），整卡压缩为「标题 + 清除按钮」一行 */}
+                {/* 存储卡片采用紧凑单行布局（标题 + 清除按钮），不展示存储介质说明格 */}
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
                     <div style={{ fontWeight: 700, fontSize: 15, display: 'flex', alignItems: 'center', gap: 8 }}>
                         <Ic id="shield" size={18} />登录态与本地数据
@@ -565,7 +565,7 @@ export const SearchPage: React.FC<{ kw: string; tab: SearchTab }> = ({ kw, tab }
         <section className="pk-page" aria-label="搜索结果" data-pk-page="search">
             <div className="pk-hero-row" style={{ marginBottom: 10 }}>
                 <div>
-                    {/* 第五轮 ㉔：去掉 eyebrow 与功能说明副标题，只留主标题 */}
+                    {/* 页头只展示主标题，不展示 eyebrow 与副标题 */}
                     <h1 className="pk-hero-title" style={{ fontSize: 28 }}>搜索「{kw}」</h1>
                 </div>
             </div>
@@ -608,7 +608,7 @@ export const SearchPage: React.FC<{ kw: string; tab: SearchTab }> = ({ kw, tab }
                                 ))}
                             </div>
                         )}
-                        {/* 第五轮 ㉖：删除「全站搜歌」说明框（每条结果自带来源平台标签），歌曲列表直接跟在 Tab 之后 */}
+                        {/* 每条歌曲结果自带来源平台标签，列表直接跟在 Tab 之后 */}
                         <div data-pk-search-song-count={songs.length}>
                             <TrackTable songs={songs} showOrig playlistName={`搜索「${kw}」`} source={{ kind: 'search', kw, tab }} />
                         </div>
@@ -619,8 +619,7 @@ export const SearchPage: React.FC<{ kw: string; tab: SearchTab }> = ({ kw, tab }
             ) : tab === 'artist' ? (
                 <>
                     <div className="pk-search-meta">
-                        {/* 第五轮 ④：删掉「按歌手名 + 平台徽章区分同名（同名不跨平台合并），点击歌手查看其歌曲列表」
-                            这句检索算法自述，只保留标题与歌手数。 */}
+                        {/* 只保留标题与歌手数量，同名歌手按名称与平台徽章区分、不做跨平台合并 */}
                         <div>
                             <b style={{ color: 'var(--text-1)' }}>搜歌手「{kw}」</b>
                         </div>
@@ -685,7 +684,7 @@ export const SearchPage: React.FC<{ kw: string; tab: SearchTab }> = ({ kw, tab }
     );
 };
 
-/* ------------------------------------------------------------ 歌手 / 专辑筛选（Q4=A：歌手名 + 平台徽章 + 专辑名 + URL 带参消歧） */
+/* ------------------------------------------------------------ 歌手 / 专辑筛选（歌手名 + 平台徽章 + 专辑名 + URL 带参消歧） */
 
 const fullToHalf = (s: string): string => s.replace(/[\uFF01-\uFF5E]/g, (ch) => String.fromCharCode(ch.charCodeAt(0) - 0xFEE0)).replace(/\u3000/g, ' ');
 export const normArtistText = (s: string): string => fullToHalf(String(s || '')).toLowerCase().replace(/\s+/g, '');
@@ -791,7 +790,7 @@ export const ArtistPage: React.FC<{ nameStr: string; platform?: PlatformId | '';
         >
             <div className="pk-hero-row" style={{ marginBottom: 12 }}>
                 <div style={{ minWidth: 0 }}>
-                    {/* 第五轮 ㉚：去掉 eyebrow 与检索规则自述副标题；仅在有专辑限定时显示限定专辑名 */}
+                    {/* 只展示主标题；仅在指定专辑限定时显示限定专辑名 */}
                     <h1 className="pk-hero-title" style={{ fontSize: 28, display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
                         <span>{displayName}</span>
                         {platform && <span className="pk-src-tag" style={{ fontSize: 12, padding: '3px 10px' }} data-pk-artist-badge={platform}><i className="pk-src-dot" />{PLATFORMS[platform]?.name || platform}</span>}
@@ -860,7 +859,7 @@ export const AlbumFilterPage: React.FC<{ title: string; albumId?: string; platfo
 
     useEffect(() => {
         if (albumId) {
-            // 若外部直接带 albumId 打开列表页，先跳到已有专辑详情页（与 Q4=A 一致）
+            // 若外部直接带 albumId 打开列表页，跳转到专辑详情页
             openPlaylist(albumId);
             return;
         }
@@ -893,7 +892,7 @@ export const AlbumFilterPage: React.FC<{ title: string; albumId?: string; platfo
         >
             <div className="pk-hero-row" style={{ marginBottom: 12 }}>
                 <div>
-                    {/* 第五轮 ㉛：去掉 eyebrow 与术语副标题 */}
+                    {/* 只展示主标题，不展示副标题 */}
                     <h1 className="pk-hero-title" style={{ fontSize: 28, display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
                         <span>{title}</span>
                         {platform && <span className="pk-src-tag" style={{ fontSize: 12, padding: '3px 10px' }}><i className="pk-src-dot" />{PLATFORMS[platform]?.short}</span>}

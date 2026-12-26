@@ -163,7 +163,7 @@ export const ChartCard: React.FC<{ def: PickUpPlaylist & { sub?: string }; name:
     const playSongs = usePickUpStore(s => s.playSongs);
     const playSongAt = usePickUpStore(s => s.playSongAt);
     const openPlayer = usePickUpStore(s => s.openPlayer);
-    // 第四轮 ⑨：榜单卡预览曲目的播放来源 = 该榜单（id 即 playlist pid）
+    // 榜单卡预览曲目的播放来源记为该榜单（id 即 playlist pid）
     const chartSource: PickUpPlaySource = { kind: 'chart', pid: def.id, name };
     return (
         <div className="pk-chart-card">
@@ -244,7 +244,7 @@ export const TrackTable: React.FC<{ songs: PickUpSong[]; showOrig?: boolean; pla
             </div>
             {songs.map((s, i) => {
                 const playing = currentSong.uid !== '' && currentSong.uid === s.uid;
-                // 第四轮 ②：pendingSwitch 目标行单独标记（不抢 playing 高亮——playing 始终与声音一致）
+                // pendingSwitch 目标行单独标记（不抢 playing 高亮，playing 始终与实际发声曲目一致）
                 const pending = !playing && pendingUid !== '' && pendingUid === s.uid;
                 const effSrc = s.playSrc || s.originSrc;
                 return (
@@ -272,7 +272,7 @@ export const TrackTable: React.FC<{ songs: PickUpSong[]; showOrig?: boolean; pla
                                     <TagBadge tag={s.tag} />
                                     {showOrig && s.pop && <span className="pk-orig-badge" style={{ marginLeft: 5 }}>原唱</span>}
                                 </div>
-                                {/* 第五轮 M-03 / M-09：窄屏在歌名下方补回 12px 歌手 · 专辑副行（桌面默认 display:none） */}
+                                {/* 窄屏在歌名下方显示 12px 歌手 · 专辑副行（桌面默认 display:none） */}
                                 <div className="pk-st-artist-mobile">{s.artist}{s.album ? ` · ${s.album}` : ''}</div>
                                 {s.playSrc && s.playSrc !== s.originSrc && (
                                     <div className="pk-src-note"><i />已切换至{PLATFORMS[s.playSrc].name}</div>
@@ -343,8 +343,7 @@ export const FeedbackLayer: React.FC = () => {
                 <div className="pk-vip-toast" role="status" data-testid="pickup-vip-toast">
                     <div className="pk-vip-toast-ic"><Ic id="star" size={19} /></div>
                     <div style={{ flex: 1 }}>
-                        {/* 第五轮 ④（Q4=A）：标题与正文改短（前端按 code/vip 映射的短文案），
-                            不再渲染后端返回的解释长句与 detail 副行；data-testid / data-pk-action 全部保留。 */}
+                        {/* 提示标题与正文使用前端按 code/vip 映射的简短文案，不渲染后端长说明句；保留测试与动作属性 */}
                         <div className="pk-vip-toast-title">{vipNotice.title || '暂时无法播放'}</div>
                         <div className="pk-vip-toast-desc">{vipNotice.message}</div>
                         <div className="pk-vip-toast-btns">

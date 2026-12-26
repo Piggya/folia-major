@@ -392,7 +392,7 @@ const server = http.createServer(async (req, res) => {
         if (kind === 'timeout') return fail(res, 'network', '公开接口超时');
         if (kind === 'http' || kind === 'parse') return fail(res, 'network', '公开接口暂时不可用');
         if (kind === 'disabled') return fail(res, 'unavailable', '公共聚合 API 已关闭');
-        // 1A（2026-12-25）：公开接口没有这首歌的可播地址属于「无版权/不可播」（not-playable），
+        // 公开接口没有某首歌的可播地址属于「无版权/不可播」（not-playable），
         // 不是用户未登录，绝不能报 auth-required 让上层提示「需要登录对应平台账号」。
         return fail(res, 'not-playable', '公开接口暂时没有这首歌的可播地址');
       }

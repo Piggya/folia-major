@@ -265,7 +265,7 @@ async function anonymousFreeAudio(song, signal, quality = 'standard') {
         }
         if (r.error?.code === 'subscription-required' || r.error?.code === 'preview-only') lastReason = 'subscription';
         const code = r.error?.code || 'no-url';
-        // 1A：匿名 sidecar 旧版把「公开接口没地址」报成 auth-required，这里归一为 no-url，绝不触发④需登录提示
+        // 匿名 sidecar 把「公开接口无地址」报为 auth-required 时，这里归一为 no-url，不触发④需登录提示
         return { ok: false, reason: code === 'auth-required' ? 'no-url' : code };
     });
     const settled = await Promise.all(inner.map((p) => p.catch(() => ({ ok: false, reason: 'network' }))));
@@ -282,7 +282,7 @@ async function anonymousFreeAudio(song, signal, quality = 'standard') {
  * 2) 歌手：任一方缺失时以标题+时长（≤3.5s）为准；双方都有歌手时要求主歌手有交集（兼容「周杰伦/李玟」与「CoCo李玟/周杰伦」）；
  * 3) 时长差 ≤ 3.5s。
  */
-// strictAggMatch 统一在 util.mjs 实现并导出（2A：收紧 3D环绕/治愈/hip-hop/beat/变速等版本词，durationMs<=0 不放行，歌手精确交集，时长±3.5s）。
+// strictAggMatch 统一在 util.mjs 实现并导出（规则：收紧 3D环绕/治愈/hip-hop/beat/变速等版本词，durationMs<=0 不放行，歌手精确交集，时长±3.5s）。
 
 /** ③-d 洛雪 lx 免费通道（23 个脚本竞速，直接返回 /lx/stream 同源流）。 */
 async function lxFreeAudio(song, signal, quality = 'standard') {
@@ -511,7 +511,7 @@ export async function resolveAudio({ song, creds, quality = 'standard', signal }
         // 官方公开免费接口只对非会员曲有意义（会员曲匿名公开接口实测只回 404/试听）
         if (neId) addBranch('free', 'ne-public', 'netease', neId, (sig) => neteasePublicFreeAudio(song, sig, qPref));
         if (qqMidOf(song)) addBranch('free', 'qq-public', 'qq', qqMidOf(song), (sig) => qqPublicFreeAudio(song, sig, qPref));
-        // 1B（2026-12-25）：kugou-public（酷狗官方公开 /song/url）实测 0% 可用（出口 IP 被 20028 风控），默认摘出竞速；
+        // kugou-public（酷狗官方公开 /song/url）易受上游 20028 出口 IP 风控影响，默认不加入竞速；
         // 保留代码函数与开关 PICKUP_KUGOU_PUBLIC_ENABLED=true 可恢复，不物理删除。酷狗歌曲继续由 anon 移动端 / lx / aggregate 覆盖。
         if (process.env.PICKUP_KUGOU_PUBLIC_ENABLED === 'true') {
             addBranch('free', 'kugou-public', 'kugou', '', (sig) => kugouPublicFreeAudio(song, kgDevice, sig, qPref));
@@ -565,7 +565,7 @@ export async function resolveAudio({ song, creds, quality = 'standard', signal }
     // 未标 VIP 的普通曲若只是当前免费通道未拿到完整直链，如实返回非会员态文案（不误标 VIP），绝不换歌。
     const sawAccountSubscription = !hintRestricted && anyLogged && (reasons.includes('subscription') || reasons.includes('preview') || reasons.includes('preview-fragment'));
     const sawPreviewFragment = reasons.includes('preview-fragment') || reasons.includes('preview');
-    // 1A：upstream-blocked（如酷狗 20028 风控）属于上游网络/风控拦截，绝不归入需登录，也不诱导扫码
+    // upstream-blocked（如酷狗 20028 风控）属于上游网络/风控拦截，不归入需登录，也不诱导扫码
     const sawOnlyNetwork = reasons.length > 0 && reasons.every((r) => ['network', 'probe-failed', 'aborted', 'upstream-blocked'].includes(r));
 
     if (hintRestricted || sawAccountSubscription) {
@@ -586,7 +586,7 @@ export async function resolveAudio({ song, creds, quality = 'standard', signal }
             failures,
         };
     }
-    // 1A：只有已登录账号的取流分支确实返回 auth-required（会话失效等）时才提示需登录；
+    // 只有已登录账号的取流分支确实返回 auth-required（会话失效等）时才提示需登录；
     // 未登录或仅免费 sidecar/上游风控返回 auth-required 一律不报「需登录对应平台账号」。
     const sawAccountAuthRequired = failures.some((f) => f.tier === 'account' && f.reason === 'auth-required');
     if (anyLogged && sawAccountAuthRequired) {

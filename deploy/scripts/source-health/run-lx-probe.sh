@@ -11,15 +11,15 @@ timeout 900 docker run --rm -i \
   --memory 384m --memory-swap 384m --pids-limit 256 \
   --entrypoint node "$IMAGE" --input-type=module \
   > "$TMP_JSON" 2>"${OUT}.err" <<'PROBE_EOF'
-// 巡检探针 B（PK-P43/PK-P44 修正版 v2）：洛雪通道「逐脚本」隔离可用性测试
+// 洛雪通道「逐脚本」隔离可用性探针 v2
 // 运行位置：一次性容器（`docker run --rm --memory 384m`，复用 folia-lx-source:1.0.0 镜像内的 scripts/lib）
 // 硬红线：绝不 exec 进入任何生产 sidecar（只在本一次性容器内运行）；不携带任何 cookie / token / 会话凭据。
 // 修正要点：
 //   1) 脚本清单取 scripts-manifest.json 全集（23 个），同时标注每个脚本是否在 platform-best-order.json 启用竞速位，
-//      从而同一次运行同时给出「当前启用脚本整体可用率」与「镜像内全部脚本可用率」（6A 前后同口径可比）。
+//      从而同一次运行同时给出「当前启用脚本整体可用率」与「镜像内全部脚本可用率」（同口径前后可比）。
 //   2) 测试平台优先取脚本声明且启用的平台，其次脚本声明的其它平台（移出 order 的脚本也能被测到）。
 //   3) 平台搜不到免费候选（no-free-candidate）只说明该平台匿名池为空，不计为脚本失败（单列 skipped）。
-//   4) 完整曲体量（PK-P44）：按 Content-Range 总字节 ÷ 候选曲长估算码率 >= 80 kbps 记 fullTrack（剔除 20–60s 试听片段）。
+//   4) 完整曲体量：按 Content-Range 总字节 ÷ 候选曲长估算码率 >= 80 kbps 记 fullTrack（剔除 20–60s 试听片段）。
 //   5) 脚本沙箱里留了 interval，结束时必须显式 process.exit(0)。
 
 import { readFile, readdir } from 'node:fs/promises';
@@ -32,7 +32,7 @@ const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML,
 const PLATFORMS = ['kw', 'wy', 'kg', 'mg', 'tx'];
 
 const out = { probe: 'lx-per-script', version: 2, at: new Date().toISOString(), scripts: [], pools: {}, sandboxAsyncErrors: [] };
-// 探针进程级隔离（仅一次性探针容器）：旧镜像未修 4A 时，第三方脚本未捕获异常不应让探针进程中途死亡；记录证据继续测。
+// 探针进程级异常兜底（仅一次性探针容器）：第三方脚本抛出未捕获异常时记录到结果并继续测试，不让探针进程提前退出。
 process.on('uncaughtException', (err) => {
   out.sandboxAsyncErrors.push({ type: 'uncaughtException', message: String(err?.message || err).slice(0, 200), at: new Date().toISOString() });
 });

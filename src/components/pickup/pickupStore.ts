@@ -2,7 +2,7 @@
 // PickUp 新壳真实状态与播放/登录控制器（第二段：全量替换第一段演示态）。
 //
 // 硬约束：
-// 1. 凭据只写本浏览器 localStorage 的规范 §12.2 键名（由 pickupDataService.persistCredential 完成）；
+// 1. 凭据只写本浏览器 localStorage 的固定键名（由 pickupDataService.persistCredential 完成）；
 //    歌单/收藏快照缓存写 IndexedDB（按 providerId+userId 命名空间）；本地喜欢与收藏歌单存 localStorage（浏览器本地）；
 // 2. 播放时钟唯一来自当前活跃 deck（getPickupAudioEngine().getCurrentTime()/lyricTime，双 deck 下读 active deck），
 //    由 pickupBridge 读取并同步到 MotionValue 与 activeLineIndex；
@@ -42,13 +42,13 @@ export type QualityId = 'standard' | 'high' | 'lossless';
 export interface QualityLevel { id: QualityId; label: string; kbps: number; format?: string; }
 export type LyricAlign = 'auto' | 'left' | 'center' | 'right';
 
-/** 第五轮 Q8=A 沉浸层可调项：动效强度（auto = 跟随设备默认：窄屏 calm / 桌面 normal） */
+/** 沉浸层可调项：动效强度（auto = 跟随设备默认：窄屏 calm / 桌面 normal） */
 export type ImmersiveAnimation = 'auto' | 'calm' | 'normal' | 'chaotic';
-/** 第五轮 Q8=A 沉浸层可调项：副字幕档位 */
+/** 沉浸层可调项：副字幕档位 */
 export type ImmersiveSubtitleMode = 'translation' | 'translationNext' | 'off';
-/** 第五轮 Q8=A 沉浸层可调项：歌词字重 */
+/** 沉浸层可调项：歌词字重 */
 export type ImmersiveFontWeight = 500 | 600 | 700;
-/** 第五轮 Q8=A 沉浸层可调项：封面柔光浓度（映射 common.opacity，单位 %） */
+/** 沉浸层可调项：封面柔光浓度（映射 common.opacity，单位 %） */
 export type ImmersiveGlow = 35 | 50 | 75;
 
 export const STORAGE_KEYS = {
@@ -65,7 +65,7 @@ export const STORAGE_KEYS = {
     classicTuning: 'pickup_classic_tuning',
     qualityPref: 'pickup_quality_pref',
     lyricOffsetMs: 'pickup_lyric_offset_ms',
-    // 第五轮 Q8=A：沉浸层 6 项新增可调项（本机持久化）
+    // 沉浸层扩展可调项的持久化键（本机 localStorage）
     immersiveFontWeight: 'pickup_immersive_font_weight',
     immersiveAnimation: 'pickup_immersive_animation',
     immersiveSubtitleMode: 'pickup_immersive_subtitle_mode',
@@ -74,8 +74,8 @@ export const STORAGE_KEYS = {
     immersiveHarmony: 'pickup_immersive_harmony',
 } as const;
 
-/** 第四轮 ② 切歌内核参数（可调，对应评估报告第三部分 ② E 参数表） */
-export const CROSSFADE_MS = 300;            // 交叉淡化时长（用户/Bunny 定 250–350ms，取中值）
+/** 切歌过渡内核时间参数（毫秒 / 秒） */
+export const CROSSFADE_MS = 300;            // 交叉淡化时长（300ms）
 export const SWITCH_HINT_DELAY_MS = 1500;   // 预取超过 1.5s 才出现「正在切换」提示，避免每次切歌都闪
 export const PREFETCH_BEFORE_END_SEC = 12;  // 曲末前约 12s 自动预取下一首
 export const PREFETCH_TTL_MS = 30000;       // 预取结果有效期（上游 CDN 直链保守 30s 内有效）
@@ -143,7 +143,7 @@ const readLyricFontStyle = (): 'sans' | 'serif' | 'mono' => {
     return v === 'serif' || v === 'mono' ? v : 'sans';
 };
 
-/* ── 第五轮 Q8=A：沉浸层 6 项可调项的读取（值非法时回落到默认值，不写坏值） ── */
+/* ── 沉浸层可调项的读取（值非法时回落到默认值，不写入坏值） ── */
 const readImmersiveFontWeight = (): ImmersiveFontWeight => {
     const n = Number(safeGet(STORAGE_KEYS.immersiveFontWeight));
     return n === 500 || n === 600 ? n : 700;
@@ -337,16 +337,16 @@ export interface PickUpStoreState {
     currentSongId: number;
     currentQueueIndex: number;
     currentPlaylistName: string;
-    /** 第四轮 ⑨：当前播放来源的结构化目标（歌单/专辑/歌手/搜索/喜欢/榜单/无），供播放页来源链接跳转 */
+    /** 当前播放来源的结构化目标（歌单/专辑/歌手/搜索/喜欢/榜单/无），供播放页来源链接跳转 */
     playSource: PickUpPlaySource;
     currentUid: string;
     isPlaying: boolean;
     isLoadingTrack: boolean;
-    /** 第四轮 ②：待切换意图态。非空 = 正在预取/等待交接目标曲目；此时 currentQueueIndex/currentUid/durationSec/lyricData 全部仍是旧曲。 */
+    /** 待切换意图态。非空 = 正在预取/等待交接目标曲目；此时 currentQueueIndex/currentUid/durationSec/lyricData 全部仍是旧曲。 */
     pendingSwitch: PendingSwitch | null;
-    /** 第四轮 ②：预取超过 SWITCH_HINT_DELAY_MS 才置 true（由 1.5s 定时器驱动），交接完成/失败/取消即置 false。 */
+    /** 预取超过 SWITCH_HINT_DELAY_MS 才置 true（由 1.5s 定时器驱动），交接完成/失败/取消即置 false。 */
     switchingHint: boolean;
-    /** 第四轮 ②：「正在切换 →《下一首》」文案数据（Q2=A 已绑定到 Dock 歌手行 .pk-bb-artist 与播放页来源行 .pk-p-src-note，见 data-pk-switching-hint）。 */
+    /** 「正在切换 →《下一首》」文案数据（显示于 Dock 歌手行 .pk-bb-artist 与播放页来源行 .pk-p-src-note，见 data-pk-switching-hint）。 */
     switchingTargetName: string;
     switchingText: string;
     positionSec: number;
@@ -399,7 +399,7 @@ export interface PickUpStoreState {
     classicLegacyLayout: boolean;
     classicAvoidOverlap: boolean;
 
-    /** 第五轮 Q8=A 沉浸层 6 项可调项 */
+    /** 沉浸层可调项 */
     /** 歌词字重（500 清秀 / 600 适中 / 700 粗体，默认 700） */
     immersiveFontWeight: ImmersiveFontWeight;
     /** 动效强度（auto = 窄屏 calm / 桌面 normal；用户选过则固定） */
@@ -480,12 +480,12 @@ export interface PickUpStoreState {
     resetLyricOffset: () => void;
     openArtist: (name: string, platform?: PlatformId | '', album?: string) => void;
     openAlbumFromSong: (song: PickUpSong) => void;
-    /** 第四轮 ⑨：跳转到当前播放来源（歌单/专辑/歌手/搜索/喜欢/榜单）；先收起播放页再切路由，结果页不被遮挡 */
+    /** 跳转到当前播放来源（歌单/专辑/歌手/搜索/喜欢/榜单）；先收起播放页再切路由，结果页不被遮挡 */
     openPlaySource: (ps: PickUpPlaySource) => void;
     handlePopState: () => void;
     setClassicTuning: (patch: { enableWordRotation?: boolean; wordSpacing?: number; breathingFloatMultiplier?: number; useLegacyLayout?: boolean; avoidOverlap?: boolean }) => void;
     resetClassicTuning: () => void;
-    /** 第五轮 Q8=A：沉浸层 6 项可调项的 setter（全部本机持久化） */
+    /** 沉浸层可调项的 setter（全部本机持久化） */
     setImmersiveFontWeight: (w: ImmersiveFontWeight) => void;
     setImmersiveAnimation: (a: ImmersiveAnimation) => void;
     setImmersiveSubtitleMode: (m: ImmersiveSubtitleMode) => void;
@@ -598,7 +598,7 @@ export const usePickUpStore = create<PickUpStoreState>((set, get) => {
                     }));
                 } else if (state === 'confirmed' && r.credential) {
                     clearQrTimer();
-                    // 令牌只写本浏览器 localStorage（§12.2 键名）
+                    // 令牌只写本浏览器 localStorage（固定键名）
                     pickupDataService.persistCredential(platform, r.credential);
                     if (r.profile) {
                         const prev = pickupDataService.getStoredProfiles();
@@ -638,8 +638,8 @@ export const usePickUpStore = create<PickUpStoreState>((set, get) => {
     });
 
     /* ==========================================================================================
-     * 第四轮 ② 切歌内核：pendingSwitch 意图态 + 双 deck 预取 + 300ms 交叉淡化 + 曲末 12s 预取
-     * 设计要点（对应评估报告第三部分 ②）：
+     * 切歌过渡内核：pendingSwitch 意图态 + 双 deck 预取 + 300ms 交叉淡化 + 曲末 12s 预取
+     * 设计要点：
      *  - 点歌/切歌时只写 pendingSwitch（不动 currentQueueIndex/currentUid/durationSec/lyricData/positionSec），
      *    旧声不断、标题与进度条仍是旧曲；resolve → preloadOnStandby → crossfadeToStandby(300) 完成后一次性 commit；
      *  - 预取超过 SWITCH_HINT_DELAY_MS(1500ms) 才把 switchingHint 置 true，文案数据「正在切换 →《下一首》」；
@@ -670,7 +670,7 @@ export const usePickUpStore = create<PickUpStoreState>((set, get) => {
         nextPrefetchToken++;
     };
 
-    /** 构造「正在切换 →《下一首》」文案数据（仅数据，呈现位置下一轮按用户选择接入）。 */
+    /** 构造「正在切换 →《下一首》」提示文案数据。 */
     const switchingTextFor = (song: PickUpSong | null | undefined): string =>
         song && song.title ? `正在切换 →《${song.title}》` : '';
 
@@ -760,7 +760,7 @@ export const usePickUpStore = create<PickUpStoreState>((set, get) => {
             return;
         }
         // 有活跃音源即可走过渡：曲终（isEnded）时旧声已结束，同样走「预载 → 淡化 → 一次性提交」，
-        // 曲末预取命中时直接对已 canplay 的 standby deck 淡化交接（报告 D：曲间 0 空窗）。
+        // 曲末预取命中时直接对已 canplay 的 standby deck 淡化交接（保持曲间无静音空窗）。
         const canTransition = engine.hasSource() && (!engine.isEnded() || opts.reason === 'auto' || Boolean(opts.prefetchedUrl));
 
         // 无活跃音源（首启/空队列）：不需要过渡，直接走老路径（此时仍一次性提交状态）
@@ -1162,7 +1162,7 @@ const backfillLyricAsync = async (song: PickUpSong, token: number, lyricRef: Pic
     } catch { /* ignore lyric backfill failure */ }
 };
 
-// 第五轮 ④（Q4=A / 踩坑 8）：VIP / 无版权 / 取流失败提示改用「纯前端文案映射」——
+// VIP / 无版权 / 取流失败提示采用「纯前端文案映射」——
 // 后端 playback.mjs 返回的 message 带「不会自动换歌、也不会用翻唱或 Live 版本顶替」
 // 「已尝试免费通道（含会员曲）…」这类解释长句；这里按 result.code / result.vip 归一成
 // 短标题 + 一句话正文并令 detail 为空。后端一行不改、不重建容器、不重启任何服务。
@@ -1470,7 +1470,7 @@ const doResolveAndPlay = async (song: PickUpSong, token: number, startPosSec = 0
         openArtist: (name, platform, album) => {
             const cleanName = String(name || '').trim();
             if (!cleanName) return;
-            // 第四轮 ⑨：跳转前先收起播放页，让结果页（歌手页）不再被播放页浮层遮挡
+            // 跳转前先收起播放页，让结果页（歌手页）不再被播放页浮层遮挡
             get().closePlayer();
             get().navigate({ name: 'artist', nameStr: cleanName, platform: platform || '', album: album || undefined });
         },
@@ -1487,7 +1487,7 @@ const doResolveAndPlay = async (song: PickUpSong, token: number, startPosSec = 0
                 else if (platform === 'netease' && /^\d+$/.test(raw)) albumId = `al-ne:${raw}`;
                 else if (platform === 'qq' && /^[a-zA-Z0-9]+$/.test(raw) && !/^\d+$/.test(raw)) albumId = `al-qq:${raw}`;
             }
-            // 第四轮 ⑨：跳转前先收起播放页
+            // 跳转前先收起播放页
             get().closePlayer();
             if (albumId) {
                 get().navigate({ name: 'playlist', pid: albumId });
@@ -1497,7 +1497,7 @@ const doResolveAndPlay = async (song: PickUpSong, token: number, startPosSec = 0
         },
         openPlaySource: (ps) => {
             if (!ps || ps.kind === 'none') return;
-            // 第四轮 ⑨：跳转来源前先收起播放页（closePlayer 同时清 immersiveOpen / queueOpen 并在全屏时退出全屏）
+            // 跳转来源前先收起播放页（closePlayer 同时清 immersiveOpen / queueOpen 并在全屏时退出全屏）
             get().closePlayer();
             switch (ps.kind) {
                 case 'playlist':
@@ -1820,7 +1820,7 @@ const doResolveAndPlay = async (song: PickUpSong, token: number, startPosSec = 0
             set({ searchLoading: true, searchError: '' });
             try {
                 if (tab === 'song' || tab === 'artist') {
-                    // 歌手搜索：上游契约只有 keyword（无 artist 维度），按报告方案用聚合搜索结果归一聚合出歌手候选（含平台徽章消歧）
+                    // 歌手搜索：上游契约只有 keyword（无 artist 维度），用聚合搜索结果按歌手名归一聚合出歌手候选（含平台徽章消歧）
                     const r = await pickupDataService.searchSongs(word);
                     if (seq !== searchTokenSeq) return;
                     set({ searchResult: { kw: word, tab, songs: r.items, playlists: [], albums: [], platforms: r.platforms }, searchLoading: false });
@@ -1842,7 +1842,7 @@ const doResolveAndPlay = async (song: PickUpSong, token: number, startPosSec = 0
         playSongAt: (song, list, openPage = false, playlistName, source) => {
             if (!song || !song.title) return;
             const s = get();
-            // 第四轮 ②：点歌即预取（旧声不断、状态栏仍显示旧曲），canplay 后 300ms 交叉淡化再一次性提交；
+            // 点歌即预取（旧声不断、状态栏仍显示旧曲），canplay 后 300ms 交叉淡化再一次性提交；
             // 无活跃音源（首启/空队列）时 startSwitch 内部自动走老路径。
             // 特别：若目标就是当前正在播的那首（同 uid）且无 pendingSwitch → 不重复取流，直接从头重播（避免过渡到同一首）。
             if (s.currentUid === song.uid && !s.pendingSwitch && getPickupAudioEngine().hasSource()) {
@@ -1902,7 +1902,7 @@ const doResolveAndPlay = async (song: PickUpSong, token: number, startPosSec = 0
         },
         togglePlay: () => {
             const engine = getPickupAudioEngine();
-            // 第四轮 ②：双 deck 下改为读活跃 deck 的方法，不再依赖单一 engine.el
+            // 双 deck 架构下读取当前活跃 deck 的方法，不再依赖单一 engine.el
             if (!get().currentUid || !engine.hasSource()) {
                 // 尚未播放任何歌：播放当前首页热歌第一首（来源不可定位，保持 none）
                 const hot = get().homeData?.hotSongs || get().homeData?.newSongs || [];
@@ -1925,7 +1925,7 @@ const doResolveAndPlay = async (song: PickUpSong, token: number, startPosSec = 0
         nextSong: () => {
             const s = get();
             if (!s.queue.length) return;
-            // 单曲循环：重播当前曲，不走过渡（报告踩坑预案 8）
+            // 单曲循环：重播当前曲，不走过渡动画
             if (s.loopMode === 'one') {
                 const engine = getPickupAudioEngine();
                 if (engine.hasSource()) {
@@ -1978,7 +1978,7 @@ const doResolveAndPlay = async (song: PickUpSong, token: number, startPosSec = 0
             set({ quality: label });
             try { safeSet(STORAGE_KEYS.qualityPref, id); } catch { /* ignore */ }
             get().pushToast(`已切换音质：${label}`);
-            // 同曲换音质：报告列为可选优化，本轮保持老路径（直接换源，不走过渡），不影响 ② 验收
+            // 同曲换音质：直接切换音源重新加载，不触发交叉淡化过渡
             clearPending();
             getPickupAudioEngine().cancelStandby();
             const token = ++playTokenSeq;
@@ -2036,7 +2036,7 @@ const doResolveAndPlay = async (song: PickUpSong, token: number, startPosSec = 0
                 classicAvoidOverlap: d.avoidOverlap,
             });
         },
-        /* ── 第五轮 Q8=A：沉浸层 6 项可调项 ── */
+        /* ── 沉浸层可调项 setter 实现 ── */
         setImmersiveFontWeight: (w) => {
             const v: ImmersiveFontWeight = w === 500 || w === 600 ? w : 700;
             safeSet(STORAGE_KEYS.immersiveFontWeight, String(v));
@@ -2161,7 +2161,7 @@ const doResolveAndPlay = async (song: PickUpSong, token: number, startPosSec = 0
                         positionSec: pos,
                         durationSec: dur > 0 ? dur : s.durationSec,
                     }));
-                    // 第四轮 ②：曲末前约 12s 自动预取下一首（后台 resolve + preload 到 standby deck，不触碰当前曲目状态）
+                    // 曲末前约 12s 自动预取下一首（后台 resolve + preload 到 standby deck，不触碰当前曲目状态）
                     const st = get();
                     if (!st.pendingSwitch && st.durationSec > 0 && st.durationSec - pos <= PREFETCH_BEFORE_END_SEC && st.durationSec - pos > 0.2) {
                         maybePrefetchNext();
@@ -2202,7 +2202,7 @@ export const selectCurrentSong = (s: PickUpStoreState): PickUpSong => {
         const byUid = s.queue.find((x) => x.uid === s.currentUid);
         if (byUid) return byUid;
     }
-    // 第四轮 ②：换歌单点歌预取期间，旧曲已不在新队列里 → 用 pendingSwitch.keepSong 保持标题/封面/歌手仍是旧曲
+    // 切换歌单点歌预取期间，旧曲已不在新队列里 → 用 pendingSwitch.keepSong 保持标题/封面/歌手仍是旧曲
     if (s.pendingSwitch?.keepSong) return s.pendingSwitch.keepSong;
     return defaultEmptySong();
 };

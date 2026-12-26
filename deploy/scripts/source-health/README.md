@@ -1,11 +1,11 @@
-# Folia 未登录音源健康巡检（服务器本地运行 · 7A）
+# Folia 未登录音源健康巡检（服务器本地运行）
 
 本目录脚本部署在服务器的 `/opt/folia/scripts/source-health/` 下，由**服务器 root crontab** 调度（服务器时区 `Asia/Shanghai`，CST +0800，即北京时间）。
 
 ## 1. 定时任务（crontab -l）
 
 ```
-# BEGIN Folia source-health (managed, 7A)
+# BEGIN Folia source-health (managed)
 # 服务器时区 Asia/Shanghai (CST +0800)，即北京时间 05:30；绝不 exec 进生产容器
 30 5 * * * /usr/bin/flock -n /tmp/folia-source-health-cron.lock bash /opt/folia/scripts/source-health/run-inspection.sh light >/dev/null 2>&1
 30 5 * * 1 /usr/bin/flock -n /tmp/folia-source-health-cron.lock bash /opt/folia/scripts/source-health/run-inspection.sh full >/dev/null 2>&1
@@ -48,7 +48,7 @@ ls -1t /opt/folia/scripts/source-health/runs/*.md | head -5
 
 - `probe-host.py`：宿主机只读探针（Python 3.6 兼容，输出 `###JSON###`）。
 - `run-inspection.sh`：轻量/全量调度、汇总 JSON+MD、告警判定、日志与结果保留策略。
-- `probe-lx-scripts.mjs`：洛雪逐脚本隔离测试（由 `run-lx-probe.sh` 内嵌到一次性容器执行；同时统计 order 启用脚本与镜像内全部脚本，便于前后对比）。
+- `probe-lx-scripts.mjs`：洛雪逐脚本隔离测试（由 `run-lx-probe.sh` 内嵌到一次性容器执行；同时统计 order 启用脚本与镜像内全部脚本，便于对比）。
 - `run-lx-probe.sh`：一次性容器启动器（`docker run --rm --memory 384m`）。
-- `probe-kugou-lane.sh`：酷狗公开取流风控核查（宿主机 `curl` + `python3`，复用收尾轮已加固版本）。
+- `probe-kugou-lane.sh`：酷狗公开取流风控核查（宿主机 `curl` + `python3`，宿主机执行的安全加固版本）。
 - `install-source-health.sh`：幂等安装目录权限与 crontab 标记块（不影响宝塔与 acme.sh 原有条目）。

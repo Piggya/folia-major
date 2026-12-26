@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # 只读：验证「酷狗公开取流」这条通道是否被上游风控（20028 验证）
-# 安全改写（2026-12-25 收尾）：改为在宿主机用 curl + python3 执行，绝不 docker exec node 进 64MiB sidecar（PK-P40）
+# 在宿主机用 curl + python3 执行只读 HTTP 检查，不 exec 进入 64MiB sidecar 容器进程
 set +e
 UA="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/130.0.0.0 Safari/537.36"
 KW_ENC=$(python3 -c "import urllib.parse;print(urllib.parse.quote('夜空中最亮的星 逃跑计划'))")

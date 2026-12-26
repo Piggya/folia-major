@@ -1,5 +1,5 @@
 // src/components/pickup/FloatingDock.tsx
-// PickUp Floating Dock 悬浮液态玻璃播放胶囊（规范附 B）：
+// PickUp Floating Dock 悬浮液态玻璃播放胶囊：
 // - 不贴底（左右与底部 14px）、26px 大圆角、blur(26px) saturate(160%)、1px 白折射描边与强内高光；
 // - 点击胶囊整体（封面/歌名/歌手/空白区）打开普通播放页；所有按钮/进度/音量控件隔离不冒泡；
 // - 心形紧随歌名右侧固定 12px（.pk-bb-meta { flex: 0 1 auto }）；
@@ -26,7 +26,7 @@ export const FloatingDock: React.FC = () => {
     const playerOpen = usePickUpStore(s => s.playerOpen);
     const queueOpen = usePickUpStore(s => s.queueOpen);
     const route = usePickUpStore(s => s.route);
-    // 第四轮 ② Q2=A：「正在切换 →《下一首》」轻提示绑定到 Dock 歌手行（.pk-bb-artist 临时替换文字，主标题 .pk-bb-title 不动）
+    // 「正在切换 →《下一首》」轻提示显示在 Dock 歌手行（.pk-bb-artist 临时替换文字，主标题 .pk-bb-title 不动）
     const switchingHint = usePickUpStore(s => s.switchingHint);
     const switchingText = usePickUpStore(s => s.switchingText);
     const switchingTargetName = usePickUpStore(s => s.switchingTargetName);
@@ -48,7 +48,7 @@ export const FloatingDock: React.FC = () => {
 
     const ratio = durationSec > 0 ? Math.min(1, Math.max(0, positionSec / durationSec)) : 0;
     const viaText = playVia && playVia !== 'account' ? ' · 聚合通道' : '';
-    // 第五轮 ④：去掉「已切换来源：」前缀，只留「· 聚合通道」（音频源统一标注口径不变）
+    // 跨源播放时来源标注统一为「· 聚合通道」，不附加「已切换来源：」前缀
     const switchNote = song.playSrc && song.playSrc !== song.originSrc ? ` · 聚合通道` : viaText;
     const hasQualityChoice = qualityLevels.length > 1;
     const [qMenuOpen, setQMenuOpen] = useState(false);

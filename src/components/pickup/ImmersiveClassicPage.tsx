@@ -6,13 +6,13 @@
 // - 可调项（对齐 / 字号 / 字体 / classic 流光参数 / 副字幕）对齐 Folia 原 classic 设置面板：全部透传给官方
 //   VisualizerRenderer 的 props（classicTuning / lyricsFontScale / theme / subtitle*），不自己重排歌词。
 //
-// 第五轮 Q8=A（工作包 2）：
+// 性能与可调项说明：
 // - 性能地基：<VisualizerRenderer> 子树抽成 React.memo 子组件 <ClassicVisualizerLayer>；theme / classicTuning /
 //   background / subtitle* 全部 useMemo 固定引用，外层组件导出也包 React.memo；
 //   positionSec 订阅下沉到 <ImmersiveProgressBar> 小组件，进度推进（5Hz）与面板开关 / idle 切换不再触发 canvas 子树重渲染。
 // - 6 项可调项：字重 / 动效强度 / 副字幕 / 封面柔光浓度 / 背景动画开关（backgroundStaticMode）/ 和声字幕开关，全部本机持久化。
 // - 调节面板加一行 28px 小页签「歌词 ｜ 副字幕 ｜ 背景」收纳，宽仍 300px、右侧选项 11px、左侧标签 12px、字号四档不动。
-// 第五轮 Q9=A：鼠标静止 3.5s 后沉浸层按钮彻底隐身（opacity 0 + visibility 延迟 var(--dur-out) + pointer-events none），
+// 鼠标静止 3.5s 后沉浸层按钮隐藏（opacity 0 + visibility 延迟 var(--dur-out) + pointer-events none），
 //   悬停控件 / 拖进度条 / 调节面板开着时不隐藏，鼠标移出窗口立即隐藏，触控 tap / 移动鼠标 / 按键 / focusin 唤回。
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -39,7 +39,7 @@ const IMMERSIVE_THEME: Theme = {
     animationIntensity: 'normal',
 };
 
-/** Q9=A：鼠标/触控静止多久后沉浸层控件彻底隐身（毫秒）。 */
+/** 鼠标/触控静止多久后隐藏沉浸层控件（毫秒）。 */
 const IDLE_HIDE_MS = 3500;
 
 const buildCoverDataUri = (ci: number, title: string): string => {
@@ -65,14 +65,14 @@ const ALIGN_OPTIONS: Array<{ id: 'auto' | 'left' | 'center' | 'right'; label: st
     { id: 'center', label: '中' },
     { id: 'right', label: '右' },
 ];
-// Q2=A：歌词字号档位保持第三轮拍板四档 0.85 / 1.0 / 1.15 / 1.3，任何调项改动都不触碰
+// 歌词字号固定四档 0.85 / 1.0 / 1.15 / 1.3，其它调项改动不触碰
 const FONT_SCALE_STOPS: Array<{ value: number; label: string }> = [
     { value: 0.85, label: '小' },
     { value: 1.0, label: '标准' },
     { value: 1.15, label: '大' },
     { value: 1.3, label: '特大' },
 ];
-// 第五轮 Q8=A 新增 6 项可调项的档位（标签文字精简，保证右侧胶囊在 300px 窄面板里单行放下不折行）
+// 扩展可调项的档位定义（标签精简，保证右侧胶囊在 300px 窄面板里单行放下不折行）
 const FONT_WEIGHT_OPTIONS: Array<{ value: ImmersiveFontWeight; label: string }> = [
     { value: 500, label: '细' },
     { value: 600, label: '中' },
@@ -115,7 +115,7 @@ const useMediaQuery = (query: string): boolean => {
     return matches;
 };
 
-/* ── 第五轮 Q8=A：沉浸层 canvas 子树（React.memo + 固定引用 props，不订阅 positionSec） ── */
+/* ── 沉浸层 canvas 子树（React.memo + 固定引用 props，不订阅 positionSec） ── */
 interface ClassicLayerProps {
     currentTime: MotionValue<number>;
     duration: number;
@@ -145,7 +145,7 @@ interface ClassicLayerProps {
 
 const ClassicVisualizerLayer = React.memo(function ClassicVisualizerLayer(props: ClassicLayerProps) {
     // 渲染计数标记（写入 .pk-im-canvas 的 data-pk-canvas-renders，纯属性、零布局开销）：
-    // 供本地与线上回归直接断言「进度条 5Hz 更新时 memo 子树确实跳过渲染」。
+    // 供自动化测试直接断言「进度条 5Hz 更新时 memo 子树确实跳过渲染」。
     const renderCountRef = React.useRef(0);
     renderCountRef.current += 1;
     useEffect(() => {
@@ -193,7 +193,7 @@ const ClassicVisualizerLayer = React.memo(function ClassicVisualizerLayer(props:
     );
 });
 
-/* ── 第五轮 Q8=A：进度条小组件自己订阅 positionSec，外层不再每 200ms 重渲染 ── */
+/* ── 进度条小组件自行订阅 positionSec，外层不随进度更新重渲染 ── */
 const ImmersiveProgressBar = React.memo(function ImmersiveProgressBar({ durationSec, onSeek }: { durationSec: number; onSeek: (sec: number) => void }) {
     const positionSec = usePickUpStore(s => s.positionSec);
     const ratio = durationSec > 0 ? Math.min(1, Math.max(0, positionSec / durationSec)) : 0;
@@ -235,7 +235,7 @@ const ImmersiveClassicPageInner: React.FC<Props> = ({ lines, activeLineIndex }) 
     const classicBreathing = usePickUpStore(s => s.classicBreathing);
     const classicLegacyLayout = usePickUpStore(s => s.classicLegacyLayout);
     const classicAvoidOverlap = usePickUpStore(s => s.classicAvoidOverlap);
-    // 第五轮 Q8=A 新增 6 项
+    // 扩展可调项订阅
     const immersiveFontWeight = usePickUpStore(s => s.immersiveFontWeight);
     const immersiveAnimation = usePickUpStore(s => s.immersiveAnimation);
     const immersiveSubtitleMode = usePickUpStore(s => s.immersiveSubtitleMode);
@@ -317,7 +317,7 @@ const ImmersiveClassicPageInner: React.FC<Props> = ({ lines, activeLineIndex }) 
         else if (document.documentElement.requestFullscreen) void document.documentElement.requestFullscreen().catch(() => {});
     }, []);
 
-    // 第五轮 Q9=A：静止 3.5s 彻底隐身；悬停控件 / 拖进度条不隐藏；移出窗口或切后台立即隐藏；面板开着不隐藏；
+    // 静止 3.5s 后隐藏控件；悬停控件 / 拖进度条时不隐藏；移出窗口或切后台立即隐藏；面板开着不隐藏；
     // 触控 tap、鼠标移动（60ms 节流）、任意按键、focusin、窗口重获焦点均可唤回。
     useEffect(() => {
         if (!open) { setIdle(false); setIdleHard(false); return; }
@@ -447,7 +447,7 @@ const ImmersiveClassicPageInner: React.FC<Props> = ({ lines, activeLineIndex }) 
     }, [panelOpen]);
 
     // 主题：字体风格/字重/动效强度透传给 Folia 官方 VisualizerRenderer（classic 通过 resolveThemeFontStack / resolveThemeFontWeight 读取）
-    // 动效强度：用户选过则固定；未选过时窄屏默认 calm（竖屏整齐易读）、桌面保持 normal（已验收观感零变化）；
+    // 动效强度：用户选过则固定；未选过时窄屏默认 calm（竖屏整齐易读）、桌面保持 normal（默认观感保持不变）；
     // prefers-reduced-motion 下统一降级为 calm。
     const resolvedAnimation = useMemo<'calm' | 'normal' | 'chaotic'>(() => {
         if (prefersReducedMotion) return 'calm';
@@ -472,7 +472,7 @@ const ImmersiveClassicPageInner: React.FC<Props> = ({ lines, activeLineIndex }) 
     }), [classicWordRotation, classicBreathing, classicLegacyLayout, classicWordSpacing, classicAvoidOverlap, lyricAlign]);
 
     // 背景：common 柔光封面；common.opacity 是盖在封面柔光上的 theme.backgroundColor 罩层不透明度（越小封面色越透）。
-    // 对应拍板标签：清透 35%（罩层 0.35，封面色最透）/ 适中 50%（默认 0.50，修掉 0.75 深紫罩盖死封面色）/ 经典 75%（原 0.75 观感）。
+    // 三档对应：清透 35%（罩层 0.35，封面色最透）/ 适中 50%（默认 0.50）/ 经典 75%（罩层 0.75，偏经典深色观感）。
     const background = useMemo<VisualizerBackgroundConfig>(() => ({
         mode: 'common',
         common: {
@@ -483,7 +483,7 @@ const ImmersiveClassicPageInner: React.FC<Props> = ({ lines, activeLineIndex }) 
         },
     }), [immersiveGlow]);
 
-    // 副字幕：按踩坑预案第 12 条，底部共享字幕读 hideTranslationSubtitle / showSubtitleTranslation / subtitleOverlayLayout，
+    // 副字幕：底部共享字幕读取 hideTranslationSubtitle / showSubtitleTranslation / subtitleOverlayLayout，
     // 不读 subtitleContentMode（subtitleContentMode 只同步传给和声字幕的译文行，保持口径一致）。
     const subtitleProps = useMemo(() => {
         const off = immersiveSubtitleMode === 'off';
@@ -861,5 +861,5 @@ const ImmersiveClassicPageInner: React.FC<Props> = ({ lines, activeLineIndex }) 
     );
 };
 
-/* 第五轮 Q8=A：外层 React.memo —— PickUpShell 每 200ms（positionSec）重渲染不再波及沉浸层子树 */
+/* 外层 React.memo：PickUpShell 每 200ms（positionSec）重渲染不再波及沉浸层子树 */
 export const ImmersiveClassicPage = React.memo(ImmersiveClassicPageInner);

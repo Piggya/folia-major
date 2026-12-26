@@ -18,7 +18,7 @@
     <rect width="512" height="512" fill="url(#pk-h2)"/>
     <rect width="512" height="512" fill="url(#pk-h3)"/>
     <circle cx="300" cy="248" r="92" fill="url(#pk-dotglow)"/>
-    <!-- 弧线托举圆点（豆包方案 1「掌心拾音」几何重绘） -->
+    <!-- 弧线托举圆点图形 -->
     <path d="M84 252 C150 236 196 300 262 330 C330 360 396 330 432 190" fill="none" stroke="url(#pk-glyph)" stroke-width="62" stroke-linecap="round" stroke-linejoin="round"/>
     <circle cx="300" cy="248" r="44" fill="url(#pk-glyph)"/>
   </g>

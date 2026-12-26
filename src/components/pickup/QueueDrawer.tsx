@@ -1,5 +1,5 @@
 // src/components/pickup/QueueDrawer.tsx
-// PickUp 悬浮玻璃列表抽屉（规范 §7.5 / D12）。第四轮 ⑦：可见文案统一为「列表」（组件名/类名/data 属性/快捷键不变）。
+// PickUp 悬浮玻璃播放列表抽屉。界面可见文案统一为「列表」（组件名、类名、data 属性与快捷键保持一致）。
 
 import React from 'react';
 import { usePickUpStore } from './pickupStore';
@@ -63,7 +63,7 @@ export const QueueDrawer: React.FC = () => {
                     ))}
                 </div>
                 <div className="pk-qd-foot">
-                    {/* 第五轮 ④：删掉「列表仅保存在当前浏览器会话」（解释存储机制的说明句），底栏只留「清空列表」并右对齐 */}
+                    {/* 底栏仅保留右对齐的「清空列表」按钮，不展示存储机制说明句 */}
                     <button type="button" style={{ color: 'var(--text-1)', fontWeight: 600, marginLeft: 'auto' }} onClick={clearQueue}>清空列表</button>
                 </div>
             </aside>

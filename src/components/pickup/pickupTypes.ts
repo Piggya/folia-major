@@ -16,7 +16,7 @@ export type PickUpRoute =
 export type SearchTab = 'song' | 'playlist' | 'album' | 'artist';
 
 /**
- * 第四轮 ⑨：播放来源结构化信息（决定播放页左上「正在播放 · 来自 xxx」的 xxx 点击后去哪）。
+ * 播放来源结构化信息（决定播放页左上「正在播放 · 来自 xxx」的 xxx 点击后去哪）。
  * currentPlaylistName 仍只负责展示文案；playSource 只描述跳转目标。
  * kind='none' 表示无对应页面（首页新歌/热歌、默认「静听此刻」等），渲染为不可点的 <b>。
  */

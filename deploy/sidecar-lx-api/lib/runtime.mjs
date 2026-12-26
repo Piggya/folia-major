@@ -20,7 +20,7 @@ const SUPPORT_QUALITYS = {
   mg: ['128k', '320k', 'flac', 'flac24bit'],
   local: [],
 };
-// 官方 preload 对非 local 源只放行 musicUrl；脚本歌词能力实测全部不可用（见扫描报告），这里不暴露 lyric/pic。
+// 官方 preload 对非 local 源只放行 musicUrl；在线脚本歌词能力不稳定，这里不暴露 lyric/pic。
 const SUPPORT_ACTIONS = { kw: ['musicUrl'], kg: ['musicUrl'], tx: ['musicUrl'], wy: ['musicUrl'], mg: ['musicUrl'], local: ['musicUrl', 'lyric', 'pic'] };
 
 const toBuffer = (x) => {
@@ -103,7 +103,7 @@ export class ScriptInstance {
       const wrapped = (...args) => {
         self.timers.delete(handle);
         if (self.status === 'disposed') return;
-        // 4A：沙箱定时器回调里的同步异常只记入脚本实例，绝不抛成宿主 uncaughtException 打崩主进程
+        // 沙箱定时器回调里的同步异常只记入脚本实例，不抛成宿主 uncaughtException 导致主进程退出
         try {
           fn(...args);
         } catch (error) {
@@ -176,7 +176,7 @@ export class ScriptInstance {
             return resolve();
           }
           if (eventName === EVENT_NAMES.updateAlert) {
-            // 4A（2026-12-25，PK-P41）：第三方脚本（如 fish_music）常在每次取流/checkUpdate 重复发 updateAlert
+            // 部分第三方脚本（如 fish_music）会在每次取流或 checkUpdate 时重复触发 updateAlert
             // 且不 catch 返回的 Promise；重复调用改为幂等 resolve（告警本身服务端无需展示），避免 unhandledRejection。
             if (self.isShowedUpdateAlert) return resolve();
             self.isShowedUpdateAlert = true;

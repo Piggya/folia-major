@@ -235,7 +235,7 @@ export const sameTrackVersion = (a, b, toleranceMs = 2000) => {
     const ad = toInt(a.durationMs);
     const bd = toInt(b.durationMs);
     if (ad > 0 && bd > 0) return Math.abs(ad - bd) <= toleranceMs;
-    // 2026-12-25（2A）：双方时长须均有效才合并；修复原 aa/ba 未定义 ReferenceError，且不允许缺时长模糊合并
+    // 双方时长均有效才允许合并，不允许缺时长的模糊合并
     return false;
 };
 
@@ -259,7 +259,7 @@ const stripParenContent = (title) => {
 export const baseTitleOf = (title) => normTitle(stripParenContent(title));
 
 /**
- * 严格聚合/LX 候选匹配（2A）：
+ * 严格聚合/LX 候选匹配规则：
  * 1) 基础歌名一致（署名括号已剥除，改编/音效括号保留）；versionTagsOf 完全一致；
  * 2) 双方都有歌手列表且存在精确一致歌手成员（忽略大小写/空格，拒绝「周杰伦.」模糊子串）；
  * 3) 双方 durationMs 均 >0 且差值 ≤ toleranceMs（默认 3500ms；durationMs<=0 一律不放行）。

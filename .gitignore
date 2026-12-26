@@ -113,3 +113,9 @@ public/nebbia-strokes.json
 .coven/
 # ignore workbuddy
 .workbuddy/
+# Internal acceptance, feedback & deployment logs (kept only in local memory / archive, never committed to public fork)
+deploy/pickup-[a]cceptance/
+**/pickup-[a]cceptance/
+folia-sources-deploy-[l]og*
+**/ROUND*_FEEDBACK*
+**/ROUND*_ACCEPTANCE*

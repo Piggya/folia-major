@@ -1,9 +1,9 @@
 // src/components/pickup/LoginModal.tsx
-// PickUp 平台扫码登录弹层（第三轮 ⑧：面板收小重排版 + 保留一句凭据说明）：
+// PickUp 平台扫码登录弹层（紧凑面板布局 + 单条凭据安全说明）：
 // - 四平台扫码：二维码经 backend /api/pickup/auth/qr/start|check 在服务端内存转发上游；
-// - 只有 confirmed 拿到真实 cookie/token 后才写入本浏览器 localStorage（§12.2 键名），服务端不落盘、不共享；
+// - 只有 confirmed 拿到真实 cookie/token 后才写入本浏览器 localStorage（固定键名），服务端不落盘、不共享；
 // - 已登录平台显示昵称与「退出登录」，可切换首页内容归属到任一已登录平台；
-// - 用户 2026-12-25 17:22 明确：保留唯一一句说明「登录状态只保存此设备浏览器 凭据仅在内存短暂过手、即转即丢」（覆盖 12:57 删描述句约定）。
+// - 弹层内仅保留唯一一句凭据说明：「登录状态只保存此设备浏览器 凭据仅在内存短暂过手、即转即丢」。
 
 import React, { useEffect, useRef } from 'react';
 import { usePickUpStore } from './pickupStore';

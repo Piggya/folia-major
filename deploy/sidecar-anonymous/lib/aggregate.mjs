@@ -227,7 +227,7 @@ export class Aggregate {
       const url = httpsUrl(entry?.url);
       if (url) {
         const trial = entry?.freeTrialInfo;
-        // 3A（2026-12-25）：freeTrialInfo 非空（或上游显式标记试听）时不能当作成功短路返回——
+        // freeTrialInfo 非空（或上游显式标记试听）时不作为完整曲成功短路返回——
         // 先记下来作为兜底也失败时的预览退路，继续走 qijieya 尝试 320k 完整曲。
         if (trial && typeof trial === 'object') {
           previewResult = { url, quality: quality === 'high' ? 'high' : 'standard', preview: true, via: 'gksm-preview' };

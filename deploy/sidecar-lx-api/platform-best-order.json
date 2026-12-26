@@ -364,5 +364,5 @@
   ]
  },
  "updatedAt": "2026-12-25T21:50:00+08:00",
- "disabledFromOrderNote": "4B+6A: a711e152c4f2(fish_music), 328e06c473df, 0caf26e8d20b, f5d589c4ebe5, 84e9cb5ce483, f7a661f01af7, b20e5d4edaa6 removed from race order only; .js files and scripts-manifest.json kept intact."
+ "disabledFromOrderNote": "Unavailable or unstable upstream scripts (a711e152c4f2/fish_music, 328e06c473df, 0caf26e8d20b, f5d589c4ebe5, 84e9cb5ce483, f7a661f01af7, b20e5d4edaa6) are excluded from race order only; .js files and scripts-manifest.json are kept intact."
 }

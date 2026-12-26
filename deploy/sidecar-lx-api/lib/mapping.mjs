@@ -20,7 +20,7 @@ const clean = (text) =>
 
 const splitArtists = (text) => clean(text).split(/[\/、,&，;；]/).map((s) => s.trim()).filter(Boolean);
 
-// 2A（2026-12-25）：补齐 hip-hop/beat/变速/倍速/升降调/消音/剪辑/串烧/铃声/原版以外的改编后缀等版本标识
+// 版本词表涵盖 hip-hop/beat/变速/倍速/升降调/消音/剪辑/串烧/铃声等改编后缀标识
 const VERSION_WORDS = /(live|现场|演唱会|伴奏|remix|dj|翻唱|cover|纯音乐|钢琴|吉他|治愈|童声|3d|环绕|全景|音效|片段|试听|demo|instrumental|karaoke|ktv|变速|倍速|加速|减速|慢放|降调|升调|变调|消音|串烧|剪辑|铃声|hip-?hop|嘻哈|说唱|beat|卡点|歌词版|纯享版|完整版)/i;
 
 /** 标题相似度：0 完全相同（或仅含署名类括号）；>1 含不同版本词；-1 不匹配 */
@@ -67,7 +67,7 @@ function pickBest(candidates, { title, artist, durationMs }) {
       });
       if (!okArtist) continue;
     }
-    // 时长硬门槛（2A）：目标时长已知时，候选时长与目标相差 > max(4.5s, 目标时长*3%) 一律直接淘汰，
+    // 时长硬门槛：目标时长已知时，候选时长与目标相差 > max(4.5s, 目标时长*3%) 一律直接淘汰，
     // 杜绝把 116s 短版或 209s 3D 环绕版当成 215s 原唱（原逻辑 diff>30s 只加 2 分，照样会选中替身）。
     const itemDur = Number(item.durationMs) || 0;
     if (targetDur > 0 && itemDur > 0) {

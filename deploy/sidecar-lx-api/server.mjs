@@ -25,7 +25,7 @@ import { LxRacer, verifyAudioUrl } from './lib/racer.mjs';
 import { fetchWithTimeout as fetchText } from './lib/core.mjs';
 import { installProcessGuards } from './lib/process-guard.mjs';
 
-// 4A：先装进程级兜底，再初始化脚本沙箱与定时器（日志由 process-guard 脱敏限频，绝不因第三方脚本未捕获异常退出）
+// 先安装进程级异常兜底，再初始化脚本沙箱与定时器（日志由 process-guard 脱敏限频，绝不因第三方脚本未捕获异常退出）
 const processGuards = installProcessGuards({ logger: console });
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));

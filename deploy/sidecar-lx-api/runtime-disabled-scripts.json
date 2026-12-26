@@ -1,13 +1,13 @@
 {
   "version": 1,
-  "note": "2026-12-25 6A/4B：以下脚本仅移出 platform-best-order.json 竞速位，scripts/*.js 与 scripts-manifest.json 原样保留，可随时恢复。",
+  "note": "以下脚本仅移出 platform-best-order.json 竞速位，scripts/*.js 与 scripts-manifest.json 原样保留，可随时恢复。",
   "disabledFromOrder": [
-    { "id": "a711e152c4f2", "name": "fish_music", "reason": "4B：checkUpdate 重复发 updateAlert 导致未捕获 Promise 拒绝三次打崩 lx-api 主进程；50% 疑似片段" },
-    { "id": "328e06c473df", "name": "墨澜聚合音源 2.3.4", "reason": "6A：0% 可用（0/4 同口径基线），上游 yy.zddyr.top DNS 解析失败" },
-    { "id": "0caf26e8d20b", "name": "墨澜聚合音源 2.4.0", "reason": "6A：半残脚本，kg 链路 50% 失败 + 8s 超时" },
-    { "id": "f5d589c4ebe5", "name": "轻量音源", "reason": "6A：半残脚本，kw 链路 HTTP 403 / 短提示音，50% 可用" },
-    { "id": "84e9cb5ce483", "name": "拾光音源", "reason": "6A：半残脚本，kw 链路超时/无效响应" },
-    { "id": "f7a661f01af7", "name": "聚合API接口 (CF)", "reason": "6A：半残脚本；2026-12-25 21:42 基线探针实测其未捕获 fetch failed 直接致 node 进程 exit 1" },
-    { "id": "b20e5d4edaa6", "name": "独家音源 v9", "reason": "6A：半残脚本，kw 链路 get music url failed，可用率 75%" }
+    { "id": "a711e152c4f2", "name": "fish_music", "reason": "checkUpdate 重复触发 updateAlert 引发未捕获 Promise 拒绝，存在进程稳定性风险；部分结果疑似短片段" },
+    { "id": "328e06c473df", "name": "墨澜聚合音源 2.3.4", "reason": "实测不可用，上游 yy.zddyr.top DNS 解析失败" },
+    { "id": "0caf26e8d20b", "name": "墨澜聚合音源 2.4.0", "reason": "部分可用，kg 链路失败率偏高且存在 8s 超时" },
+    { "id": "f5d589c4ebe5", "name": "轻量音源", "reason": "部分可用，kw 链路返回 HTTP 403 或短提示音" },
+    { "id": "84e9cb5ce483", "name": "拾光音源", "reason": "kw 链路超时或返回无效响应" },
+    { "id": "f7a661f01af7", "name": "聚合API接口 (CF)", "reason": "存在未捕获的 fetch failed 异常，可能直接导致 Node 进程退出" },
+    { "id": "b20e5d4edaa6", "name": "独家音源 v9", "reason": "kw 链路偶发 get music url failed，可用率不稳定" }
   ]
 }

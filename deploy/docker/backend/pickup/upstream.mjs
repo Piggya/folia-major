@@ -413,7 +413,7 @@ export const kugou = {
             preview: false,
             errcode,
             dfid: r.dfid,
-            // 2026-12-25（1A，PK-P39）：酷狗 20028/验证拦截是上游对本机出口 IP 的风控（upstream-blocked），
+            // 酷狗 20028/验证拦截属于上游对本机出口 IP 的风控（upstream-blocked），
             // 不是用户未登录，绝不能映射为 auth-required 诱导扫码。
             reason: isVerifyErr(r.body, errcode) ? 'upstream-blocked' : 'subscription',
         };

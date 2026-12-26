@@ -29,8 +29,8 @@
 }
 
 /* [Folia 自部署改动 / 拾音 PickUp] 原先这里有两个 @font-face 指向外部 CDN（cdn.jsdmirror.cn）拉取
-   Folia Noto Serif SC（400/500，各约 1.5 MB）。按设计规范 §3「全部本机系统字体，不加载在线字体」与
-   §1.1「纯本机、零外部 CDN」要求，移除外部字体引用；serif 主题字体栈会自动回退到系统衬线字体
+   Folia Noto Serif SC（400/500，各约 1.5 MB）。按「全部使用本机系统字体、不加载在线字体」与
+   「纯本机、零外部 CDN」要求，移除外部字体引用；serif 主题字体栈会自动回退到系统衬线字体
    （Noto Serif CJK SC / Source Han Serif SC / Songti SC / STSong / SimSun 等）。 */
 
 /* Custom Global Styles */

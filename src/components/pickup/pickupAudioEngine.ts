@@ -1,6 +1,6 @@
 // src/components/pickup/pickupAudioEngine.ts
-// PickUp 新壳专用真实音频引擎（第四轮 ② 切歌内核：双 deck + 双 GainNode 交叉淡化）：
-// - 两个隐藏 <audio>：data-pickup-audio 标记跟着「活跃 deck」走——活跃 deck 恒为 "main"（旧验收脚本/兼容调用读它），
+// PickUp 新壳音频引擎（双 deck + 双 GainNode 交叉淡化切歌）：
+// - 两个隐藏 <audio>：data-pickup-audio 标记跟着「活跃 deck」走——活跃 deck 恒为 "main"（兼容外部读取活跃音频元素），
 //   standby deck 为 "deck-b"（交换 activeDeck 时同步改写属性，见 syncDeckAttributes）；两个 deck 都只加载同源 /api/pickup/stream?ticket=...；
 // - 不触碰 Folia 的 audioSrc / currentSong / playQueue，彻底避免 Folia usePlaybackAudioBridge 与 handleNextTrack 抢播；
 // - 唯一真实时钟 = 当前活跃 deck 的 currentTime：通过专属 MotionValue（pickupLyricTime / pickupPlayTime）供 classic 逐词扫光读取；
@@ -86,7 +86,7 @@ class PickupAudioEngine {
             a: { id: 'a', el: a, sourceNode: null, gainNode: null, sourceBound: false, expectPlay: false },
             b: { id: 'b', el: b, sourceNode: null, gainNode: null, sourceBound: false, expectPlay: false },
         };
-        // 关键：data-pickup-audio 标记跟着「活跃 deck」走——活跃 deck 恒为 "main"（旧验收脚本/兼容调用读它），
+        // 关键：data-pickup-audio 标记跟着「活跃 deck」走——活跃 deck 恒为 "main"（兼容外部读取活跃音频元素），
         // standby deck 为 "deck-b"。交换 activeDeck 时同步改写属性（见 syncDeckAttributes）。
         this.syncDeckAttributes();
         this.bindDomEvents('a');
@@ -331,7 +331,7 @@ class PickupAudioEngine {
         this.handlers.onTimeUpdate?.(target, dur);
     }
 
-    /* ---------------- 第四轮 ②：双 deck 预载 / 交叉淡化 ---------------- */
+    /* ---------------- 双 deck 预载与交叉淡化 ---------------- */
 
     /** 当前 standby deck 已写入的 src（未预载/已取消返回空串）。 */
     peekStandbySrc(): string {

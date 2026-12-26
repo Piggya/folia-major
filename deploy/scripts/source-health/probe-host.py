@@ -7,10 +7,10 @@
   - 所有 HTTP 检查均从宿主机发往 127.0.0.1:18080（gateway）或公网上游，不携带任何 Cookie / Token / 会话头；
   - 不修改任何配置、不重启容器、不写业务目录；只在 stdout 输出一行 `###JSON###{...}`。
 
-修正 PK-P43 / PK-P44：
+测试与判定口径：
   - 5 首固定测试集改用官方核实真 ID 与真实曲长（不再用写错的 185809/27999315/30228080/18420278）；
   - resolve 传真实 durationMs（绝不传 durationMs:0 绕过试听拦截），并保留曲目真实 restricted 属性；
-  - 完整曲判定：剔除 preview 后，按 Content-Range 总字节 ÷ 真实曲长折算码率 >= 80 kbps（PK-P44），不再只看 HTTP 200；
+  - 完整曲判定：剔除 preview 后，按 Content-Range 总字节 ÷ 真实曲长折算码率 >= 80 kbps，不只看 HTTP 200；
   - 额外检查「搜索首行同名行」：模拟真实用户点击第一个歌名完全相等的搜索结果，识别 116s 短版/替身与误报 auth-required。
 
 模式：--light（默认，快速） / --full（额外跑匿名三家上游与洛雪各平台链路抽样）
@@ -130,7 +130,7 @@ def probe_stream(url, expected_dur_ms=0, timeout=25):
     kbps = None
     if total and expected_dur_ms and expected_dur_ms > 0:
         kbps = round(total * 8.0 / (expected_dur_ms / 1000.0) / 1000.0, 1)
-    # PK-P44：完整曲体量 = 可播 + 非试听 + 折算码率 >= 80 kbps（且总字节 >= 500KB，防极小文件）
+    # 完整曲体量判据 = 可播 + 非试听 + 折算码率 >= 80 kbps（且总字节 >= 500KB，防极小文件）
     full_track = bool(playable and kbps is not None and kbps >= 80 and (total or 0) >= 500000)
     return {
         'http': info.get('status'), 'ct': ct, 'cr': cr, 'totalBytes': total,
