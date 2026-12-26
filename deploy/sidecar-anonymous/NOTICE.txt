@@ -1,0 +1,14 @@
+Folia 公共聚合 / 匿名兜底 sidecar —— 修改版说明
+许可证：与 Folia 站点一致，按 AGPL-3.0 提供（见 https://music.xyspace.asia/source/）。
+2026-12-24 修改说明：
+1. 公共聚合上游由 music-api.gdstudio.xyz（已不可用）改为网易云 API Enhanced 公共镜像 https://neteaseapi.gksm.store：
+   - lib/aggregate.mjs：适配 /cloudsearch、/song/url/v1（支持逗号分隔批量探测受限曲）、/lyric；
+     带 freeTrialInfo 的条目返回 preview=true；VIP/付费曲（code 404 无 url 且 qijieya 兜底也无地址）如实报 restricted。
+   - 备选兜底：api.qijieya.cn/meting/（仅按同一网易云 id 取流/歌词；搜索不使用它，避免混入其他平台或冒充）。
+   - lib/core.mjs：fetchWithTimeout 支持 redirect 参数，redirect:'manual' 时 3xx 交回调用方读取 Location。
+   - server.mjs：aggregate 行只走聚合链路（VIP 如实报 subscription-required，不换家冒充）；
+     sourceLabel / attribution / stats 指向 neteaseapi.gksm.store；支持 FALLBACK_AGG_FALLBACK_BASE。
+   - web.mjs：manifest.version=1.0.1，来源标签/说明指向 neteaseapi.gksm.store，透传 preview/clipStartMs/previewNotice。
+   - Dockerfile / compose.sources.yaml：FALLBACK_AGG_BASE 默认 https://neteaseapi.gksm.store；
+     健康检查改用 busybox wget（避免 64MiB 限额下 fork node -e 被 OOM kill 导致 unhealthy）。
+2. 内部匿名三家（酷狗移动端 / 酷我 / 咪咕）保留在 sidecar 内部，不在界面单独暴露。

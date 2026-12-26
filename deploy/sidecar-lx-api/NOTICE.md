@@ -10,10 +10,12 @@
 | `web.mjs` | Folia 外部网页音源模块（协议 v1），只向界面注册一个音源 `lx`（显示名「免费通道」） |
 | `lib/runtime.mjs` | 洛雪运行时模拟层：每个第三方脚本一个独立 `vm` context，仅暴露 `lx` 契约所需对象 |
 | `lib/guard.mjs` | 出站请求防护：只允许 http/https 的 80/443 端口，DNS 解析后拒绝回环/私网/链路本地/云元数据/CGNAT 地址，重定向逐跳复检，响应体上限 6 MiB |
-| `lib/racer.mjs` | 按 `platform-best-order.json` 对同一 `(平台, 歌曲)` 并发竞速取流，返回的 URL 必须经 Range 校验（HTTP 200/206、非 HTML/JSON、音频魔数、体积合理）才算可播 |
+| `lib/racer.mjs` | 按 `platform-best-order.json` 对同一 `(平台, 歌曲)` 并发竞速取流（含本家 ID 直取与竞速时间预算），返回的 URL 必须经 Range 校验（HTTP 200/206、非 HTML/JSON、音频魔数、体积合理）才算可播 |
+| `lib/process-guard.mjs` | 进程级异常兜底护栏：捕获沙箱脚本未处理的 Promise rejection / 异常并做脱敏与限频日志，避免单个脚本异常导致服务进程退出 |
+| `runtime-disabled-scripts.json` | 临时移出 `platform-best-order.json` 竞速位的脚本名单及原因（脚本文件与 `scripts-manifest.json` 原样保留） |
 | `lib/mapping.mjs` | 把「歌名 + 歌手」映射到各平台本家 ID（酷我 / 酷狗 / 咪咕 / 网易云公开搜索；QQ 匿名搜索常被上游 2001 拒绝，失败如实跳过） |
 | `lib/core.mjs` | 带超时取数、限速闸门、熔断器、TTL 缓存、标题/歌手归一化 |
-| `platform-best-order.json` | 按平台的最优脚本顺序（来自 2026-12-24 对 31 个去重候选脚本的实测筛选：`platformBestOrder`） |
+| `platform-best-order.json` | 按平台的候选脚本顺序（`platformBestOrder` 字段记录各平台参与竞速的脚本顺序与实测耗时） |
 | `scripts-manifest.json` | 接入的 23 个第三方脚本清单（原文件名、sha256、版本、作者、实测可播平台、来源说明）——**仅清单，不分发脚本本体** |
 
 ## 第三方 LX 脚本的合规与安全处理
@@ -27,7 +29,7 @@
 
 ## 修改记录（相对上一版本）
 
-- 2026-12-24：新增 `lx-api` 侧车（本目录全部文件），接入 Folia `FOLIA_EXTRA_SOURCES` 的 `lx=http://lx-api:3000`，与公共聚合（`neteaseapi.gksm.store`）通道并列。
+- 新增 `lx-api` 侧车（本目录全部文件），接入 Folia `FOLIA_EXTRA_SOURCES` 的 `lx=http://lx-api:3000`，与公共聚合（`neteaseapi.gksm.store`）通道并列；补充进程护栏 `lib/process-guard.mjs`、停用名单 `runtime-disabled-scripts.json`、本家 ID 直取与时长门槛匹配。
 
 ## 许可证
 
