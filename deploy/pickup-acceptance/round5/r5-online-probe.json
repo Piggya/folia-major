@@ -1,0 +1,114 @@
+{
+  "startedAt": "2026-12-26T09:24:43.477Z",
+  "base": "https://music.xyspace.asia",
+  "checks": {
+    "loginModalDismissed": false,
+    "searchRows": 40,
+    "audio": {
+      "samples": 6,
+      "advanced": true,
+      "firstT": 0,
+      "lastT": 4.909743,
+      "readyState": 4,
+      "paused": false,
+      "deck": "main",
+      "err": null,
+      "audioCount": 4,
+      "src": "https://music.xyspace.asia/api/pickup/stream?ticket=o0sx2ca4YaVy25hbWBFMy0kSkYjee2Dd7enNqqf5MLemu8xYDSXyIRoYwACRS6do0E9I",
+      "apiCalls": [
+        {
+          "url": "/api/pickup/playback/resolve",
+          "status": 200
+        },
+        {
+          "url": "/api/pickup/playback/qualities",
+          "status": 200
+        }
+      ]
+    },
+    "immersive": {
+      "tabs": [],
+      "setRows": [],
+      "segButtons": []
+    },
+    "immersiveIdle": {
+      "before": "1",
+      "afterIdle": "1",
+      "afterWake": "1",
+      "hidden": false,
+      "woke": true
+    },
+    "dockDark": {
+      "bg": "rgba(30, 32, 42, 0.46)",
+      "backdrop": "blur(34px) saturate(1.8)",
+      "sheenBg": "linear-gradient(125deg, rgba(255, 255, 255, 0.06) 0%, rgba(255, 255, 255, 0.016) 36%, rgba(255, 255, 255, 0) 62%, rgba(255, 255, 255, 0.03) 100%)",
+      "sheenOpacity": "1"
+    },
+    "dock_dark": {
+      "bg": "rgba(30, 32, 42, 0.46)",
+      "backdrop": "blur(34px) saturate(1.8)",
+      "sheenOpacity": "1",
+      "sheenBg": "linear-gradient(125deg, rgba(255, 255, 255, 0.06) 0%, rgba(255, 255, 255, 0.016) 36%, rgba(255, 255, 255, 0) 62%, rgba(255, 255, 255, 0.03) "
+    },
+    "dock_light": {
+      "bg": "rgba(255, 255, 255, 0.48)",
+      "backdrop": "blur(34px) saturate(1.8)",
+      "sheenOpacity": "1",
+      "sheenBg": "linear-gradient(125deg, rgba(255, 255, 255, 0.26) 0%, rgba(255, 255, 255, 0.075) 36%, rgba(255, 255, 255, 0) 62%, rgba(255, 255, 255, 0.12) "
+    },
+    "mobile": {
+      "scrollW": 390,
+      "innerW": 390,
+      "noHScroll": true,
+      "searchBox": {
+        "x": 16,
+        "y": 56,
+        "width": 358,
+        "height": 46
+      },
+      "topbar": {
+        "x": 0,
+        "y": 0,
+        "width": 390,
+        "height": 113
+      },
+      "dock": {
+        "x": 12,
+        "y": 708,
+        "width": 366,
+        "height": 68
+      },
+      "searchH": 46,
+      "searchW": 358,
+      "dockH": 68,
+      "brandVisible": true
+    },
+    "mobilePlayer": {
+      "vp": {
+        "top": 380,
+        "bottom": 752,
+        "h": 372,
+        "w": 354
+      },
+      "col": {
+        "top": 380,
+        "bottom": 776,
+        "h": 396,
+        "w": 354
+      },
+      "cover": {
+        "top": 112,
+        "bottom": 374,
+        "h": 261,
+        "w": 354
+      },
+      "bodyScrollH": 672,
+      "vh": 844,
+      "lyricsOverlapCover": false
+    }
+  },
+  "errors": [
+    "offset: locator.waitFor: Timeout 15000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('.pk-offset-trigger').first() to be visible\u001b[22m\n\u001b[2m    31 × locator resolved to hidden <button type=\"button\" title=\"歌词时间偏移\" aria-haspopup=\"menu\" aria-expanded=\"false\" class=\"pk-offset-trigger \" data-pk-offset-trigger=\"true\">…</button>\u001b[22m\n"
+  ],
+  "finishedAt": "2026-12-26T09:25:57.877Z"
+}

@@ -1,0 +1,78 @@
+{
+  "checks": {
+    "playerOverlayOpen": true,
+    "offset": {
+      "trigger": {
+        "text": "歌词偏移",
+        "fontSize": "11px",
+        "opacity": "0.62",
+        "bg": "rgba(0, 0, 0, 0)",
+        "border": "0px none"
+      },
+      "menuVisible": true,
+      "items": [
+        "+0.1",
+        "−0.1",
+        "归零"
+      ],
+      "menuAbove": true,
+      "afterPlus": "歌词偏移+0.1s",
+      "afterZero": "歌词偏移"
+    },
+    "immersivePanel": {
+      "tabs": [
+        "歌词",
+        "副字幕",
+        "背景"
+      ],
+      "rowCount": 8,
+      "rows": [
+        "对齐方式 自动 左 中 右",
+        "字号 100% 小 标准 大 特大",
+        "字体 黑体 宋体 等宽",
+        "字重 细 中 粗",
+        "动效强度 平静 标准 灵动",
+        "排版模式 自适应 旧版",
+        "逐字旋转",
+        "歌词微调 0.0s −0.1s +0.1s 归零"
+      ],
+      "segButtons": [
+        "自动",
+        "左",
+        "中",
+        "右",
+        "小",
+        "标准",
+        "大",
+        "特大",
+        "黑体",
+        "宋体",
+        "等宽",
+        "细"
+      ]
+    },
+    "immersiveIdle": {
+      "idle": {
+        "cls": "pk-im-page active pk-idle ",
+        "idleAttr": "1",
+        "op": {
+          ".pk-im-top-left": "0",
+          ".pk-im-top-right": "0",
+          ".pk-im-bar": "0",
+          ".pk-im-btns": "0"
+        }
+      },
+      "woke": {
+        "cls": "pk-im-page active  ",
+        "idleAttr": "0",
+        "op": {
+          ".pk-im-top-left": "1",
+          ".pk-im-top-right": "1",
+          ".pk-im-bar": "1",
+          ".pk-im-btns": "1"
+        }
+      }
+    }
+  },
+  "errors": []
+}
