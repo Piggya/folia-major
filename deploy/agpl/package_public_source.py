@@ -268,8 +268,8 @@ def main (argv :list [str ]|None =None )->int :
     sums_lines =[]
     for fn in ARTIFACT_NAMES :
         sums_lines .append (f'{sha256_file (out /fn )}  {fn }\n')
-    (out /'SHA256SUMS.txt').write_text (''.join (sums_lines ),encoding ='utf-8')
-    (out /'SOURCE_COMMIT').write_text (source_commit_bytes .decode ('utf-8'),encoding ='utf-8')
+    (out / "SHA256SUMS.txt").write_bytes("".join(sums_lines).encode("utf-8"))
+    (out / "SOURCE_COMMIT").write_bytes(source_commit_bytes)
     print ('SHA256SUMS.txt written with',len (sums_lines ),'entries')
     shutil .rmtree (work )
     print ('ALL_PACKAGES_BUILT_OK',head )
