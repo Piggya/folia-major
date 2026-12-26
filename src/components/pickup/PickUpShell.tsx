@@ -219,7 +219,7 @@ export const PickUpShell: React.FC = () => {
     const sideLists = ownPlaylists.slice(0, 12);
     const sideEmptyText = platform
         ? (libraryData ? '还没有自己的歌单' : '正在同步你的歌单…')
-        : (sideLists.length ? '' : '登录后在这里显示你的歌单');
+        : (sideLists.length ? '' : '登录后同步歌单');
 
     return (
         <div className="pk-root pk-stage" data-theme={theme} id="pickupStage" data-testid="pickup-shell" data-pk-platform={platform || 'guest'}>
@@ -328,7 +328,7 @@ export const PickUpShell: React.FC = () => {
                 className="pk-agpl-line"
                 id="agplSourceLink"
                 href="/source/"
-                title="获取基于 Folia（AGPL-3.0）二次开发的修改版源码（AGPL §13）"
+                title="获取修改版源码（AGPL-3.0）"
                 data-testid="pickup-agpl-link"
             >
                 基于 Folia（AGPL-3.0）二次开发

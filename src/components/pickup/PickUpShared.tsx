@@ -341,20 +341,17 @@ export const FeedbackLayer: React.FC = () => {
                 <div className="pk-vip-toast" role="status" data-testid="pickup-vip-toast">
                     <div className="pk-vip-toast-ic"><Ic id="star" size={19} /></div>
                     <div style={{ flex: 1 }}>
-                        <div className="pk-vip-toast-title">{vipNotice.title || 'VIP 会员曲 · 当前暂无完整播放权益'}</div>
-                        <div className="pk-vip-toast-desc">
-                            《{vipNotice.song.title}》— {vipNotice.song.artist}：{vipNotice.message}
-                        </div>
-                        {vipNotice.detail && (
-                            <div className="pk-vip-toast-desc" style={{ marginTop: 2, opacity: 0.85, fontSize: 11 }}>{vipNotice.detail}</div>
-                        )}
+                        {/* 第五轮 ④（Q4=A）：标题与正文改短（前端按 code/vip 映射的短文案），
+                            不再渲染后端返回的解释长句与 detail 副行；data-testid / data-pk-action 全部保留。 */}
+                        <div className="pk-vip-toast-title">{vipNotice.title || '暂时无法播放'}</div>
+                        <div className="pk-vip-toast-desc">{vipNotice.message}</div>
                         <div className="pk-vip-toast-btns">
                             <button
                                 type="button"
                                 className="pk-vip-btn-login"
                                 onClick={() => { const p = vipNotice.platform; dismissVipNotice(); openLogin(p); }}
                             >
-                                登录 {PLATFORMS[vipNotice.platform]?.name || '音乐平台'}听完整版
+                                登录{PLATFORMS[vipNotice.platform]?.name || '音乐平台'}
                             </button>
                             <button type="button" className="pk-vip-btn-plain" onClick={dismissVipNotice} data-pk-action="dismiss-vip">知道了</button>
                         </div>

@@ -33,7 +33,7 @@ export const QueueDrawer: React.FC = () => {
                 <div className="pk-qd-head">
                     <div className="pk-qd-title">列表 <span className="pk-num" style={{ fontSize: 12, color: 'var(--text-3)', fontWeight: 400 }}>{queue.length}</span></div>
                     <div style={{ display: 'flex', gap: 6 }}>
-                        <button type="button" className="pk-icon-btn" onClick={() => { shuffleQueue(); if (queue.length > 1) pushToast('已按随机顺序打乱当前列表'); }} title="随机打乱列表" aria-label="随机打乱列表">
+                        <button type="button" className="pk-icon-btn" onClick={() => { shuffleQueue(); if (queue.length > 1) pushToast('已随机打乱'); }} title="随机打乱列表" aria-label="随机打乱列表">
                             <Ic id="shuffle" size={16} />
                         </button>
                         <button type="button" className="pk-icon-btn" onClick={() => setQueueOpen(false)} aria-label="关闭列表">
@@ -63,8 +63,8 @@ export const QueueDrawer: React.FC = () => {
                     ))}
                 </div>
                 <div className="pk-qd-foot">
-                    <span>列表仅保存在当前浏览器会话</span>
-                    <button type="button" style={{ color: 'var(--text-1)', fontWeight: 600 }} onClick={clearQueue}>清空列表</button>
+                    {/* 第五轮 ④：删掉「列表仅保存在当前浏览器会话」（解释存储机制的说明句），底栏只留「清空列表」并右对齐 */}
+                    <button type="button" style={{ color: 'var(--text-1)', fontWeight: 600, marginLeft: 'auto' }} onClick={clearQueue}>清空列表</button>
                 </div>
             </aside>
         </>

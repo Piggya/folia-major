@@ -48,7 +48,8 @@ export const FloatingDock: React.FC = () => {
 
     const ratio = durationSec > 0 ? Math.min(1, Math.max(0, positionSec / durationSec)) : 0;
     const viaText = playVia && playVia !== 'account' ? ' · 聚合通道' : '';
-    const switchNote = song.playSrc && song.playSrc !== song.originSrc ? ` · 已切换来源：聚合通道` : viaText;
+    // 第五轮 ④：去掉「已切换来源：」前缀，只留「· 聚合通道」（音频源统一标注口径不变）
+    const switchNote = song.playSrc && song.playSrc !== song.originSrc ? ` · 聚合通道` : viaText;
     const hasQualityChoice = qualityLevels.length > 1;
     const [qMenuOpen, setQMenuOpen] = useState(false);
     const [qFocus, setQFocus] = useState(0);
@@ -105,7 +106,6 @@ export const FloatingDock: React.FC = () => {
                 className="pk-bottombar"
                 id="pickupBottomBar"
                 aria-label="播放控制条"
-                title="点击播放条空白或歌曲信息打开播放页"
                 onClick={handleBarClick}
                 data-pk-dock="floating"
             >
@@ -113,7 +113,7 @@ export const FloatingDock: React.FC = () => {
                     <div className="pk-bb-cover-btn"><CoverArt ci={song.cover} label={song.title} srcUrl={song.coverUrl} /></div>
                     <div className="pk-bb-meta">
                         <div className="pk-bb-title">
-                            <span className="pk-ellipsis">{song.title}</span>
+                            <span className="pk-ellipsis" title={song.title}>{song.title}</span>
                             <TagBadge tag={song.tag} />
                         </div>
                         <div
@@ -172,7 +172,7 @@ export const FloatingDock: React.FC = () => {
                                 type="button"
                                 className={`pk-chip-btn pk-quality-chip ${qMenuOpen ? 'active' : ''}`}
                                 onClick={(e) => { e.stopPropagation(); setQMenuOpen(v => !v); }}
-                                title="音质（该曲实际可用档位）"
+                                title="音质"
                                 aria-haspopup="listbox"
                                 aria-expanded={qMenuOpen}
                                 data-pk-action="dock-quality-menu"

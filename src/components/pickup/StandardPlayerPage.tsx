@@ -5,7 +5,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useMotionValueEvent } from 'framer-motion';
 import { usePickUpStore, selectCurrentSong } from './pickupStore';
-import { COVER_PALETTES, PLATFORMS, fmtTime } from './pickupMockData';
+import { COVER_PALETTES, fmtTime } from './pickupMockData';
 import { HeartButton, TagBadge } from './PickUpShared';
 import { Ic } from './PickUpIcons';
 import { getPickupAudioEngine } from './pickupAudioEngine';
@@ -33,7 +33,6 @@ export const StandardPlayerPage: React.FC<Props> = ({ lines, activeLineIndex }) 
     const quality = usePickUpStore(s => s.quality);
     const qualityLevels = usePickUpStore(s => s.qualityLevels);
     const playVia = usePickUpStore(s => s.playVia);
-    const playKbps = usePickUpStore(s => s.playKbps);
     const lyricStatus = usePickUpStore(s => s.lyricStatus);
     const isLoadingTrack = usePickUpStore(s => s.isLoadingTrack);
     const queue = usePickUpStore(s => s.queue);
@@ -306,8 +305,9 @@ export const StandardPlayerPage: React.FC<Props> = ({ lines, activeLineIndex }) 
                     <button type="button" className="pk-icon-btn pk-bordered" onClick={closePlayer} title="收起播放页（Esc）" aria-label="收起播放页">
                         <Ic id="chev-d" />
                     </button>
-                    {/* 第四轮 ⑨：「正在播放 · 来自 xxx」的 xxx 在来源可定位时改为可点链接（点击先 closePlayer 再进对应页面） */}
-                    <span className="pk-ellipsis">正在播放 · 来自 {playSource.kind !== 'none' ? (
+                    {/* 第四轮 ⑨：「正在播放 · 来自 xxx」的 xxx 在来源可定位时改为可点链接（点击先 closePlayer 再进对应页面）
+                        第五轮 ④：去掉「正在播放 · 」前缀，只留「来自 xxx」。 */}
+                    <span className="pk-ellipsis">来自 {playSource.kind !== 'none' ? (
                         <button
                             type="button"
                             className="pk-p-link pk-p-source-link pk-ellipsis"
@@ -362,7 +362,7 @@ export const StandardPlayerPage: React.FC<Props> = ({ lines, activeLineIndex }) 
                                     <button
                                         type="button"
                                         className="pk-p-link"
-                                        title={`查看歌手「${a}」（${PLATFORMS[song.originSrc]?.short || ''}）的歌`}
+                                        title={`查看歌手：${a}`}
                                         data-pk-open-artist={a}
                                         data-pk-artist-platform={song.originSrc}
                                         onClick={() => openArtist(a, song.originSrc)}
@@ -378,7 +378,7 @@ export const StandardPlayerPage: React.FC<Props> = ({ lines, activeLineIndex }) 
                                 <button
                                     type="button"
                                     className="pk-p-link"
-                                    title={`查看专辑「${song.album}」`}
+                                    title={`查看专辑：${song.album}`}
                                     data-pk-open-album={song.album}
                                     data-pk-album-id={song.albumId || ''}
                                     onClick={() => openAlbumFromSong(song)}
@@ -401,8 +401,10 @@ export const StandardPlayerPage: React.FC<Props> = ({ lines, activeLineIndex }) 
                             {showSwitchHint ? (
                                 <span key={switchingText} className="pk-switching-text" data-pk-switching-text-node="player">{switchingText}</span>
                             ) : isLoadingTrack
-                                ? '正在解析音源与歌词…'
-                                : `来源：${viaLabel(playVia || 'free')}${playVia && playVia !== 'account' ? '' : ` · ${PLATFORMS[song.playSrc || song.originSrc]?.name || ''}`}${playKbps > 0 ? ` · ${Math.round(playKbps)}kbps` : ''}`}
+                                ? '正在加载…'
+                                /* 第五轮 ④：来源胶囊简化为「聚合通道」/「账号取流」，去掉「来源：」前缀与码率后缀；
+                                   data-pk-play-via 与 data-pk-switching-* 属性全部保留。 */
+                                : viaLabel(playVia || 'free')}
                         </div>
                     )}
                     <div className="pk-p-action-row">
@@ -413,10 +415,10 @@ export const StandardPlayerPage: React.FC<Props> = ({ lines, activeLineIndex }) 
                                     ref={qualityBtnRef}
                                     type="button"
                                     className={`pk-pill-btn pk-quality-btn ${qualityMenuOpen ? 'open' : ''}`}
-                                    onClick={() => setQualityMenuOpen(v => !v)}
+                                    onClick={() => { setQualityMenuOpen(v => !v); setOffsetMenuOpen(false); }}
                                     aria-haspopup="listbox"
                                     aria-expanded={qualityMenuOpen}
-                                    title="音质（该曲实际可用档位）"
+                                    title="音质"
                                     data-pk-action="open-quality-menu"
                                     data-pk-quality-current={quality}
                                 >
@@ -451,42 +453,29 @@ export const StandardPlayerPage: React.FC<Props> = ({ lines, activeLineIndex }) 
                             </div>
                         )}
                     </div>
-                    {/* 第四轮 ⑥：歌词偏移改为小按钮 + 向上弹出三档菜单（+0.1 / −0.1 / 归零，无解释文字）。
-                        [data-pk-offset-value] 节点常驻（空串时由 CSS :empty{display:none} 隐藏）；偏移非 0 时按钮后显示 +0.3s 之类小字。 */}
-                    <div className="pk-offset-wrap" data-pk-lyric-offset-control="player">
-                        <button
-                            ref={offsetTriggerRef}
-                            type="button"
-                            className="pk-pill-btn pk-offset-trigger"
-                            onClick={() => setOffsetMenuOpen(v => !v)}
-                            aria-haspopup="menu"
-                            aria-expanded={offsetMenuOpen}
-                            data-pk-offset-trigger="true"
-                        >
-                            歌词偏移<span className="pk-num pk-offset-trigger-val" data-pk-offset-value="true">{lyricOffsetMs !== 0 ? formatOffsetSec(lyricOffsetMs) : ''}</span>
-                        </button>
-                        {offsetMenuOpen && (
-                            <div className="pk-offset-menu" role="menu" aria-label="歌词偏移" data-pk-offset-menu="true" ref={offsetMenuRef}>
-                                <button type="button" role="menuitem" className="pk-offset-opt" onClick={() => adjustLyricOffset(100)} data-pk-offset-action="plus">+0.1</button>
-                                <button type="button" role="menuitem" className="pk-offset-opt" onClick={() => adjustLyricOffset(-100)} data-pk-offset-action="minus">−0.1</button>
-                                <button type="button" role="menuitem" className="pk-offset-opt pk-offset-opt-reset" onClick={resetLyricOffset} data-pk-offset-action="reset">归零</button>
-                            </div>
-                        )}
-                    </div>
-                    <div className="pk-p-hint">点击歌词跳转 · 滚轮上下滑动浏览后可一键回到当前行</div>
+                    {/* 第五轮 ⑥：删掉「点击歌词跳转 · 滚轮上下滑动浏览后可一键回到当前行」提示 DOM。
+                        滚轮浏览 / 触摸滑动 / 「回到当前行 ↓」/ 点击歌词跳转等功能代码一行未动。 */}
+                    {/* 第五轮 ⑦ Q6=A：歌词偏移入口已挪到右侧歌词区右下角（.pk-p-lyrics-col 内、
+                        .pk-p-lyrics-viewport 外部的同级容器），不再占封面列独占行。 */}
                 </div>
 
-                <div
-                    ref={viewportRef}
-                    className="pk-p-lyrics-viewport"
-                    onTouchStart={handleTouchStart}
-                    onTouchMove={handleTouchMove}
-                    data-pk-lyrics-viewport="true"
-                >
+                <div className="pk-p-lyrics-col">
+                    <div
+                        ref={viewportRef}
+                        className="pk-p-lyrics-viewport"
+                        onTouchStart={handleTouchStart}
+                        onTouchMove={handleTouchMove}
+                        data-pk-lyrics-viewport="true"
+                    >
                     <div ref={trackRef} className="pk-p-lyrics-track" data-pk-lyric-status={lyricStatus}>
                         {!lines.length && (
                             <div style={{ padding: '40px 12px', textAlign: 'center', color: 'var(--lyric-mid)', fontSize: 15, lineHeight: 1.9 }}>
-                                {lyricStatus === 'loading' || isLoadingTrack ? '正在加载歌词…' : (lyricStatus === 'empty' || lyricStatus === 'error') ? (song.uid.startsWith('empty:') ? '点击歌单或搜索结果中的歌曲开始播放' : '这首歌暂无歌词，静听音乐本身') : '点击任意歌曲，开启此刻好音乐'}
+                                {/* 第五轮 ④：歌词空态文案改短（去掉「静听音乐本身」「开启此刻好音乐」这类文艺腔） */}
+                                {lyricStatus === 'loading' || isLoadingTrack
+                                    ? '正在加载歌词…'
+                                    : (lyricStatus === 'empty' || lyricStatus === 'error')
+                                        ? (song.uid.startsWith('empty:') ? '点击歌曲开始播放' : '暂无歌词')
+                                        : '点击歌曲开始播放'}
                             </div>
                         )}
                         {lines.map((l, i) => {
@@ -536,6 +525,32 @@ export const StandardPlayerPage: React.FC<Props> = ({ lines, activeLineIndex }) 
                         })}
                     </div>
                     <button type="button" className={`pk-back-current ${showBackCurrent ? 'show' : ''}`} onClick={resumeFollow}>回到当前行 ↓</button>
+                    </div>
+                    {/* 第五轮 ⑦ Q6=A：歌词偏移小按钮放在歌词区右下角、viewport 外部的同级容器里。
+                        弱化样式见第五轮 ⑤ Q5=A（无底透明小字，常态 opacity .62，非 0 时 .95 并显示数值）。
+                        菜单仍向上弹、三档（+0.1 / −0.1 / 归零）、点选后保持打开、Esc 只关菜单；
+                        右对齐用专用 .pk-align-right keyframe（见 CSS 踩坑 4 说明）。 */}
+                    <div className="pk-offset-wrap pk-offset-wrap-lyrics" data-pk-lyric-offset-control="player">
+                        <button
+                            ref={offsetTriggerRef}
+                            type="button"
+                            className={`pk-offset-trigger ${lyricOffsetMs !== 0 ? 'has-val' : ''}`}
+                            onClick={() => { setOffsetMenuOpen(v => !v); setQualityMenuOpen(false); }}
+                            aria-haspopup="menu"
+                            aria-expanded={offsetMenuOpen}
+                            title="歌词时间偏移"
+                            data-pk-offset-trigger="true"
+                        >
+                            歌词偏移<span className="pk-num pk-offset-trigger-val" data-pk-offset-value="true">{lyricOffsetMs !== 0 ? formatOffsetSec(lyricOffsetMs) : ''}</span>
+                        </button>
+                        {offsetMenuOpen && (
+                            <div className="pk-offset-menu pk-align-right" role="menu" aria-label="歌词偏移" data-pk-offset-menu="true" ref={offsetMenuRef}>
+                                <button type="button" role="menuitem" className="pk-offset-opt" onClick={() => adjustLyricOffset(100)} data-pk-offset-action="plus">+0.1</button>
+                                <button type="button" role="menuitem" className="pk-offset-opt" onClick={() => adjustLyricOffset(-100)} data-pk-offset-action="minus">−0.1</button>
+                                <button type="button" role="menuitem" className="pk-offset-opt pk-offset-opt-reset" onClick={resetLyricOffset} data-pk-offset-action="reset">归零</button>
+                            </div>
+                        )}
+                    </div>
                 </div>
             </div>
 

@@ -802,7 +802,7 @@ export const usePickUpStore = create<PickUpStoreState>((set, get) => {
                 if (token !== playTokenSeq) return;
                 clearPending();
                 // 预取/取流失败：旧曲继续播（不 stopAndClear），只提示
-                get().pushToast('这首歌暂时取不到音源，继续播放当前歌曲');
+                get().pushToast('暂无可用音源');
                 if (get().pendingSwitch === null) {
                     // 无旧曲可继续（极端：旧 deck 其实已不可播）才退回提示卡
                     const cur = get();
@@ -812,9 +812,7 @@ export const usePickUpStore = create<PickUpStoreState>((set, get) => {
                             vipNotice: {
                                 song,
                                 platform: song.originSrc,
-                                title: '取流请求异常',
-                                message: err instanceof Error ? err.message : '网络请求失败，请稍后重试',
-                                detail: '不会静默换歌或拿其他版本顶替。',
+                                ...vipNoticeCopy(song.title, { code: 'network-error' }),
                             },
                         });
                     }
@@ -831,7 +829,7 @@ export const usePickUpStore = create<PickUpStoreState>((set, get) => {
                 clearPending();
                 const hadOld = getPickupAudioEngine().hasSource();
                 if (hadOld) {
-                    get().pushToast(result?.vip === true ? '这首歌需要会员权益，继续播放当前歌曲' : '这首歌暂无可播音源，继续播放当前歌曲');
+                    get().pushToast(result?.vip === true ? '需会员，未换歌' : '暂无可用音源');
                 } else {
                     syncFoliaPlayerState(false);
                 }
@@ -850,9 +848,7 @@ export const usePickUpStore = create<PickUpStoreState>((set, get) => {
                     vipNotice: {
                         song,
                         platform: song.originSrc,
-                        title: result?.vip === true ? 'VIP 会员曲 · 当前暂无完整播放权益' : '暂无完整免费音源 · 不换歌',
-                        message: result?.message || '这首歌暂未开放完整播放权益。',
-                        detail: result?.detail || '不会自动换成翻唱或其他版本。',
+                        ...vipNoticeCopy(song.title, result),
                     },
                 });
                 return;
@@ -872,7 +868,7 @@ export const usePickUpStore = create<PickUpStoreState>((set, get) => {
         if (!pre.ok) {
             clearPending();
             engine.cancelStandbyIfSrc(url);
-            get().pushToast('这首歌暂时取不到音源，继续播放当前歌曲');
+            get().pushToast('暂无可用音源');
             return;
         }
         // 歌词解析放在淡化前：淡化一结束即可一次性提交（含 lyricData），避免「交接后 lyricStatus 还停在旧曲」
@@ -918,7 +914,7 @@ export const usePickUpStore = create<PickUpStoreState>((set, get) => {
         }
         if (!ok) {
             clearPending();
-            get().pushToast('这首歌暂时取不到音源，继续播放当前歌曲');
+            get().pushToast('暂无可用音源');
             return;
         }
         await commitSwitch(song, targetIndex, playlistName, source, token, qualityId, result || null, preParsedLyric);
@@ -987,7 +983,7 @@ export const usePickUpStore = create<PickUpStoreState>((set, get) => {
         });
         syncFoliaPlayerState(true);
         if (result?.switched && updatedSong.playSrc) {
-            get().pushToast(`已切换来源：${PLATFORMS[updatedSong.playSrc]?.name || updatedSong.playSrc}（歌词已跟随）`);
+            get().pushToast(`已切换至${PLATFORMS[updatedSong.playSrc]?.name || updatedSong.playSrc}`);
         }
         // 歌词跟随实际播放源：随流歌词缺失时异步补齐（backfillLyricAsync 以 token 校验，连点不串曲）
         if (!lyricData) {
@@ -1103,6 +1099,31 @@ const backfillLyricAsync = async (song: PickUpSong, token: number, lyricRef: Pic
     } catch { /* ignore lyric backfill failure */ }
 };
 
+// 第五轮 ④（Q4=A / 踩坑 8）：VIP / 无版权 / 取流失败提示改用「纯前端文案映射」——
+// 后端 playback.mjs 返回的 message 带「不会自动换歌、也不会用翻唱或 Live 版本顶替」
+// 「已尝试免费通道（含会员曲）…」这类解释长句；这里按 result.code / result.vip 归一成
+// 短标题 + 一句话正文并令 detail 为空。后端一行不改、不重建容器、不重启任何服务。
+const vipNoticeCopy = (
+    songTitle: string,
+    result: { code?: string; vip?: boolean } | null | undefined,
+): { title: string; message: string; detail: string } => {
+    const code = result?.code || '';
+    const t = songTitle || '这首歌';
+    if (code === 'subscription-required' || result?.vip === true) {
+        return { title: '需要会员', message: `《${t}》暂无法播放完整版`, detail: '' };
+    }
+    if (code === 'auth-required') {
+        return { title: '需要登录', message: `登录后可播放《${t}》完整版`, detail: '' };
+    }
+    if (code === 'network-error') {
+        return { title: '暂时无法播放', message: '网络繁忙，请稍后重试', detail: '' };
+    }
+    if (code === 'not-playable') {
+        return { title: '暂无音源', message: `《${t}》暂未找到可播版本`, detail: '' };
+    }
+    return { title: '暂时无法播放', message: `《${t}》暂时无法播放`, detail: '' };
+};
+
 const doResolveAndPlay = async (song: PickUpSong, token: number, startPosSec = 0, qualityId?: QualityId) => {
         set({ isLoadingTrack: true, lyricStatus: 'loading' });
         let lyricData: LyricData | null = null;
@@ -1127,9 +1148,7 @@ const doResolveAndPlay = async (song: PickUpSong, token: number, startPosSec = 0
                     vipNotice: {
                         song,
                         platform: song.originSrc,
-                        title: result?.vip === true ? 'VIP 会员曲 · 当前暂无完整播放权益' : '暂无完整免费音源 · 不换歌',
-                        message: result?.message || '这首歌暂未开放完整播放权益。',
-                        detail: result?.detail || '不会自动换成翻唱或其他版本。',
+                        ...vipNoticeCopy(song.title, result),
                     },
                 });
                 return;
@@ -1156,7 +1175,7 @@ const doResolveAndPlay = async (song: PickUpSong, token: number, startPosSec = 0
                 isLoadingTrack: false,
             });
             if (result.switched && updatedSong.playSrc) {
-                get().pushToast(`已切换来源：${PLATFORMS[updatedSong.playSrc]?.name || updatedSong.playSrc}（歌词已跟随）`);
+                get().pushToast(`已切换至${PLATFORMS[updatedSong.playSrc]?.name || updatedSong.playSrc}`);
             }
             // 如实标注实际来源通道与音质（免费通道 = 公共聚合/洛雪等免费可用通道给出的可播直链）
             const qId: QualityId = result.quality === 'lossless' ? 'lossless' : (result.quality === 'high' ? 'high' : 'standard');
@@ -1206,9 +1225,7 @@ const doResolveAndPlay = async (song: PickUpSong, token: number, startPosSec = 0
                 vipNotice: {
                     song,
                     platform: song.originSrc,
-                    title: '取流请求异常',
-                    message: err instanceof Error ? err.message : '网络请求失败，请稍后重试',
-                    detail: '不会静默换歌或拿其他版本顶替。',
+                    ...vipNoticeCopy(song.title, { code: 'network-error' }),
                 },
             });
         }
@@ -1509,7 +1526,7 @@ const doResolveAndPlay = async (song: PickUpSong, token: number, startPosSec = 0
             set({ platform: p });
             void get().loadHome(true);
             void get().loadLibrary();
-            get().pushToast(p ? `首页已切换为${PLATFORMS[p].name}` : '已切回未登录首页');
+            get().pushToast(p ? `首页已切换为${PLATFORMS[p].name}` : '已切回未登录');
         },
         logoutOnePlatform: async (p) => {
             await pickupDataService.logoutPlatform(p);
@@ -1596,7 +1613,7 @@ const doResolveAndPlay = async (song: PickUpSong, token: number, startPosSec = 0
             safeSet(STORAGE_KEYS.likedIds, JSON.stringify(nextIds));
             safeSet(STORAGE_KEYS.likedSongs, JSON.stringify(nextSongs));
             set({ likedIds: nextIds, likedSongs: nextSongs });
-            if (!s.shotMode) get().pushToast(has ? '已取消喜欢（仅存本机浏览器）' : '已加入「我喜欢的音乐」（仅存本机浏览器）');
+            if (!s.shotMode) get().pushToast(has ? '已取消喜欢' : '已加入「我喜欢的音乐」');
         },
         toggleCollectPlaylist: (pid) => {
             const s = get();
@@ -1614,7 +1631,7 @@ const doResolveAndPlay = async (song: PickUpSong, token: number, startPosSec = 0
             safeSet(STORAGE_KEYS.collectedPlaylists, JSON.stringify(next));
             safeSet(STORAGE_KEYS.collectedItems, JSON.stringify(items));
             set({ collectedPlaylists: next, collectedItems: items });
-            if (!s.shotMode) get().pushToast(next[pid] ? '已加入「我收藏的歌单」（存于本机浏览器）' : '已取消收藏歌单');
+            if (!s.shotMode) get().pushToast(next[pid] ? '已收藏歌单' : '已取消收藏歌单');
         },
         isLikedSong: (song) => get().likedIds.includes(song.id),
 

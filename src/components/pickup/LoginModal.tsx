@@ -109,7 +109,7 @@ export const LoginModal: React.FC = () => {
                                     <div key={id} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, padding: '9px 12px', borderRadius: 12, background: 'var(--glass-panel-bg)', border: '1px solid var(--glass-rim-subtle)' }}>
                                         <span style={{ fontSize: 13, fontWeight: 600 }}>
                                             {PLATFORMS[id].name} · {profiles[id]?.nickname || PLATFORMS[id].user}
-                                            {platform === id && <em style={{ fontStyle: 'normal', marginLeft: 8, fontSize: 11, color: 'var(--text-3)' }}>当前首页</em>}
+                                            {platform === id && <em style={{ fontStyle: 'normal', marginLeft: 8, fontSize: 11, color: 'var(--text-3)' }}>当前</em>}
                                         </span>
                                         <div style={{ display: 'flex', gap: 6 }}>
                                             {platform !== id && (

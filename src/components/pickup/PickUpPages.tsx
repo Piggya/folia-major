@@ -68,7 +68,8 @@ export const HomePage: React.FC = () => {
             <div className="pk-home-titlebar" data-pk-region="home-titlebar">
                 <div className="pk-home-title-left">
                     <h1 className="pk-home-title">今天听点什么</h1>
-                    <div className="pk-home-tagline">{isLogged && profName ? profName.homeTag : '好歌正在路上'}</div>
+                    {/* 第五轮 ⑨：未登录时不再显示副句，登录态仍显示平台昵称标签 */}
+                    {isLogged && profName && <div className="pk-home-tagline">{profName.homeTag}</div>}
                 </div>
                 <button
                     type="button"
@@ -99,7 +100,7 @@ export const HomePage: React.FC = () => {
                     </div>
                     <div style={{ minWidth: 0, position: 'relative' }}>
                         <div className="pk-quick-title">{isLogged ? (profName?.dailyTitle || '每日推荐') : '今日热门'}</div>
-                        <div className="pk-quick-desc">{isLogged ? (profName?.dailySub || '你的专属日推') : '正在热播的歌曲，点开即听'}</div>
+                        <div className="pk-quick-desc">{isLogged ? (profName?.dailySub || '你的专属日推') : '热门单曲'}</div>
                     </div>
                 </button>
                 <button
@@ -122,7 +123,7 @@ export const HomePage: React.FC = () => {
                     </div>
                     <div style={{ minWidth: 0, position: 'relative' }}>
                         <div className="pk-quick-title">热榜电台</div>
-                        <div className="pk-quick-desc">贴合热度的惊喜单曲，一点马上听</div>
+                        <div className="pk-quick-desc">热门榜单</div>
                     </div>
                 </button>
                 <button
@@ -136,7 +137,7 @@ export const HomePage: React.FC = () => {
                     </div>
                     <div style={{ minWidth: 0, position: 'relative' }}>
                         <div className="pk-quick-title">{platform ? '我喜欢的音乐' : '本机喜欢'}</div>
-                        <div className="pk-quick-desc">已收藏 {likedIds.length} 首喜欢的歌曲</div>
+                        <div className="pk-quick-desc">{likedIds.length} 首</div>
                     </div>
                 </button>
             </div>
@@ -146,7 +147,7 @@ export const HomePage: React.FC = () => {
             ) : (
                 <>
                     <div className="pk-section-head">
-                        <h2 className="pk-section-title">推荐歌单 <small>FOR YOU</small></h2>
+                        <h2 className="pk-section-title">热门歌单 <small>POPULAR</small></h2>
                         <button type="button" className="pk-section-more" onClick={() => navigate({ name: 'explore' })}>查看更多 <Ic id="chev-r" size={14} /></button>
                     </div>
                     {homeLoading && !recommend.length ? <PlaylistGridSkeleton n={6} /> : (
@@ -208,7 +209,7 @@ export const ExplorePage: React.FC = () => {
     return (
         <section className="pk-page" aria-label="歌单广场" data-pk-page="explore">
             <div className="pk-hero-row">
-                <div><h1 className="pk-hero-title">歌单广场</h1><p className="pk-hero-sub">按心情、场景与语种，遇见下一段循环</p></div>
+                <div><h1 className="pk-hero-title">歌单广场</h1></div>
             </div>
             <div className="pk-cat-bar">
                 {EXPLORE_CATS.map(c => (
@@ -222,7 +223,7 @@ export const ExplorePage: React.FC = () => {
                     {exploreData.map(p => <PlaylistCard key={p.id} pl={p} />)}
                 </div>
             ) : (
-                <StateBox type="empty" title="该分类暂时没有歌单" desc="换个分类看看，或回到「推荐」发现热门歌单。" btnText="查看推荐歌单" onClick={() => setExploreCat('推荐')} />
+                <StateBox type="empty" title="该分类暂时没有歌单" desc="" btnText="查看全部" onClick={() => setExploreCat('推荐')} />
             )}
         </section>
     );
@@ -240,7 +241,7 @@ export const ChartsPage: React.FC = () => {
                 <div>
                     <div className="pk-eyebrow">官方榜单 · 实时风向</div>
                     <h1 className="pk-hero-title">排行榜</h1>
-                    <p className="pk-hero-sub">来自{platform ? PLATFORMS[platform].name : '各平台'}的榜单，点单曲直接播放</p>
+                    <p className="pk-hero-sub">来自{platform ? PLATFORMS[platform].name : '各平台'}的榜单</p>
                 </div>
             </div>
             {chartsLoading && !chartsData.length ? (
@@ -331,7 +332,7 @@ export const PlaylistPage: React.FC<{ pid: string }> = ({ pid }) => {
                         <button type="button" className="pk-tab-btn active">歌曲 <span className="pk-num" style={{ color: 'var(--text-3)', fontWeight: 400, fontSize: 12 }}>({songs.length})</span></button>
                     </div>
                     <div className="pk-table-tools">
-                        <span>{kw ? `筛选出 ${filtered.length} 首匹配曲目` : `共 ${songs.length} 首 · 单击播放 · 双击打开播放页`}</span>
+                        <span>{kw ? `筛选出 ${filtered.length} 首匹配曲目` : `共 ${songs.length} 首`}</span>
                         <label className="pk-inline-filter">
                             <Ic id="search" size={13} />
                             <input value={filter} onChange={e => setFilter(e.target.value)} placeholder="筛选本歌单" aria-label="筛选本歌单" />
@@ -401,7 +402,7 @@ export const LibraryPage: React.FC = () => {
             </div>
             {likedSongs.length > 0
                 ? <TrackTable songs={likedSongs} playlistName="我喜欢的音乐" source={{ kind: 'liked' }} />
-                : <StateBox type="empty" title="还没有喜欢的歌曲" desc="在任意曲目行点击心形，即可加入「我喜欢的音乐」。" btnText="去首页发现好歌" onClick={() => navigate({ name: 'home' })} />}
+                : <StateBox type="empty" title="还没有喜欢的歌曲" desc="点击心形收藏歌曲" btnText="去首页发现好歌" onClick={() => navigate({ name: 'home' })} />}
         </div>
     );
 
@@ -449,7 +450,7 @@ export const LibraryPage: React.FC = () => {
             {!platform ? (
                 <div className="pk-login-banner">
                     <div>
-                        <div style={{ fontSize: 19, fontWeight: 700 }}>登录平台账号，同步你的歌单</div>
+                        <div style={{ fontSize: 19, fontWeight: 700 }}>登录同步歌单</div>
                     </div>
                     <button type="button" className="pk-btn-primary" onClick={() => openLogin(null)}>扫码登录</button>
                 </div>
@@ -487,6 +488,7 @@ export const LibraryPage: React.FC = () => {
             )}
 
             <div className="pk-storage-card">
+                {/* 第五轮 ㉑：删除三栏技术说明格（localStorage / IndexedDB / 服务端转发），整卡压缩为「标题 + 清除按钮」一行 */}
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
                     <div style={{ fontWeight: 700, fontSize: 15, display: 'flex', alignItems: 'center', gap: 8 }}>
                         <Ic id="shield" size={18} />登录态与本地数据
@@ -494,20 +496,6 @@ export const LibraryPage: React.FC = () => {
                     <button type="button" className="pk-btn-outline pk-btn-danger" style={{ padding: '8px 14px', fontSize: 12 }} onClick={clearLocalAuthData}>
                         <Ic id="trash" size={15} />清除本地登录态
                     </button>
-                </div>
-                <div className="pk-storage-grid">
-                    <div className="pk-storage-cell">
-                        <div className="pk-storage-cell-title">浏览器 localStorage</div>
-                        <div className="pk-storage-cell-desc">各平台令牌 / Cookie、登录平台标记、主题偏好。</div>
-                    </div>
-                    <div className="pk-storage-cell">
-                        <div className="pk-storage-cell-title">浏览器 IndexedDB</div>
-                        <div className="pk-storage-cell-desc">账号歌单与收藏快照缓存。</div>
-                    </div>
-                    <div className="pk-storage-cell">
-                        <div className="pk-storage-cell-title">服务端（仅内存转发）</div>
-                        <div className="pk-storage-cell-desc">请求转发时令牌仅在内存过手，不落盘、不入库、不写日志。</div>
-                    </div>
                 </div>
             </div>
 
@@ -522,11 +510,11 @@ export const LibraryPage: React.FC = () => {
                             {libraryData.playlists.map((p: PickUpPlaylist) => <PlaylistCard key={p.id} pl={p} />)}
                         </div>
                     ) : (
-                        <div style={{ fontSize: 13, color: 'var(--text-3)', padding: '8px 0' }}>{libraryLoading ? '正在同步该平台歌单…' : '暂未读取到该平台歌单，可点击刷新重试。'}</div>
+                        <div style={{ fontSize: 13, color: 'var(--text-3)', padding: '8px 0' }}>{libraryLoading ? '正在同步该平台歌单…' : '暂未读取到歌单'}</div>
                     )}
                     {libraryData?.dailySongs?.length ? (
                         <div style={{ marginTop: 20 }}>
-                            <div className="pk-section-head"><div className="pk-section-title">该平台日推 / FM</div></div>
+                            <div className="pk-section-head"><div className="pk-section-title">日推 / FM</div></div>
                             {libraryData.dailySongs.slice(0, 8).map(s => <MiniSongRow key={s.uid} s={s} list={libraryData.dailySongs || []} />)}
                         </div>
                     ) : null}
@@ -571,16 +559,14 @@ export const SearchPage: React.FC<{ kw: string; tab: SearchTab }> = ({ kw, tab }
     const openArtist = usePickUpStore(s => s.openArtist);
     const artistGroups = useMemo(() => buildArtistGroups(songs, kw), [songs, kw]);
 
-    const hitPlatforms = matched?.platforms?.length ? matched.platforms : PLATFORM_ORDER;
     const showInitialLoading = searchLoading || (!matched && !searchError);
 
     return (
         <section className="pk-page" aria-label="搜索结果" data-pk-page="search">
             <div className="pk-hero-row" style={{ marginBottom: 10 }}>
                 <div>
-                    <div className="pk-eyebrow">全站搜索</div>
+                    {/* 第五轮 ㉔：去掉 eyebrow 与功能说明副标题，只留主标题 */}
                     <h1 className="pk-hero-title" style={{ fontSize: 28 }}>搜索「{kw}」</h1>
-                    <p className="pk-hero-sub">支持搜单曲、歌手，也支持直接搜歌单</p>
                 </div>
             </div>
 
@@ -622,28 +608,21 @@ export const SearchPage: React.FC<{ kw: string; tab: SearchTab }> = ({ kw, tab }
                                 ))}
                             </div>
                         )}
-                        <div className="pk-search-meta">
-                            <div style={{ lineHeight: 1.6 }}>
-                                <b style={{ color: 'var(--text-1)' }}>全站搜歌</b> · 已汇总网易云音乐、QQ音乐、酷狗音乐、波点音乐的相关结果（含你已登录的平台）
-                                <br />
-                                <span style={{ color: 'var(--text-3)', fontSize: 11 }}>同名同歌手（时长相差 ≤2 秒）自动合并 · 现场版等不同版本完整保留、原唱优先</span>
-                            </div>
-                            <div className="pk-search-meta-chips">
-                                {hitPlatforms.map(k => <span key={k} className="pk-search-meta-chip" data-pk-hit-platform={k}><i className="pk-src-dot" />{PLATFORMS[k]?.short || k}</span>)}
-                            </div>
-                        </div>
+                        {/* 第五轮 ㉖：删除「全站搜歌」说明框（每条结果自带来源平台标签），歌曲列表直接跟在 Tab 之后 */}
                         <div data-pk-search-song-count={songs.length}>
                             <TrackTable songs={songs} showOrig playlistName={`搜索「${kw}」`} source={{ kind: 'search', kw, tab }} />
                         </div>
                     </>
                 ) : (
-                    <StateBox type="empty" title={`没有找到与「${kw}」相关的歌曲`} desc="试试缩短关键词、检查错别字，或直接搜索歌手名。" btnText="搜索热门「周杰伦」" onClick={() => doSearch('周杰伦', 'song')} />
+                    <StateBox type="empty" title={`没有找到与「${kw}」相关的歌曲`} desc="换个关键词试试" btnText="看看热门歌曲" onClick={() => doSearch('周杰伦', 'song')} />
                 )
             ) : tab === 'artist' ? (
                 <>
                     <div className="pk-search-meta">
+                        {/* 第五轮 ④：删掉「按歌手名 + 平台徽章区分同名（同名不跨平台合并），点击歌手查看其歌曲列表」
+                            这句检索算法自述，只保留标题与歌手数。 */}
                         <div>
-                            <b style={{ color: 'var(--text-1)' }}>搜歌手「{kw}」</b> · 按歌手名 + 平台徽章区分同名（同名不跨平台合并），点击歌手查看其歌曲列表
+                            <b style={{ color: 'var(--text-1)' }}>搜歌手「{kw}」</b>
                         </div>
                         <div className="pk-search-meta-chips">
                             <span className="pk-search-meta-chip">共 {artistGroups.length} 位歌手</span>
@@ -673,7 +652,7 @@ export const SearchPage: React.FC<{ kw: string; tab: SearchTab }> = ({ kw, tab }
                             ))}
                         </div>
                     ) : (
-                        <StateBox type="empty" title={`没有找到与「${kw}」相关的歌手`} desc="换个歌手名试试，或到单曲标签查看同名歌曲。" btnText="搜索「周杰伦」" onClick={() => doSearch('周杰伦', 'artist')} />
+                        <StateBox type="empty" title={`没有找到与「${kw}」相关的歌手`} desc="换个歌手名试试，或到单曲标签查看同名歌曲。" btnText="看看热门歌手" onClick={() => doSearch('周杰伦', 'artist')} />
                     )}
                 </>
             ) : tab === 'playlist' ? (
@@ -812,15 +791,17 @@ export const ArtistPage: React.FC<{ nameStr: string; platform?: PlatformId | '';
         >
             <div className="pk-hero-row" style={{ marginBottom: 12 }}>
                 <div style={{ minWidth: 0 }}>
-                    <div className="pk-eyebrow">歌手筛选</div>
+                    {/* 第五轮 ㉚：去掉 eyebrow 与检索规则自述副标题；仅在有专辑限定时显示限定专辑名 */}
                     <h1 className="pk-hero-title" style={{ fontSize: 28, display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
                         <span>{displayName}</span>
                         {platform && <span className="pk-src-tag" style={{ fontSize: 12, padding: '3px 10px' }} data-pk-artist-badge={platform}><i className="pk-src-dot" />{PLATFORMS[platform]?.name || platform}</span>}
-                        <span style={{ fontSize: 13, fontWeight: 400, color: 'var(--text-3)' }} className="pk-num">命中 {filtered.length} 首</span>
+                        <span style={{ fontSize: 13, fontWeight: 400, color: 'var(--text-3)' }} className="pk-num">{filtered.length} 首</span>
                     </h1>
-                    <p className="pk-hero-sub" style={{ marginTop: 6 }}>
-                        歌手名 + 来源平台双重筛选，同名歌手不跨平台合并{album ? ` · 当前限定专辑「${album}」` : ''}
-                    </p>
+                    {album && (
+                        <p className="pk-hero-sub" style={{ marginTop: 6 }}>
+                            当前限定专辑「{album}」
+                        </p>
+                    )}
                 </div>
                 <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
                     {filtered.length > 0 && (
@@ -838,7 +819,7 @@ export const ArtistPage: React.FC<{ nameStr: string; platform?: PlatformId | '';
                     className={`pk-chip-btn pk-plat-filter-chip ${!platform ? 'active' : ''}`}
                     onClick={() => openArtist(displayName, '', album || undefined)}
                     data-pk-artist-filter-platform="all"
-                >全部平台（仅查看，不合并同名）</button>
+                >全部平台</button>
                 {platCounts.map((pc) => (
                     <button
                         key={pc.id}
@@ -860,7 +841,7 @@ export const ArtistPage: React.FC<{ nameStr: string; platform?: PlatformId | '';
                 <StateBox
                     type="empty"
                     title={`未找到「${displayName}」${platform ? `在${PLATFORMS[platform]?.short}` : ''}的匹配歌曲`}
-                    desc={platform && matchedAll.length ? `该歌手在其他平台有 ${matchedAll.length} 条结果，可点上方平台徽章切换查看（同名不合并）。` : '换个歌手名或清除专辑限定试试。'}
+                    desc="换个歌手名试试"
                     btnText={platform ? '切换全部平台' : '重新搜索'}
                     onClick={() => platform ? openArtist(displayName, '', album || undefined) : setSeq((x) => x + 1)}
                 />
@@ -912,13 +893,12 @@ export const AlbumFilterPage: React.FC<{ title: string; albumId?: string; platfo
         >
             <div className="pk-hero-row" style={{ marginBottom: 12 }}>
                 <div>
-                    <div className="pk-eyebrow">专辑筛选</div>
+                    {/* 第五轮 ㉛：去掉 eyebrow 与术语副标题 */}
                     <h1 className="pk-hero-title" style={{ fontSize: 28, display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
                         <span>{title}</span>
                         {platform && <span className="pk-src-tag" style={{ fontSize: 12, padding: '3px 10px' }}><i className="pk-src-dot" />{PLATFORMS[platform]?.short}</span>}
-                        <span style={{ fontSize: 13, fontWeight: 400, color: 'var(--text-3)' }} className="pk-num">命中 {filtered.length} 首</span>
+                        <span style={{ fontSize: 13, fontWeight: 400, color: 'var(--text-3)' }} className="pk-num">{filtered.length} 首</span>
                     </h1>
-                    <p className="pk-hero-sub" style={{ marginTop: 6 }}>按专辑名匹配聚合结果中的专辑字段（每条保留原唱/翻唱版本与平台来源标签）</p>
                 </div>
                 {filtered.length > 0 && (
                     <button type="button" className="pk-btn-primary" style={{ padding: '8px 18px', fontSize: 13 }} onClick={() => playSongs(filtered, false, { kind: 'album', albumId: albumId || undefined, title, platform: platform || undefined })}>
@@ -933,7 +913,7 @@ export const AlbumFilterPage: React.FC<{ title: string; albumId?: string; platfo
             ) : filtered.length ? (
                 <TrackTable songs={filtered} showOrig playlistName={`专辑「${title}」`} source={{ kind: 'album', albumId: albumId || undefined, title, platform: platform || undefined }} />
             ) : (
-                <StateBox type="empty" title={`未找到专辑「${title}」的曲目`} desc="该专辑可能未公开专辑字段，试试搜索专辑内单曲。" btnText="去搜索" onClick={() => usePickUpStore.getState().doSearch(title)} />
+                <StateBox type="empty" title={`未找到专辑「${title}」的曲目`} desc="试试搜索专辑内单曲" btnText="去搜索" onClick={() => usePickUpStore.getState().doSearch(title)} />
             )}
         </section>
     );
