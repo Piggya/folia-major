@@ -330,7 +330,9 @@ export const PickUpShell: React.FC = () => {
                 className="pk-agpl-line"
                 id="agplSourceLink"
                 href="/source/"
-                title="获取修改版源码（AGPL-3.0）"
+                target="_blank"
+                rel="noopener noreferrer"
+                title="获取修改版源码（AGPL-3.0），在新标签页打开"
                 data-testid="pickup-agpl-link"
             >
                 基于 Folia（AGPL-3.0）二次开发
