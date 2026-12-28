@@ -1,4 +1,4 @@
-// src/components/pickup/PickupComments.tsx
+// src/components/pickup/PickUpComments.tsx
 // 拾音播放页 · 歌曲热评：封面上浮气泡（bubbles）+「全部评论」面板（热评 / 最新，支持加载更多）。
 // 数据来自同源网关 /netease/comment/*（匿名只读，不携带凭据、不写入任何账号数据）。
 

@@ -2083,7 +2083,9 @@
 
 /* 封面热评气泡层：覆盖在专辑封面之上，从下往上浮起；最多同时 4 条、每 2.6s 一条、横向按 --x 错开。
    外层 .pk-comment-bubbles 仅作定位容器（不拦截点击），气泡本身可点。 */
-/* 弹幕层：横向比封面宽 1.5 倍（最多 560px）、上下各扩一点，让评论有地方散开，不再挤在小小的封面里。 */
+/* 弹幕层：横向比封面宽 1.82 倍（最多 min(660px, 92vw)）、上下各扩一点，让评论有地方散开，不再挤在小小的封面里。
+   层内 overflow:hidden 会裁掉超出层边界的部分，所以轨道顶部留出「一条气泡最大高度」的余量（--cb-reserve），
+   气泡从层底（0% 位移）升到轨道顶（-100% 位移 = 轨道自身高度）时整条气泡都仍在层内，见下方 pkCbRise。 */
 .pk-comment-bubbles {
     position: absolute;
     top: -72px;
@@ -2093,6 +2095,8 @@
     width: 182%;
     max-width: min(660px, 92vw);
     z-index: 6;
+    /* 轨道顶部预留高度：桌面气泡最高约 89px（3 行 13px 正文 + 作者行 + 内边距），取 104px 留余量 */
+    --cb-reserve: 104px;
     overflow: hidden;
     pointer-events: none;
     contain: layout paint;
@@ -2106,7 +2110,7 @@
 .pk-cb-track {
     position: absolute;
     left: var(--x, 0%);
-    top: 0;
+    top: var(--cb-reserve, 104px);
     bottom: 0;
     width: 33%;
     max-width: calc(100% - var(--x, 0%));
@@ -2116,11 +2120,13 @@
     animation: pkCbRise var(--life, 11s) cubic-bezier(.3, .1, .5, 1) forwards;
     will-change: transform, opacity;
 }
+/* 位移只在轨道自身高度（层高减去顶部余量）内走：0% 气泡贴层底（不越过下边界），
+   100% 气泡底边到达轨道顶（距层顶正好是 --cb-reserve，不小于气泡高度），整条气泡始终在层内。 */
 @keyframes pkCbRise {
-    0% { transform: translate3d(0, 6%, 0); opacity: 0; }
+    0% { transform: translate3d(0, 0, 0); opacity: 0; }
     9% { opacity: 1; }
     72% { opacity: .92; }
-    100% { transform: translate3d(0, -74%, 0); opacity: 0; }
+    100% { transform: translate3d(0, -100%, 0); opacity: 0; }
 }
 /* 弹幕气泡：纯文字、无底色、无描边，只用一层轻投影保证压在封面上也读得清 */
 .pk-cb-bubble {
@@ -2179,7 +2185,10 @@
 
 /* 窄屏：弹幕层不铺太宽（避免溢出视口），轨道改为两条并排 + 第三轨复用第一列 */
 @media (max-width: 767.98px) {
-    .pk-comment-bubbles { top: -54px; bottom: -8px; width: min(220%, 92vw); }
+    /* 窄屏弹幕层高约 180px（top:-54 / bottom:-8 落在 150px 封面上）；气泡最高约 60px。
+       顶部余量 76px：升到顶时气泡底边距层顶 76px，整条气泡不碰层顶、也不越出视口顶（层顶距视口顶仅 4px）。
+       该变量会被 .pk-comment-bubbles 的 --cb-reserve 继承，所以覆盖必须写在同一层的 .pk-comment-bubbles 上。 */
+    .pk-comment-bubbles { top: -54px; bottom: -8px; width: min(220%, 92vw); --cb-reserve: 76px; }
     .pk-cb-track { width: 46%; }
     .pk-cb-track[data-pk-lane="0"] { left: 2%; }
     .pk-cb-track[data-pk-lane="1"] { left: 52%; }

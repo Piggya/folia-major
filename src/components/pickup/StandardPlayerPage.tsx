@@ -9,7 +9,7 @@ import { COVER_PALETTES, fmtTime } from './pickupMockData';
 import { HeartButton, TagBadge } from './PickUpShared';
 import { Ic } from './PickUpIcons';
 import { getPickupAudioEngine } from './pickupAudioEngine';
-import { PickUpCommentBubbles, PickUpCommentPanel, neteaseCommentIdOf, usePickUpHotComments } from './PickupComments';
+import { PickUpCommentBubbles, PickUpCommentPanel, neteaseCommentIdOf, usePickUpHotComments } from './PickUpComments';
 import type { Line } from '../../types';
 
 const isHanEnd = (s: string) => /[一-鿿]$/.test(s.trim());

@@ -347,13 +347,16 @@ export const FeedbackLayer: React.FC = () => {
                         <div className="pk-vip-toast-title">{vipNotice.title || '暂时无法播放'}</div>
                         <div className="pk-vip-toast-desc">{vipNotice.message}</div>
                         <div className="pk-vip-toast-btns">
-                            <button
-                                type="button"
-                                className="pk-vip-btn-login"
-                                onClick={() => { const p = vipNotice.platform; dismissVipNotice(); openLogin(p); }}
-                            >
-                                登录{PLATFORMS[vipNotice.platform]?.name || '音乐平台'}
-                            </button>
+                            {/* 超时 / 网络类失败（showLogin=false）与登录无关，只保留「知道了」；会员曲、登录失效、无音源仍给登录入口 */}
+                            {vipNotice.showLogin !== false && (
+                                <button
+                                    type="button"
+                                    className="pk-vip-btn-login"
+                                    onClick={() => { const p = vipNotice.platform; dismissVipNotice(); openLogin(p); }}
+                                >
+                                    登录{PLATFORMS[vipNotice.platform]?.name || '音乐平台'}
+                                </button>
+                            )}
                             <button type="button" className="pk-vip-btn-plain" onClick={dismissVipNotice} data-pk-action="dismiss-vip">知道了</button>
                         </div>
                     </div>

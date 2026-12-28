@@ -147,6 +147,8 @@ export interface VipNoticeData {
     title: string;
     message: string;
     detail?: string;
+    /** 是否渲染「登录{平台}」入口：会员曲 / 登录失效 / 无音源为 true；超时与网络类错误为 false（与登录无关）。 */
+    showLogin?: boolean;
 }
 
 export type LyricLoadStatus = 'idle' | 'loading' | 'ready' | 'empty' | 'error';

@@ -1169,22 +1169,23 @@ const backfillLyricAsync = async (song: PickUpSong, token: number, lyricRef: Pic
 const vipNoticeCopy = (
     songTitle: string,
     result: { code?: string; vip?: boolean } | null | undefined,
-): { title: string; message: string; detail: string } => {
+): { title: string; message: string; detail: string; showLogin: boolean } => {
     const code = result?.code || '';
     const t = songTitle || '这首歌';
     if (code === 'subscription-required' || result?.vip === true) {
-        return { title: '需要会员', message: `《${t}》暂无法播放完整版`, detail: '' };
+        return { title: '需要会员', message: `《${t}》暂无法播放完整版`, detail: '', showLogin: true };
     }
     if (code === 'auth-required') {
-        return { title: '需要登录', message: `登录后可播放《${t}》完整版`, detail: '' };
+        return { title: '需要登录', message: `登录后可播放《${t}》完整版`, detail: '', showLogin: true };
     }
     if (code === 'network-error') {
-        return { title: '暂时无法播放', message: '网络繁忙，请稍后重试', detail: '' };
+        // 取流超时 / 网络类失败与登录无关：不给「登录{平台}」入口，只提示可重试
+        return { title: '暂时无法播放', message: '网络超时或繁忙，请稍后重试', detail: '', showLogin: false };
     }
     if (code === 'not-playable') {
-        return { title: '暂无音源', message: `《${t}》暂未找到可播版本`, detail: '' };
+        return { title: '暂无音源', message: `《${t}》暂未找到可播版本`, detail: '', showLogin: true };
     }
-    return { title: '暂时无法播放', message: `《${t}》暂时无法播放`, detail: '' };
+    return { title: '暂时无法播放', message: `《${t}》暂时无法播放`, detail: '', showLogin: true };
 };
 
 const doResolveAndPlay = async (song: PickUpSong, token: number, startPosSec = 0, qualityId?: QualityId) => {
