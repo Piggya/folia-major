@@ -9,6 +9,7 @@ import { COVER_PALETTES, fmtTime } from './pickupMockData';
 import { HeartButton, TagBadge } from './PickUpShared';
 import { Ic } from './PickUpIcons';
 import { getPickupAudioEngine } from './pickupAudioEngine';
+import { PickUpCommentBubbles, PickUpCommentPanel, neteaseCommentIdOf, usePickUpHotComments } from './PickupComments';
 import type { Line } from '../../types';
 
 const isHanEnd = (s: string) => /[一-鿿]$/.test(s.trim());
@@ -70,6 +71,21 @@ export const StandardPlayerPage: React.FC<Props> = ({ lines, activeLineIndex }) 
     const trackRef = useRef<HTMLDivElement>(null);
     const viewportRef = useRef<HTMLDivElement>(null);
     const [qualityMenuOpen, setQualityMenuOpen] = useState(false);
+    // 热评气泡 + 全部评论面板：仅网易云来源曲目取评；页面隐藏时暂停气泡浮动
+    const commentSongId = neteaseCommentIdOf(song);
+    const hotComments = usePickUpHotComments(commentSongId);
+    const [commentsOpen, setCommentsOpen] = useState(false);
+    const [commentsStartId, setCommentsStartId] = useState<number | null>(null);
+    const [pageHidden, setPageHidden] = useState(() => (typeof document !== 'undefined' ? document.hidden : false));
+    useEffect(() => {
+        const onVis = () => setPageHidden(document.hidden);
+        document.addEventListener('visibilitychange', onVis);
+        return () => document.removeEventListener('visibilitychange', onVis);
+    }, []);
+    // 切歌后收起评论面板并清掉定位锚点
+    useEffect(() => { setCommentsOpen(false); setCommentsStartId(null); }, [commentSongId]);
+    const openComments = (commentId?: number) => { setCommentsStartId(commentId ?? null); setCommentsOpen(true); };
+    const closeComments = () => { setCommentsOpen(false); setCommentsStartId(null); };
     const [qualityFocusIdx, setQualityFocusIdx] = useState(0);
     const qualityMenuRef = useRef<HTMLDivElement>(null);
     const qualityBtnRef = useRef<HTMLButtonElement>(null);
@@ -335,7 +351,7 @@ export const StandardPlayerPage: React.FC<Props> = ({ lines, activeLineIndex }) 
             <div className="pk-player-body">
                 <div className="pk-p-cover-col">
                     <div className="pk-big-cover-wrap">
-                        <div className="pk-vinyl-peek" />
+                        <div className={`pk-vinyl-peek pk-vinyl-spin ${isPlaying ? '' : 'is-paused'}`} data-pk-vinyl-spin="true" data-pk-vinyl-state={isPlaying ? 'playing' : 'paused'} />
                         <div className="pk-big-cover">
                             {song.coverUrl ? (
                                 <img src={song.coverUrl} alt={`${song.title}封面`} referrerPolicy="no-referrer" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
@@ -351,6 +367,7 @@ export const StandardPlayerPage: React.FC<Props> = ({ lines, activeLineIndex }) 
                                 </svg>
                             )}
                         </div>
+                        {commentSongId && <PickUpCommentBubbles page={hotComments} paused={!isPlaying || isLoadingTrack || !open || commentsOpen} hidden={pageHidden} onOpenAll={openComments} />}
                     </div>
                     <div className="pk-p-song-title">{song.title}</div>
                     <div className="pk-p-song-sub" data-pk-song-sub="true">
@@ -408,6 +425,22 @@ export const StandardPlayerPage: React.FC<Props> = ({ lines, activeLineIndex }) 
                     )}
                     <div className="pk-p-action-row">
                         {song.id > 0 && <HeartButton id={song.id} size={20} />}
+                        {commentSongId && (
+                            <div className="pk-p-comment-wrap">
+                                <button
+                                    type="button"
+                                    className="pk-comment-trigger"
+                                    onClick={() => openComments()}
+                                    aria-haspopup="dialog"
+                                    aria-expanded={commentsOpen}
+                                    title="查看歌曲评论"
+                                    data-pk-action="open-comments"
+                                    data-pk-comment-count={hotComments?.total || 0}
+                                >
+                                    <Ic id="list" size={12} />评论{hotComments?.total ? <span className="pk-num"> {hotComments.total.toLocaleString('zh-CN')}</span> : null}
+                                </button>
+                            </div>
+                        )}
                         {hasQualityChoice && (
                             <div className="pk-quality-wrap">
                                 <button
@@ -577,6 +610,17 @@ export const StandardPlayerPage: React.FC<Props> = ({ lines, activeLineIndex }) 
                     </button>
                 </div>
             </div>
+
+            {commentSongId && (
+                <PickUpCommentPanel
+                    open={commentsOpen}
+                    song={song}
+                    songId={commentSongId}
+                    hotPage={hotComments}
+                    startId={commentsStartId}
+                    onClose={closeComments}
+                />
+            )}
         </section>
     );
 };

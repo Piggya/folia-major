@@ -144,7 +144,7 @@ export const PickUpShell: React.FC = () => {
             if (e.key === 'Escape') {
                 // 音质下拉菜单 / 歌词偏移菜单 / 沉浸层调节面板打开时，Esc 交给它们各自后注册的 window capture 监听器关闭自身（此处不 stopPropagation、不退出底层播放页或沉浸层）。
                 // Shell 的 window capture 先注册先执行，[data-pk-offset-menu] 必须在放行白名单里，否则 Esc 会直接关闭播放页而非只关菜单。
-                if (document.querySelector('[data-pk-quality-menu], [data-pk-offset-menu], [data-pk-panel="immersive-settings"]')) return;
+                if (document.querySelector('[data-pk-quality-menu], [data-pk-offset-menu], [data-pk-panel="immersive-settings"], [data-pk-comment-panel], .pk-cb-bubble.lit')) return;
                 if (st.queueOpen) { e.preventDefault(); e.stopImmediatePropagation(); st.setQueueOpen(false); return; }
                 if (st.loginOpen) { e.preventDefault(); e.stopImmediatePropagation(); st.closeLogin(true); return; }
                 if (st.immersiveOpen) { e.preventDefault(); e.stopImmediatePropagation(); st.closeImmersive(); return; }
