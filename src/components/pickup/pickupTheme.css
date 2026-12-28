@@ -903,9 +903,12 @@
 .pk-big-cover-wrap { position: relative; width: min(350px, 32vh); aspect-ratio: 1/1; border-radius: 24px; transition: transform var(--dur-4) var(--ease); }
 .pk-big-cover { width: 100%; height: 100%; border-radius: 24px; overflow: hidden; box-shadow: 0 32px 70px rgba(0, 0, 0, .5), 0 0 0 1px rgba(255, 255, 255, .1); position: relative; }
 .pk-big-cover svg, .pk-big-cover img { width: 100%; height: 100%; display: block; object-fit: cover; }
-.pk-vinyl-peek { position: absolute; right: -38px; top: 50%; width: 88%; height: 88%; margin-top: -44%; border-radius: 50%; background: repeating-radial-gradient(circle at center, #15161c 0 2px, #22242c 3px 4px); box-shadow: 14px 12px 32px rgba(0, 0, 0, .45); z-index: -1; transition: transform var(--dur-4) var(--ease); }
+.pk-vinyl-peek { position: absolute; right: -52px; top: 50%; width: 106%; height: 106%; margin-top: -53%; border-radius: 50%; background: repeating-radial-gradient(circle at center, #15161c 0 2px, #22242c 3px 4px); box-shadow: 14px 12px 32px rgba(0, 0, 0, .45); z-index: -1; transition: transform var(--dur-4) var(--ease); }
+/* 高光点：唱片本身是轴对称的，纯旋转看不出来；这个小亮点绕盘转，旋转才看得见 */
+.pk-vinyl-peek::before { content: ""; position: absolute; right: 7%; top: 9%; width: 9%; height: 9%; border-radius: 50%; background: rgba(255, 255, 255, .55); box-shadow: 0 0 10px rgba(255, 255, 255, .4); }
 .pk-vinyl-peek::after { content: ""; position: absolute; left: 50%; top: 50%; width: 32%; height: 32%; transform: translate(-50%, -50%); border-radius: 50%; background: var(--accent-fill); box-shadow: inset 0 0 0 8px rgba(255, 255, 255, .12); }
-.pk-p-cover-col:hover .pk-vinyl-peek { transform: translateX(14px); }
+/* 悬停时外移用独立的 translate 属性，避免与旋转动画的 transform 打架 */
+.pk-p-cover-col:hover .pk-vinyl-peek { translate: 14px 0; }
 .pk-p-song-title { font-size: var(--fs-2xl); font-weight: 700; margin-top: 30px; letter-spacing: -.4px; }
 .pk-p-song-sub { font-size: var(--fs-body); color: var(--text-2); margin-top: 8px; display: flex; align-items: center; justify-content: center; flex-wrap: wrap; }
 .pk-p-action-row { display: flex; align-items: center; justify-content: center; gap: 16px; margin-top: 18px; }
@@ -914,11 +917,11 @@
 .pk-p-lyrics-col { display: flex; flex-direction: column; align-items: stretch; min-width: 0; min-height: 0; }
 .pk-p-lyrics-viewport { position: relative; height: min(540px, 64vh); overflow: hidden; overscroll-behavior: contain; touch-action: pan-y; mask-image: linear-gradient(transparent 0%, #000 18%, #000 82%, transparent 100%); -webkit-mask-image: linear-gradient(transparent 0%, #000 18%, #000 82%, transparent 100%); }
 .pk-p-lyrics-track { position: relative; will-change: transform; transition: transform var(--dur-4) var(--ease); padding: 28px 0; }
-.pk-lyric-line { position: relative; padding: 15px 20px; text-align: center; cursor: pointer; font-size: 19px; line-height: 1.5; font-weight: 500; color: var(--lyric-dim); transition: transform var(--dur-3) var(--ease), color var(--dur-3) var(--ease), opacity var(--dur-3); opacity: .76; border-radius: 12px; } /* 歌词行不保留常驻缩放 */
+.pk-lyric-line { position: relative; padding: 15px 20px; text-align: center; cursor: pointer; font-size: var(--pk-lyric-size, 19px); line-height: 1.5; font-weight: 500; color: var(--lyric-dim); transition: transform var(--dur-3) var(--ease), color var(--dur-3) var(--ease), opacity var(--dur-3); opacity: .76; border-radius: 12px; } /* 歌词行不保留常驻缩放 */
 .pk-lyric-line:hover { color: var(--lyric-mid); opacity: .9; }
 .pk-lyric-line.near { opacity: .92; }
-.pk-lyric-line.active { opacity: 1; font-weight: 700; font-size: 24px; }
-.pk-lyric-line small { display: block; font-size: 12px; font-weight: 400; margin-top: 5px; color: var(--lyric-dim); letter-spacing: .2px; }
+.pk-lyric-line.active { opacity: 1; font-weight: 700; font-size: var(--pk-lyric-size-active, 26px); }
+.pk-lyric-line small { display: block; font-size: var(--pk-lyric-small, 12px); font-weight: 400; margin-top: 5px; color: var(--lyric-dim); letter-spacing: .2px; }
 .pk-lyric-line.active small { color: var(--lyric-mid); }
 .pk-lw { display: inline; color: inherit; }
 .pk-lyric-line.active .pk-lw.sung { color: var(--lyric-hi); background: none; }
@@ -1314,7 +1317,24 @@
 .pk-p-artist-links { display: inline-flex; align-items: center; flex-wrap: wrap; justify-content: center; }
 .pk-p-dot { color: var(--text-3); margin: 0 1px; }
 
-/* 播放页「歌词偏移」小按钮 + 向上展开的三档菜单（+0.1 / −0.1 / 归零，不附带解释文字）。
+/* 播放页「歌词设置」入口（底部控制行右侧图标）+ 向上展开的设置面板（字号四档 + 偏移三档）。
+   面板复用 .pk-offset-menu 的玻璃底与右对齐 keyframe，选项复用 .pk-offset-opt 的观感。 */
+.pk-lyric-wrap { position: relative; display: inline-flex; }
+.pk-lyric-trigger.open { color: var(--text-1); background: var(--glass-panel-bg-hover); }
+.pk-lyric-menu { min-width: 300px; padding: 8px; gap: 6px; border-radius: 16px; }
+.pk-lyric-menu-head { font-size: 11px; color: var(--text-3); padding: 1px 6px 3px; letter-spacing: .3px; }
+.pk-lyric-row { display: flex; align-items: center; gap: 8px; padding: 1px 2px; }
+.pk-lyric-row-label { font-size: 12px; color: var(--text-2); flex: 0 0 auto; }
+.pk-lyric-opts { display: flex; align-items: center; justify-content: space-between; gap: 3px; flex: 1 1 auto; }
+.pk-lyric-opt { flex: 0 0 auto; min-width: 38px; padding: 6px 8px; border-radius: 9px; font-size: 12px; white-space: nowrap; }
+.pk-lyric-opt.active { background: var(--glass-panel-bg-hover); color: var(--text-1); font-weight: 600; }
+.pk-lyric-offset-val { font-size: 11px; color: var(--text-3); flex: 0 0 auto; min-width: 30px; text-align: right; }
+@media (max-width: 380px) {
+    .pk-lyric-menu { min-width: 218px; }
+    .pk-lyric-opt { font-size: 11px; padding: 6px 2px; }
+}
+
+/* 旧版「歌词偏移」小按钮样式（入口已移到底部控制行的「歌词设置」，此处保留类名以防外部引用）。
    触发按钮采用「无底透明小字按钮」样式（不使用 .pk-pill-btn 玻璃胶囊）——
    透明底、无边框无阴影，11px 小字，常态 opacity .62，hover / 聚焦 / 菜单打开时 1；
    偏移非 0 时常态 .95 并显示 +0.3s 之类数值小字（手机上没有 hover，仍常驻微显以保证可发现性）。 */
@@ -2054,7 +2074,7 @@
 }
 .pk-vinyl-peek.pk-vinyl-spin {
     will-change: transform;
-    animation: pk-vinyl-spin 10s linear infinite;
+    animation: pk-vinyl-spin 6s linear infinite;
     animation-play-state: running;
 }
 .pk-vinyl-peek.pk-vinyl-spin.is-paused {
@@ -2063,13 +2083,18 @@
 
 /* 封面热评气泡层：覆盖在专辑封面之上，从下往上浮起；最多同时 4 条、每 2.6s 一条、横向按 --x 错开。
    外层 .pk-comment-bubbles 仅作定位容器（不拦截点击），气泡本身可点。 */
+/* 弹幕层：横向比封面宽 1.5 倍（最多 560px）、上下各扩一点，让评论有地方散开，不再挤在小小的封面里。 */
 .pk-comment-bubbles {
     position: absolute;
-    inset: 0;
+    top: -72px;
+    bottom: -12px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 182%;
+    max-width: min(660px, 92vw);
     z-index: 6;
     overflow: hidden;
     pointer-events: none;
-    border-radius: 24px;
     contain: layout paint;
 }
 .pk-cb-slot {
@@ -2083,6 +2108,7 @@
     left: var(--x, 0%);
     top: 0;
     bottom: 0;
+    width: 33%;
     max-width: calc(100% - var(--x, 0%));
     display: flex;
     align-items: flex-end;
@@ -2096,23 +2122,27 @@
     72% { opacity: .92; }
     100% { transform: translate3d(0, -74%, 0); opacity: 0; }
 }
+/* 弹幕气泡：纯文字、无底色、无描边，只用一层轻投影保证压在封面上也读得清 */
 .pk-cb-bubble {
     pointer-events: auto;
     position: relative;
-    max-width: min(280px, 100%);
-    padding: 9px 13px 8px;
-    border-radius: 16px 16px 16px 6px;
+    width: 100%;
+    max-width: 100%;
+    padding: 5px 2px 4px;
+    border-radius: 8px;
     cursor: pointer;
     outline: none;
     color: var(--text-1);
-    background: var(--glass-overlay-bg);
-    border: 1px solid var(--glass-rim);
-    box-shadow: var(--glass-inset), var(--glass-shadow);
-    -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-sat));
-    backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-sat));
-    transition: background var(--dur-2) var(--ease), color var(--dur-2) var(--ease), box-shadow var(--dur-2) var(--ease), transform var(--dur-2) var(--ease), opacity var(--dur-2) var(--ease);
+    background: transparent;
+    border: 0;
+    box-shadow: none;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    text-shadow: 0 1px 2px rgba(0, 0, 0, .78), 0 0 10px rgba(0, 0, 0, .58), 0 0 24px rgba(0, 0, 0, .38);
+    transition: color var(--dur-2) var(--ease), transform var(--dur-2) var(--ease), opacity var(--dur-2) var(--ease);
     -webkit-tap-highlight-color: transparent;
 }
+.pk-root[data-theme="light"] .pk-cb-bubble { text-shadow: 0 1px 3px rgba(255, 255, 255, .92), 0 0 14px rgba(255, 255, 255, .72); }
 .pk-cb-bubble p {
     margin: 0;
     font-size: 13px;
@@ -2131,8 +2161,9 @@
     gap: 8px;
     margin-top: 5px;
     min-width: 0;
-    font-size: 11px;
+    font-size: 10px;
     color: var(--text-3);
+    opacity: .82;
 }
 .pk-cb-by b {
     min-width: 0;
@@ -2143,8 +2174,17 @@
     color: var(--text-2);
 }
 .pk-cb-likes { display: inline-flex; align-items: center; gap: 3px; white-space: nowrap; }
-.pk-cb-bubble:focus-visible { box-shadow: 0 0 0 2px var(--focus-halo), var(--glass-shadow); }
-@media (hover: hover) { .pk-cb-bubble:hover { background: var(--glass-card-bg-hover); } }
+.pk-cb-bubble:focus-visible { outline: 2px solid var(--focus-halo); outline-offset: 2px; }
+@media (hover: hover) { .pk-cb-bubble:hover { filter: brightness(1.16); } }
+
+/* 窄屏：弹幕层不铺太宽（避免溢出视口），轨道改为两条并排 + 第三轨复用第一列 */
+@media (max-width: 767.98px) {
+    .pk-comment-bubbles { top: -54px; bottom: -8px; width: min(220%, 92vw); }
+    .pk-cb-track { width: 46%; }
+    .pk-cb-track[data-pk-lane="0"] { left: 2%; }
+    .pk-cb-track[data-pk-lane="1"] { left: 52%; }
+    .pk-cb-track[data-pk-lane="2"] { left: 2%; }
+}
 
 /* 停止浮动：鼠标停在气泡区、点开一条、暂停播放、页面隐藏 */
 .pk-comment-bubbles.still .pk-cb-track { animation-play-state: paused; }
@@ -2152,7 +2192,7 @@
 /* 钉住的一条：浮到最前、全文展开；其余退后 */
 .pk-cb-bubble.lit {
     z-index: 2;
-    max-width: min(320px, calc(100% - 16px));
+    max-width: min(300px, 88%);
     cursor: default;
     background: var(--accent-fill);
     color: var(--on-accent);
@@ -2163,7 +2203,7 @@
 .pk-cb-bubble.lit p { -webkit-line-clamp: unset; display: block; max-height: 42vh; overflow-y: auto; font-size: 14px; line-height: 1.7; overscroll-behavior: contain; }
 .pk-cb-bubble.lit .pk-cb-by { color: var(--on-accent); opacity: .78; }
 .pk-cb-bubble.lit .pk-cb-by b { color: var(--on-accent); }
-.pk-cb-slot:has(.lit) .pk-cb-track { opacity: 1 !important; }
+.pk-cb-slot:has(.lit) .pk-cb-track { opacity: 1 !important; left: 0; width: 100%; max-width: none; }
 .pk-comment-bubbles.has-lit .pk-cb-bubble:not(.lit) { opacity: .28; filter: blur(1.5px); }
 .pk-cb-all {
     white-space: nowrap;

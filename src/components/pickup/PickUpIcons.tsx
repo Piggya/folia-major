@@ -30,6 +30,7 @@ const SYMBOLS: Record<string, string> = {
     min: '<path d="M3.5 8.5h3.7c.7 0 1.3-.6 1.3-1.3V3.5m12 0v3.7c0 .7.6 1.3 1.3 1.3h3.7m0 12h-3.7c-.7 0-1.3.6-1.3 1.3v-3.7m-12 0v-3.7c0-.7-.6-1.3-1.3-1.3H3.5"/>',
     sparkle: '<path d="m12 3 2.3 6.1L20.5 11.5l-6.2 2.3L12 20l-2.3-6.2L3.5 11.5l6.2-2.4z"/><path d="M19 3v3.5M20.8 4.8h-3.6"/>',
     list: '<path d="M8.5 6h12M8.5 12h12M8.5 18h12"/><circle cx="4" cy="6" r="1" fill="currentColor"/><circle cx="4" cy="12" r="1" fill="currentColor"/><circle cx="4" cy="18" r="1" fill="currentColor"/>',
+    'text-size': '<path d="M7.6 5.5 2.6 19.5M7.6 5.5l5 14"/><path d="M4.4 15.2h6.4"/><path d="M18.9 10.4 15.4 19.5M18.9 10.4l3.5 9.1"/><path d="M16.7 16.6h4.4"/>',
     shuffle: '<path d="m16.5 3.5 4 4-4 4"/><path d="M3.5 19.5 20.5 7.5M20.5 3.5h-4M3.5 4.5l5.5 5.5M20.5 20.5h-4M14 14.5l6.5 6"/>',
     repeat: '<path d="m17 2 4 4-4 4"/><path d="M3 11V9a3 3 0 0 1 3-3h15"/><path d="m7 22-4-4 4-4"/><path d="M21 13v2a3 3 0 0 1-3 3H3"/>',
     'repeat-one': '<path d="m17 2 4 4-4 4"/><path d="M3 11V9a3 3 0 0 1 3-3h15"/><path d="m7 22-4-4 4-4"/><path d="M21 13v2a3 3 0 0 1-3 3H3"/><path d="M11 9.5h1.5v5" stroke-width="1.7"/>',

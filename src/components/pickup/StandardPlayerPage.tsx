@@ -19,6 +19,17 @@ const lineWordStart = (l: Line, wi: number): number => {
     return l.startTime + (span * wi) / Math.max(1, l.words.length);
 };
 
+// 歌词设置：字号四档（与沉浸层同一套档位）与时间偏移三档
+const LYRIC_FONT_STOPS: Array<{ value: number; label: string }> = [
+    { value: 0.85, label: '小' },
+    { value: 1, label: '标准' },
+    { value: 1.15, label: '大' },
+    { value: 1.3, label: '特大' },
+];
+const LYRIC_LINE_PX = 19;
+const LYRIC_ACTIVE_PX = 26;
+const LYRIC_SMALL_PX = 12;
+
 interface Props {
     lines: Line[];
     activeLineIndex: number;
@@ -58,6 +69,8 @@ export const StandardPlayerPage: React.FC<Props> = ({ lines, activeLineIndex }) 
     const lyricOffsetMs = usePickUpStore(s => s.lyricOffsetMs);
     const adjustLyricOffset = usePickUpStore(s => s.adjustLyricOffset);
     const resetLyricOffset = usePickUpStore(s => s.resetLyricOffset);
+    const lyricFontScale = usePickUpStore(s => s.lyricFontScale);
+    const setLyricFontScale = usePickUpStore(s => s.setLyricFontScale);
     const openArtist = usePickUpStore(s => s.openArtist);
     const openAlbumFromSong = usePickUpStore(s => s.openAlbumFromSong);
     const openPlaySource = usePickUpStore(s => s.openPlaySource);
@@ -138,22 +151,22 @@ export const StandardPlayerPage: React.FC<Props> = ({ lines, activeLineIndex }) 
         };
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [qualityMenuOpen]);
-    // 歌词偏移三档菜单（+0.1 / −0.1 / 归零），交互与音质菜单一致：Esc 关闭并归还焦点、↑↓ 在 menuitem 间循环、点外部关闭；
-    // 点选任一档后菜单保持打开以便连续微调；Shell 的 Esc 白名单包含 [data-pk-offset-menu]，Esc 只关菜单不关播放页。
-    const [offsetMenuOpen, setOffsetMenuOpen] = useState(false);
-    const offsetMenuRef = useRef<HTMLDivElement>(null);
-    const offsetTriggerRef = useRef<HTMLButtonElement>(null);
+    // 歌词设置菜单（字号四档 + 偏移三档）：入口在底部控制行右侧，菜单向上弹出；
+    // 交互与音质菜单一致：Esc 关闭并归还焦点、↑↓ 在选项间循环、点外部关闭；Shell 的 Esc 白名单包含 [data-pk-offset-menu]，Esc 只关菜单不关播放页。
+    const [lyricMenuOpen, setLyricMenuOpen] = useState(false);
+    const lyricMenuRef = useRef<HTMLDivElement>(null);
+    const lyricTriggerRef = useRef<HTMLButtonElement>(null);
     useEffect(() => {
-        if (!offsetMenuOpen) return;
+        if (!lyricMenuOpen) return;
         const onKey = (e: KeyboardEvent) => {
-            const menu = offsetMenuRef.current;
-            const items = menu ? Array.from(menu.querySelectorAll<HTMLElement>('[role="menuitem"]')) : [];
+            const menu = lyricMenuRef.current;
+            const items = menu ? Array.from(menu.querySelectorAll<HTMLElement>('[role="menuitem"],[role="menuitemradio"]')) : [];
             if (!items.length) return;
             const cur = items.indexOf(document.activeElement as HTMLElement);
             if (e.key === 'Escape') {
                 e.preventDefault(); e.stopImmediatePropagation();
-                setOffsetMenuOpen(false);
-                offsetTriggerRef.current?.focus();
+                setLyricMenuOpen(false);
+                lyricTriggerRef.current?.focus();
             } else if (e.key === 'ArrowDown') {
                 e.preventDefault(); e.stopImmediatePropagation();
                 items[(cur + 1 + items.length) % items.length]?.focus();
@@ -164,8 +177,8 @@ export const StandardPlayerPage: React.FC<Props> = ({ lines, activeLineIndex }) 
         };
         const onDown = (e: PointerEvent) => {
             const t = e.target as Node | null;
-            if (t && (offsetMenuRef.current?.contains(t) || offsetTriggerRef.current?.contains(t))) return;
-            setOffsetMenuOpen(false);
+            if (t && (lyricMenuRef.current?.contains(t) || lyricTriggerRef.current?.contains(t))) return;
+            setLyricMenuOpen(false);
         };
         window.addEventListener('keydown', onKey, true);
         window.addEventListener('pointerdown', onDown, true);
@@ -173,7 +186,7 @@ export const StandardPlayerPage: React.FC<Props> = ({ lines, activeLineIndex }) 
             window.removeEventListener('keydown', onKey, true);
             window.removeEventListener('pointerdown', onDown, true);
         };
-    }, [offsetMenuOpen]);
+    }, [lyricMenuOpen]);
     const userUntilRef = useRef<number>(0);
     const [showBackCurrent, setShowBackCurrent] = useState(false);
     // 滚轮浏览偏移（px）：保持 overflow:hidden 与 transform 架构，滚轮时累加 manualOffset，2.6s 无操作或点「回到当前行」归零
@@ -340,7 +353,6 @@ export const StandardPlayerPage: React.FC<Props> = ({ lines, activeLineIndex }) 
                     </button>
                     <button type="button" className="pk-im-entry pk-im-entry-lg" onClick={openImmersive} title="一键进入沉浸动态歌词（快捷键 I）" data-pk-action="enter-immersive">
                         <Ic id="sparkle" size={16} />沉浸歌词
-                        <Ic id="max" size={14} style={{ opacity: .85 }} />
                     </button>
                     <button type="button" className="pk-icon-btn pk-bordered" onClick={toggleFullscreen} title="浏览器全屏" aria-label="全屏">
                         <Ic id="max" size={16} />
@@ -447,7 +459,7 @@ export const StandardPlayerPage: React.FC<Props> = ({ lines, activeLineIndex }) 
                                     ref={qualityBtnRef}
                                     type="button"
                                     className={`pk-pill-btn pk-quality-btn ${qualityMenuOpen ? 'open' : ''}`}
-                                    onClick={() => { setQualityMenuOpen(v => !v); setOffsetMenuOpen(false); }}
+                                    onClick={() => { setQualityMenuOpen(v => !v); setLyricMenuOpen(false); }}
                                     aria-haspopup="listbox"
                                     aria-expanded={qualityMenuOpen}
                                     title="音质"
@@ -489,7 +501,15 @@ export const StandardPlayerPage: React.FC<Props> = ({ lines, activeLineIndex }) 
                     {/* 歌词偏移入口位于右侧歌词区右下角（.pk-p-lyrics-col 内、.pk-p-lyrics-viewport 外部的同级容器），不占封面列。 */}
                 </div>
 
-                <div className="pk-p-lyrics-col">
+                <div
+                    className="pk-p-lyrics-col"
+                    data-pk-lyric-scale={lyricFontScale}
+                    style={{
+                        '--pk-lyric-size': `${Math.round(LYRIC_LINE_PX * lyricFontScale)}px`,
+                        '--pk-lyric-size-active': `${Math.round(LYRIC_ACTIVE_PX * lyricFontScale)}px`,
+                        '--pk-lyric-small': `${Math.round(LYRIC_SMALL_PX * lyricFontScale)}px`,
+                    } as React.CSSProperties}
+                >
                     <div
                         ref={viewportRef}
                         className="pk-p-lyrics-viewport"
@@ -518,7 +538,7 @@ export const StandardPlayerPage: React.FC<Props> = ({ lines, activeLineIndex }) 
                                     data-pk-line-index={i}
                                     data-pk-line-start={l.startTime.toFixed(3)}
                                     {...(active ? { 'data-pk-active-line-index': activeLineIndex, 'data-pk-lyric-now': lyricNow.toFixed(3) } : {})}
-                                    style={active ? { fontSize: 26, padding: '16px 12px', color: 'var(--lyric-hi)' } : undefined}
+                                    style={active ? { fontSize: 'var(--pk-lyric-size-active, 26px)', padding: '16px 12px', color: 'var(--lyric-hi)' } : undefined}
                                     onClick={() => handleLyricLineClick(l)}
                                 >
                                     {l.words.map((w, wi) => {
@@ -556,31 +576,6 @@ export const StandardPlayerPage: React.FC<Props> = ({ lines, activeLineIndex }) 
                     </div>
                     <button type="button" className={`pk-back-current ${showBackCurrent ? 'show' : ''}`} onClick={resumeFollow}>回到当前行 ↓</button>
                     </div>
-                    {/* 歌词偏移按钮位于歌词区右下角、viewport 外部同级容器。
-                        采用无底透明小字样式（常态 opacity .62，偏移非 0 时 .95 并显示数值）。
-                        菜单向上弹出三档（+0.1 / −0.1 / 归零），点选后保持打开，Esc 只关闭菜单；
-                        右对齐使用专用 .pk-align-right keyframe 避免居中位移动画拉回。 */}
-                    <div className="pk-offset-wrap pk-offset-wrap-lyrics" data-pk-lyric-offset-control="player">
-                        <button
-                            ref={offsetTriggerRef}
-                            type="button"
-                            className={`pk-offset-trigger ${lyricOffsetMs !== 0 ? 'has-val' : ''}`}
-                            onClick={() => { setOffsetMenuOpen(v => !v); setQualityMenuOpen(false); }}
-                            aria-haspopup="menu"
-                            aria-expanded={offsetMenuOpen}
-                            title="歌词时间偏移"
-                            data-pk-offset-trigger="true"
-                        >
-                            歌词偏移<span className="pk-num pk-offset-trigger-val" data-pk-offset-value="true">{lyricOffsetMs !== 0 ? formatOffsetSec(lyricOffsetMs) : ''}</span>
-                        </button>
-                        {offsetMenuOpen && (
-                            <div className="pk-offset-menu pk-align-right" role="menu" aria-label="歌词偏移" data-pk-offset-menu="true" ref={offsetMenuRef}>
-                                <button type="button" role="menuitem" className="pk-offset-opt" onClick={() => adjustLyricOffset(100)} data-pk-offset-action="plus">+0.1</button>
-                                <button type="button" role="menuitem" className="pk-offset-opt" onClick={() => adjustLyricOffset(-100)} data-pk-offset-action="minus">−0.1</button>
-                                <button type="button" role="menuitem" className="pk-offset-opt pk-offset-opt-reset" onClick={resetLyricOffset} data-pk-offset-action="reset">归零</button>
-                            </div>
-                        )}
-                    </div>
                 </div>
             </div>
 
@@ -608,6 +603,47 @@ export const StandardPlayerPage: React.FC<Props> = ({ lines, activeLineIndex }) 
                     <button type="button" className="pk-ctrl-btn" onClick={() => setQueueOpen(true)} title="列表" aria-label="列表">
                         <Ic id="list" size={20} />
                     </button>
+                    <div className="pk-lyric-wrap">
+                        <button
+                            ref={lyricTriggerRef}
+                            type="button"
+                            className={`pk-ctrl-btn pk-lyric-trigger ${lyricMenuOpen ? 'open' : ''}`}
+                            onClick={() => { setLyricMenuOpen(v => !v); setQualityMenuOpen(false); }}
+                            aria-haspopup="menu"
+                            aria-expanded={lyricMenuOpen}
+                            title="歌词设置"
+                            aria-label="歌词设置"
+                            data-pk-action="open-lyric-menu"
+                            data-pk-offset-trigger="true"
+                        >
+                            <Ic id="text-size" size={20} />
+                        </button>
+                        {lyricMenuOpen && (
+                            <div className="pk-offset-menu pk-align-right pk-lyric-menu" role="menu" aria-label="歌词设置" data-pk-lyric-menu="true" data-pk-offset-menu="true" ref={lyricMenuRef}>
+                                <div className="pk-lyric-menu-head">歌词设置</div>
+                                <div className="pk-lyric-row">
+                                    <span className="pk-lyric-row-label">字号</span>
+                                    <div className="pk-lyric-opts" role="group" aria-label="歌词字号">
+                                        {LYRIC_FONT_STOPS.map(stop => {
+                                            const on = Math.abs(lyricFontScale - stop.value) < 0.01;
+                                            return (
+                                                <button key={stop.value} type="button" role="menuitemradio" aria-checked={on} className={`pk-offset-opt pk-lyric-opt ${on ? 'active' : ''}`} onClick={() => setLyricFontScale(stop.value)} data-pk-font-scale={stop.value}>{stop.label}</button>
+                                            );
+                                        })}
+                                    </div>
+                                </div>
+                                <div className="pk-lyric-row">
+                                    <span className="pk-lyric-row-label">偏移</span>
+                                    <div className="pk-lyric-opts" role="group" aria-label="歌词时间偏移">
+                                        <button type="button" role="menuitem" className="pk-offset-opt pk-lyric-opt" onClick={() => adjustLyricOffset(100)} data-pk-offset-action="plus">+0.1</button>
+                                        <button type="button" role="menuitem" className="pk-offset-opt pk-lyric-opt" onClick={() => adjustLyricOffset(-100)} data-pk-offset-action="minus">−0.1</button>
+                                        <button type="button" role="menuitem" className="pk-offset-opt pk-lyric-opt pk-offset-opt-reset" onClick={resetLyricOffset} data-pk-offset-action="reset">归零</button>
+                                    </div>
+                                    <span className="pk-num pk-lyric-offset-val" data-pk-offset-value="true">{formatOffsetSec(lyricOffsetMs)}</span>
+                                </div>
+                            </div>
+                        )}
+                    </div>
                 </div>
             </div>
 
