@@ -2,7 +2,7 @@
 // PickUp 普通播放页：左大封面 + 唱片侧露 + 操作组，右逐词扫高歌词列表，底部限宽播放控制条。
 // 歌词解析来自 Folia parserCore（见 pickupBridge.ts），此处只负责常规列表展示与点击跳转。
 
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useMotionValueEvent } from 'framer-motion';
 import { usePickUpStore, selectCurrentSong } from './pickupStore';
 import { COVER_PALETTES, fmtTime } from './pickupMockData';
@@ -87,6 +87,8 @@ export const StandardPlayerPage: React.FC<Props> = ({ lines, activeLineIndex }) 
     // 热评气泡 + 全部评论面板：仅网易云来源曲目取评；页面隐藏时暂停气泡浮动
     const commentSongId = neteaseCommentIdOf(song);
     const hotComments = usePickUpHotComments(commentSongId);
+    const commentBubbles = usePickUpStore(s => s.commentBubbles);
+    const setCommentBubbles = usePickUpStore(s => s.setCommentBubbles);
     const [commentsOpen, setCommentsOpen] = useState(false);
     const [commentsStartId, setCommentsStartId] = useState<number | null>(null);
     const [pageHidden, setPageHidden] = useState(() => (typeof document !== 'undefined' ? document.hidden : false));
@@ -186,6 +188,31 @@ export const StandardPlayerPage: React.FC<Props> = ({ lines, activeLineIndex }) 
             window.removeEventListener('keydown', onKey, true);
             window.removeEventListener('pointerdown', onDown, true);
         };
+    }, [lyricMenuOpen]);
+    // 歌词设置菜单：以按钮中心居中向上弹出，越出视口左右边缘时整体平移回视口内（左右各留 10px）
+    useLayoutEffect(() => {
+        if (!lyricMenuOpen) return;
+        const place = () => {
+            const menu = lyricMenuRef.current;
+            const btn = lyricTriggerRef.current;
+            if (!menu || !btn) return;
+            menu.style.setProperty('--pk-menu-dx', '0px');
+            menu.style.removeProperty('--pk-menu-origin-x');
+            const b = btn.getBoundingClientRect();
+            const w = menu.offsetWidth;                       // 300px / 窄屏 218px，取实测值
+            const margin = 10;                                // 视口安全边距（要求 8–12px）
+            const vw = document.documentElement.clientWidth;
+            const btnCenter = b.left + b.width / 2;
+            const idealLeft = btnCenter - w / 2;              // 严格居中时的左边界
+            const maxLeft = Math.max(margin, vw - w - margin);
+            const left = Math.min(Math.max(idealLeft, margin), maxLeft);
+            menu.style.setProperty('--pk-menu-dx', `${Math.round(left - idealLeft)}px`);
+            // 缩放原点跟随按钮，夹取后动画仍「从按钮方向展开」
+            menu.style.setProperty('--pk-menu-origin-x', `${Math.round(btnCenter - left)}px`);
+        };
+        place();
+        window.addEventListener('resize', place);
+        return () => window.removeEventListener('resize', place);
     }, [lyricMenuOpen]);
     const userUntilRef = useRef<number>(0);
     const [showBackCurrent, setShowBackCurrent] = useState(false);
@@ -379,7 +406,15 @@ export const StandardPlayerPage: React.FC<Props> = ({ lines, activeLineIndex }) 
                                 </svg>
                             )}
                         </div>
-                        {commentSongId && <PickUpCommentBubbles page={hotComments} paused={!isPlaying || isLoadingTrack || !open || commentsOpen} hidden={pageHidden} onOpenAll={openComments} />}
+                        {commentSongId && (
+                            <PickUpCommentBubbles
+                                page={hotComments}
+                                paused={!isPlaying || isLoadingTrack || !open || commentsOpen}
+                                hidden={pageHidden}
+                                enabled={commentBubbles}
+                                onOpenAll={openComments}
+                            />
+                        )}
                     </div>
                     <div className="pk-p-song-title">{song.title}</div>
                     <div className="pk-p-song-sub" data-pk-song-sub="true">
@@ -450,6 +485,20 @@ export const StandardPlayerPage: React.FC<Props> = ({ lines, activeLineIndex }) 
                                     data-pk-comment-count={hotComments?.total || 0}
                                 >
                                     <Ic id="list" size={12} />评论{hotComments?.total ? <span className="pk-num"> {hotComments.total.toLocaleString('zh-CN')}</span> : null}
+                                </button>
+                                <button
+                                    type="button"
+                                    role="switch"
+                                    aria-checked={commentBubbles}
+                                    aria-label="封面弹幕评论"
+                                    className="pk-bubble-switch"
+                                    onClick={() => setCommentBubbles(!commentBubbles)}
+                                    title={commentBubbles ? '弹幕评论：已开，点击关闭' : '弹幕评论：已关，点击打开'}
+                                    data-pk-action="toggle-comment-bubbles"
+                                    data-pk-bubbles-on={commentBubbles ? '1' : '0'}
+                                >
+                                    <i className="pk-bs-dot" aria-hidden="true" />
+                                    弹幕
                                 </button>
                             </div>
                         )}
@@ -619,7 +668,7 @@ export const StandardPlayerPage: React.FC<Props> = ({ lines, activeLineIndex }) 
                             <Ic id="text-size" size={20} />
                         </button>
                         {lyricMenuOpen && (
-                            <div className="pk-offset-menu pk-align-right pk-lyric-menu" role="menu" aria-label="歌词设置" data-pk-lyric-menu="true" data-pk-offset-menu="true" ref={lyricMenuRef}>
+                            <div className="pk-offset-menu pk-lyric-menu" role="menu" aria-label="歌词设置" data-pk-lyric-menu="true" data-pk-offset-menu="true" ref={lyricMenuRef}>
                                 <div className="pk-lyric-menu-head">歌词设置</div>
                                 <div className="pk-lyric-row">
                                     <span className="pk-lyric-row-label">字号</span>
@@ -632,7 +681,7 @@ export const StandardPlayerPage: React.FC<Props> = ({ lines, activeLineIndex }) 
                                         })}
                                     </div>
                                 </div>
-                                <div className="pk-lyric-row">
+                                <div className="pk-lyric-row pk-lyric-offset-row">
                                     <span className="pk-lyric-row-label">偏移</span>
                                     <div className="pk-lyric-opts" role="group" aria-label="歌词时间偏移">
                                         <button type="button" role="menuitem" className="pk-offset-opt pk-lyric-opt" onClick={() => adjustLyricOffset(100)} data-pk-offset-action="plus">+0.1</button>

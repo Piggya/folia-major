@@ -72,6 +72,8 @@ export const STORAGE_KEYS = {
     immersiveGlow: 'pickup_immersive_glow',
     immersiveBgAnim: 'pickup_immersive_bg_anim',
     immersiveHarmony: 'pickup_immersive_harmony',
+    /** 播放页封面热评弹幕开关（本机 localStorage，'1' 开 / '0' 关；缺省 = 开） */
+    commentBubbles: 'pickup_comment_bubbles',
 } as const;
 
 /** 切歌过渡内核时间参数（毫秒 / 秒） */
@@ -413,6 +415,9 @@ export interface PickUpStoreState {
     /** 和声字幕开关（默认开） */
     immersiveHarmony: boolean;
 
+    /** 封面热评弹幕总开关（默认开；关闭只停弹幕，「评论 N」计数与「全部评论」面板不受影响） */
+    commentBubbles: boolean;
+
     searchResult: {
         kw: string;
         tab: SearchTab;
@@ -492,6 +497,7 @@ export interface PickUpStoreState {
     setImmersiveGlow: (g: ImmersiveGlow) => void;
     setImmersiveBgAnim: (on: boolean) => void;
     setImmersiveHarmony: (on: boolean) => void;
+    setCommentBubbles: (on: boolean) => void;
     /** 恢复沉浸层 6 项可调项默认值（动效回到 auto = 跟随设备） */
     resetImmersivePrefs: () => void;
 
@@ -1382,6 +1388,7 @@ const doResolveAndPlay = async (song: PickUpSong, token: number, startPosSec = 0
         immersiveGlow: readImmersiveGlow(),
         immersiveBgAnim: readImmersiveBool(STORAGE_KEYS.immersiveBgAnim, true),
         immersiveHarmony: readImmersiveBool(STORAGE_KEYS.immersiveHarmony, true),
+        commentBubbles: readImmersiveBool(STORAGE_KEYS.commentBubbles, true),
 
         searchResult: null,
         searchLoading: false,
@@ -2065,6 +2072,10 @@ const doResolveAndPlay = async (song: PickUpSong, token: number, startPosSec = 0
         setImmersiveHarmony: (on) => {
             safeSet(STORAGE_KEYS.immersiveHarmony, on ? '1' : '0');
             set({ immersiveHarmony: on });
+        },
+        setCommentBubbles: (on) => {
+            safeSet(STORAGE_KEYS.commentBubbles, on ? '1' : '0');
+            set({ commentBubbles: on });
         },
         resetImmersivePrefs: () => {
             safeSet(STORAGE_KEYS.immersiveFontWeight, '700');

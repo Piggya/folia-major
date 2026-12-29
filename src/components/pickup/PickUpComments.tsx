@@ -257,8 +257,10 @@ export const PickUpCommentBubbles: React.FC<{
     page: PickUpCommentPage | null;
     paused?: boolean;
     hidden?: boolean;
+    /** 弹幕总开关（默认 true）。false：停播 + 松开钉住 + 整层淡出（不卸载），240ms 后清空已浮起气泡 */
+    enabled?: boolean;
     onOpenAll: (commentId?: number) => void;
-}> = memo(function PickUpCommentBubbles({ page, paused = false, hidden = false, onOpenAll }) {
+}> = memo(function PickUpCommentBubbles({ page, paused = false, hidden = false, enabled = true, onOpenAll }) {
     const list = useMemo(() => {
         const items = page?.items || [];
         const short = items.filter((c) => glyphCount(c.text) <= SHORT_GLYPHS);
@@ -272,7 +274,7 @@ export const PickUpCommentBubbles: React.FC<{
     const madeRef = useRef(0);
     const listRef = useRef(list);
     listRef.current = list;
-    const still = Boolean(paused) || held || hidden || lit !== null;
+    const still = Boolean(paused) || held || hidden || lit !== null || !enabled;
 
     // 列表变化（切歌）：清掉旧曲气泡与钉住状态
     useEffect(() => {
@@ -281,6 +283,19 @@ export const PickUpCommentBubbles: React.FC<{
         nextRef.current = 0;
         madeRef.current = 0;
     }, [page]);
+
+    // 关闭：立刻松开钉住态（释放 document 级 pointerdown/keydown 监听），保留已浮起气泡让整层淡出，
+    // 240ms 后（淡出结束）再清空 DOM 与轮播游标；240ms 内重新打开则取消清空，气泡原地续播
+    useEffect(() => {
+        if (enabled) return;
+        setLit(null);
+        setHeld(false);
+        const t = window.setTimeout(() => { setUp([]); nextRef.current = 0; madeRef.current = 0; }, 240);
+        return () => window.clearTimeout(t);
+    }, [enabled]);
+
+    // 打开：madeRef 归零让第一条立刻浮起；nextRef 不动，评论不从头重复
+    useEffect(() => { if (enabled) madeRef.current = 0; }, [enabled]);
 
     // 浮动节拍：静止时不新增；首个气泡立即出现，之后每 2.6s 一条，最多同时 4 条
     useEffect(() => {
@@ -326,11 +341,13 @@ export const PickUpCommentBubbles: React.FC<{
 
     return (
         <div
-            className={`pk-comment-bubbles bubbles ${still ? 'still' : ''} ${lit !== null ? 'has-lit' : ''}`}
+            className={`pk-comment-bubbles bubbles ${still ? 'still' : ''} ${lit !== null ? 'has-lit' : ''} ${enabled ? '' : 'off'}`}
             role="region"
             aria-label="网易云热评"
+            aria-hidden={!enabled}
             data-pk-comment-bubbles="true"
             data-pk-bubbles-state={still ? 'still' : 'running'}
+            data-pk-bubbles-enabled={enabled ? 'true' : 'false'}
             onMouseEnter={() => setHeld(true)}
             onMouseLeave={() => setHeld(false)}
         >
