@@ -227,7 +227,12 @@ export default async function viteConfig(_config: ConfigEnv): Promise<UserConfig
           // API navigations must reach the deployment platform instead of the SPA shell. Opening a
           // local cover in its own tab is a navigation too, and the cover route already answers it.
           // [Folia 自部署改动] /source/ 为 AGPL-3.0 修改部分源码的静态说明页，同样交给 nginx 直接应答，不走 SPA 回退。
-          navigateFallbackDenylist: [/^\/api(?:\/|$)/, /^\/__folia_cover\//, /^\/source(?:\/|$)/]
+          navigateFallbackDenylist: [
+            /^\/api(?:\/|$)/,
+            /^\/__folia_cover\//,
+            /^\/source(?:\/|$)/,
+            /^\/(?:robots\.txt|sitemap\.xml)(?:\?|$)/,
+          ]
         },
         manifest: {
           name: '拾音 PickUp · 静听此刻',

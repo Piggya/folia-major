@@ -4,7 +4,8 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="referrer" content="no-referrer" />
-    <meta name="description" content="拾音 PickUp · 静听此刻 —— 常规在线音乐播放器，支持多平台聚合搜索与 Folia 沉浸动态歌词" />
+    <meta name="description" content="拾音 PickUp 是一款在线音乐播放器。你可以在浏览器里搜索网易云音乐、酷狗音乐和 QQ 音乐的歌曲，浏览歌单、收藏喜欢的音乐，跟着逐字动态歌词听歌。" />
+    <link rel="canonical" href="https://music.xyspace.asia/" />
     <meta name="theme-color" content="#0b0c11" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -333,6 +334,22 @@
         } catch (e) { /* ignore */ }
       })();
     </script>
+    <noscript>
+      <style>
+        #app-splash { display: none; }
+        html body { overflow: auto; }
+        .pickup-intro {
+          max-width: 36rem;
+          margin: 0 auto;
+          padding: 12vh 1.5rem 3rem;
+          font: 1rem/1.85 system-ui, sans-serif;
+          color: #e4e4e7;
+        }
+        .pickup-intro h1 { font-size: 2rem; font-weight: 600; }
+        .pickup-intro p { margin-top: 1rem; }
+        .pickup-intro a { color: #c4b5fd; text-decoration: underline; }
+      </style>
+    </noscript>
   </head>
   <body>
     <!-- [Folia 自部署改动] AGPL-3.0 §13：仅在 ?legacy=1 回退到 Folia 原界面时显示（拾音新壳自带左下角 AGPL 备注） -->
@@ -438,6 +455,14 @@
         }
       })();
     </script>
+    <noscript>
+      <main class="pickup-intro">
+        <h1>拾音 PickUp</h1>
+        <p>拾音是一款在线音乐播放器。一次搜索，就能找到来自网易云音乐、酷狗音乐和 QQ 音乐的歌曲。你可以浏览歌单、收藏喜欢的音乐，在浏览器里边听边看逐字动态歌词。</p>
+        <p>请启用 JavaScript 并刷新页面，即可搜索和播放音乐。</p>
+        <p>拾音基于 Folia 二次开发，遵循 AGPL-3.0 许可协议。<a href="/source/">查看源码与许可说明</a></p>
+      </main>
+    </noscript>
     <div id="root"></div>
     <script type="module" src="/src/index.tsx"></script>
   </body>
