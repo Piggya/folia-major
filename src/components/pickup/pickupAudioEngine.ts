@@ -58,6 +58,7 @@ class PickupAudioEngine {
     private crossfading = false;
     /** 交叉淡化代次：abortCrossfade / 新一次 crossfade 递增，旧的 finish/play 回调据此作废 */
     private crossfadeGen = 0;
+    private playRequest = 0;
     /** 交叉淡化定时器（WebAudio 斜坡结束）与无 WebAudio 退化阶梯定时器 */
     private crossfadeTimer = 0;
     private fallbackFadeTimer = 0;
@@ -120,7 +121,8 @@ class PickupAudioEngine {
     ensureGraph(): void {
         try {
             if (!this.ctx) {
-                const Ctx = window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+                const host: { AudioContext?: typeof AudioContext; webkitAudioContext?: typeof AudioContext } = window;
+                const Ctx = host.AudioContext ?? host.webkitAudioContext;
                 if (!Ctx) return;
                 this.ctx = new Ctx();
                 this.analyser = this.ctx.createAnalyser();
@@ -256,6 +258,7 @@ class PickupAudioEngine {
     loadSource(url: string, autoplay: boolean): void {
         if (!url) return;
         const d = this.active();
+        this.playRequest++;
         d.expectPlay = autoplay;
         this.lyricTime.set(0);
         this.playTime.set(0);
@@ -272,6 +275,7 @@ class PickupAudioEngine {
     }
 
     async tryPlay(): Promise<boolean> {
+        const request = ++this.playRequest;
         const d = this.active();
         d.expectPlay = true;
         this.ensureGraph();
@@ -279,6 +283,7 @@ class PickupAudioEngine {
             await d.el.play();
             return true;
         } catch {
+            if (d !== this.active() || request !== this.playRequest) return false;
             if (d.el.paused) {
                 this.handlers.onPlayStateChange?.(false);
             }
@@ -289,12 +294,14 @@ class PickupAudioEngine {
     pause(): void {
         // 交叉淡化进行中按暂停：先打断淡化（standby 停掉、旧 deck 恢复主音量），再暂停旧 deck，避免新曲继续出声
         if (this.crossfading) this.abortCrossfade();
+        this.playRequest++;
         this.active().expectPlay = false;
         this.active().el.pause();
         this.handlers.onPlayStateChange?.(false);
     }
 
     stopAndClear(): void {
+        this.playRequest++;
         for (const id of ['a', 'b'] as DeckId[]) {
             const d = this.decks[id];
             d.expectPlay = false;
@@ -342,7 +349,7 @@ class PickupAudioEngine {
      * 把 URL 写到 standby deck 预载（不播放、不发声），等到 canplay（或 loadeddata 兜底）后 resolve。
      * 每次调用递增 gen：旧调用的监听器/超时全部作废（连点时旧 preload 不会把新 preload 的监听摘掉，也不会被旧 error 误判）。
      */
-    preloadOnStandby(url: string): Promise<{ ok: boolean }> {
+    preloadOnStandby(url: string, matchPlayback = false): Promise<{ ok: boolean }> {
         return new Promise((resolve) => {
             if (!url) { resolve({ ok: false }); return; }
             const d = this.standby();
@@ -353,6 +360,7 @@ class PickupAudioEngine {
             let timer = 0;
             const cleanup = () => {
                 window.clearTimeout(timer);
+                d.el.removeEventListener('seeked', onReady);
                 d.el.removeEventListener('canplay', onReady);
                 d.el.removeEventListener('loadeddata', onReady);
                 d.el.removeEventListener('error', onErr);
@@ -364,12 +372,27 @@ class PickupAudioEngine {
                 if (this.preloadGen === gen) this.pendingPreload = null;
                 resolve({ ok });
             };
-            const onReady = () => { if (this.preloadGen === gen) done(true); };
+            // 同曲换档必须验证当前播放位置的数据也可用，开头可播不代表目标分段可播。
+            let alignAttempts = 0;
+            const onReady = () => {
+                if (this.preloadGen !== gen || settled || d.el.seeking || d.el.readyState < 2) return;
+                if (matchPlayback) {
+                    const target = this.getCurrentTime();
+                    const tolerance = this.isPaused() ? 0.025 : 0.25;
+                    if (Math.abs(d.el.currentTime - target) > tolerance) {
+                        if (++alignAttempts > 3) { done(false); return; }
+                        try { d.el.currentTime = target; } catch { done(false); }
+                        return;
+                    }
+                }
+                done(true);
+            };
             const onErr = () => { if (this.preloadGen === gen) { d.expectPlay = false; done(false); } };
             // 预载超时（18s）：与后端取流 28s 超时错开，超时即取消 standby，旧曲继续播
             timer = window.setTimeout(() => { if (this.preloadGen === gen) { d.expectPlay = false; done(false); } }, 18000);
             this.pendingPreload = { gen, cleanup: () => { if (!settled) { settled = true; cleanup(); resolve({ ok: false }); } } };
             d.expectPlay = false;
+            d.el.addEventListener('seeked', onReady);
             d.el.addEventListener('canplay', onReady);
             d.el.addEventListener('loadeddata', onReady);
             d.el.addEventListener('error', onErr);
@@ -378,7 +401,7 @@ class PickupAudioEngine {
                     d.el.src = url;
                     d.el.load();
                 } else if (d.el.readyState >= 2) {
-                    done(true);
+                    onReady();
                 } else {
                     d.el.load();
                 }
@@ -401,11 +424,14 @@ class PickupAudioEngine {
      * 返回的 Promise 在「淡化完成并完成 deck 交换」后 resolve(true)；若 standby 未就绪/play() 被拒/
      * 淡化途中被 abortCrossfade() 或新的 crossfade 抢占，则 resolve(false)（旧 deck 已恢复主音量继续播放）。
      */
-    crossfadeToStandby(ms = 300): Promise<boolean> {
+    crossfadeToStandby(ms = 300, matchPlayback = false): Promise<boolean> {
         if (this.crossfading) return Promise.resolve(false);
         const from = this.active();
         const to = this.standby();
         if (!to.el.getAttribute('src')) return Promise.resolve(false);
+        // 同曲换音质只在新流可用后交接。等待加载期间用户仍可改变进度。
+        const keepPaused = matchPlayback && from.el.paused;
+        if (matchPlayback && (to.el.seeking || to.el.readyState < 2 || to.el.error)) return Promise.resolve(false);
         const gen = ++this.crossfadeGen;
         this.crossfading = true;
         this.ensureGraph();
@@ -426,10 +452,14 @@ class PickupAudioEngine {
             } else {
                 try { to.el.volume = 0; to.el.muted = false; } catch { /* ignore */ }
             }
-            to.expectPlay = true;
+            to.expectPlay = !keepPaused;
             const durationMs = Math.max(0, Math.min(1000, Number.isFinite(ms) ? ms : 300));
             const finish = () => {
                 if (this.crossfadeGen !== gen) return;
+                if (to.el.error || (matchPlayback && Math.abs(to.el.currentTime - from.el.currentTime) > 0.5)) {
+                    this.abortCrossfade();
+                    return;
+                }
                 this.clearCrossfadeTimer();
                 // 旧 deck 暂停并清空，避免后台继续出声/占用解码器
                 try {
@@ -451,6 +481,10 @@ class PickupAudioEngine {
                 this.lyricTime.set(this.getLyricTime());
                 settle(true);
             };
+            if (keepPaused) {
+                finish();
+                return;
+            }
             to.el.play().then(() => {
                 // play() 等待期间被 abort / 抢占（gen 已变）：本次淡化作废
                 if (this.crossfadeGen !== gen) return;
@@ -536,12 +570,6 @@ class PickupAudioEngine {
         } catch { /* ignore */ }
     }
 
-    /** 仅当 standby 当前 src 等于给定 URL 时才取消（旧 token 迟到时不误伤新预载）。 */
-    cancelStandbyIfSrc(url: string): void {
-        if (!url) return;
-        if (this.peekStandbySrc() === url) this.cancelStandby();
-    }
-
     private clearCrossfadeTimer(): void {
         if (this.crossfadeTimer) {
             window.clearTimeout(this.crossfadeTimer);
@@ -620,14 +648,15 @@ class PickupAudioEngine {
                 this.playTime.set(t);
                 this.lyricTime.set(this.getLyricTime());
             }
-            if (playing && this.analyser && this.freqData) {
-                this.analyser.getByteFrequencyData(this.freqData);
-                this.audioBands.spectrum.set(this.freqData);
+            const bins = this.freqData;
+            if (playing && this.analyser && bins) {
+                this.analyser.getByteFrequencyData(bins);
+                this.audioBands.spectrum.set(bins);
                 const avg = (from: number, to: number): number => {
                     let sum = 0;
                     const a = Math.max(0, from);
-                    const b = Math.min(this.freqData!.length, to);
-                    for (let i = a; i < b; i++) sum += this.freqData![i];
+                    const b = Math.min(bins.length, to);
+                    for (let i = a; i < b; i++) sum += bins[i];
                     return b > a ? sum / (b - a) / 255 : 0;
                 };
                 const bass = avg(0, 4);

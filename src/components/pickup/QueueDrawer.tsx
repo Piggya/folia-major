@@ -17,7 +17,16 @@ export const QueueDrawer: React.FC = () => {
     const clearQueue = usePickUpStore(s => s.clearQueue);
     const pushToast = usePickUpStore(s => s.pushToast);
     const immersiveOpen = usePickUpStore(s => s.immersiveOpen);
-
+    const visible = open && !immersiveOpen;
+    const drawer = React.useRef<HTMLElement>(null);
+    React.useEffect(() => {
+        if (!visible) return;
+        const previous = document.activeElement;
+        drawer.current?.querySelector<HTMLButtonElement>('button:not(:disabled)')?.focus({ preventScroll: true });
+        return () => {
+            if (previous instanceof HTMLElement && previous.isConnected) previous.focus({ preventScroll: true });
+        };
+    }, [visible]);
     return (
         <>
             <div
@@ -25,6 +34,8 @@ export const QueueDrawer: React.FC = () => {
                 onClick={() => setQueueOpen(false)}
             />
             <aside
+                ref={drawer}
+                inert={!visible}
                 className={`pk-queue-drawer ${open && !immersiveOpen ? 'open' : ''}`}
                 aria-label="列表"
                 data-pk-drawer="queue"

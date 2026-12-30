@@ -12,6 +12,7 @@
 //    active_online_provider_id 直接写 localStorage（不调 Folia store setter，避免触发 Folia 旧账户切换清理）。
 
 import { create } from 'zustand';
+import i18n from '../../i18n/config';
 import { PlayerState } from '../../types';
 import type { LyricData } from '../../types';
 import { usePlaybackStore } from '../../stores/usePlaybackStore';
@@ -33,9 +34,10 @@ import {
     PLATFORMS,
     fallbackPlaylistMeta,
 } from './pickupMockData';
-import { pickupDataService, getLocalLoggedPlatforms, PickupSessionError, type ProfileInfo, type ResolvePlaybackResult } from './pickupDataService';
+import { accountGuard, pickupDataService, getLocalLoggedPlatforms, PickupSessionError, type ProfileInfo, type ResolvePlaybackResult } from './pickupDataService';
 import { getPickupAudioEngine } from './pickupAudioEngine';
-
+import { readStoredString as safeGet, removeStoredKey, setStoredString } from '../../stores/storagePrimitives';
+import { loadTrackDetails, QUALITY_LABELS } from './pickupTrackDetails';
 export type PickupThemeMode = 'dark' | 'light';
 
 export type QualityId = 'standard' | 'high' | 'lossless';
@@ -86,7 +88,7 @@ export const PREFETCH_TTL_MS = 30000;       // 预取结果有效期（上游 CD
 export interface PendingSwitch {
     /** 目标曲目（下一首） */
     song: PickUpSong;
-    /** 目标曲目在（已更新的）队列中的下标 */
+    /** 目标曲目在候选队列中的下标 */
     targetIndex: number;
     /** 本次切换的 token（与 playTokenSeq 对齐；连点时旧 token 失效） */
     token: number;
@@ -94,19 +96,16 @@ export interface PendingSwitch {
     startedAt: number;
     /** 来源：用户点选/上一首/下一首/曲末自动续播（自动续播不产生可见「正在切换」提示） */
     reason: 'user' | 'auto';
-    /** 换歌单点歌时旧曲不在新队列里：旧曲快照，selectCurrentSong 在 currentQueueIndex=-1 时用它兜底（标题/封面/进度仍显示旧曲） */
-    keepSong?: PickUpSong;
+    queue: PickUpSong[];
+    playlistName: string;
+    source: PickUpPlaySource;
 }
 
 /** 曲末预取缓存（后台已 resolve + preload 到 standby deck 的下一首）。 */
 interface NextPrefetch {
     song: PickUpSong;
-    url: string;
-    targetIndex: number;
-    /** 目标曲目所在队列（用于校验队列是否变化） */
+    result: ResolvePlaybackResult;
     queueRef: PickUpSong[];
-    /** 目标曲目所属歌单/来源名 */
-    playlistName: string;
     at: number;
 }
 
@@ -119,17 +118,15 @@ const readLyricOffsetMs = (): number => {
     return Math.min(LYRIC_OFFSET_LIMIT_MS, Math.max(-LYRIC_OFFSET_LIMIT_MS, Math.round(n / LYRIC_OFFSET_STEP_MS) * LYRIC_OFFSET_STEP_MS));
 };
 
-const QUALITY_LABELS: Record<QualityId, string> = { standard: '标准', high: '高', lossless: '无损' };
-const QUALITY_ORDER: QualityId[] = ['standard', 'high', 'lossless'];
 const readClassicTuningLocal = () => {
     const d = { enableWordRotation: true, wordSpacing: 0.7, breathingFloatMultiplier: 1, useLegacyLayout: false, avoidOverlap: false };
     const raw = readJson<Partial<typeof d>>(STORAGE_KEYS.classicTuning, {});
     return {
-        enableWordRotation: raw.enableWordRotation ?? d.enableWordRotation,
+        enableWordRotation: typeof raw.enableWordRotation === 'boolean' ? raw.enableWordRotation : d.enableWordRotation,
         wordSpacing: typeof raw.wordSpacing === 'number' ? Math.min(2, Math.max(0, raw.wordSpacing)) : d.wordSpacing,
         breathingFloatMultiplier: typeof raw.breathingFloatMultiplier === 'number' ? Math.min(2, Math.max(0, raw.breathingFloatMultiplier)) : d.breathingFloatMultiplier,
-        useLegacyLayout: raw.useLegacyLayout ?? d.useLegacyLayout,
-        avoidOverlap: raw.avoidOverlap ?? d.avoidOverlap,
+        useLegacyLayout: typeof raw.useLegacyLayout === 'boolean' ? raw.useLegacyLayout : d.useLegacyLayout,
+        avoidOverlap: typeof raw.avoidOverlap === 'boolean' ? raw.avoidOverlap : d.avoidOverlap,
     };
 };
 const readLyricAlign = (): LyricAlign => {
@@ -169,19 +166,18 @@ const readImmersiveBool = (key: string, dflt: boolean): boolean => {
     return dflt;
 };
 
-const safeGet = (key: string): string | null => {
-    try { return localStorage.getItem(key); } catch { return null; }
-};
 const safeSet = (key: string, value: string): void => {
-    try { localStorage.setItem(key, value); } catch { /* ignore */ }
+    try { setStoredString(key, value); } catch { /* ignore */ }
 };
 const safeRemove = (key: string): void => {
-    try { localStorage.removeItem(key); } catch { /* ignore */ }
+    try { removeStoredKey(key); } catch { /* ignore */ }
 };
 const readJson = <T,>(key: string, fallback: T): T => {
     try {
         const raw = safeGet(key);
-        return raw ? (JSON.parse(raw) as T) : fallback;
+        const parsed: unknown = raw ? JSON.parse(raw) : null;
+        if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed) !== Array.isArray(fallback)) return fallback;
+        return parsed as T;
     } catch {
         return fallback;
     }
@@ -306,6 +302,7 @@ const defaultEmptySong = (): PickUpSong => EMPTY_SONG;
 
 export interface PickUpStoreState {
     theme: PickupThemeMode;
+    accountRevision: number;
     route: PickUpRoute;
     history: PickUpRoute[];
     searchInput: string;
@@ -453,6 +450,8 @@ export interface PickUpStoreState {
     previewPlatformContent: (p: PlatformId | '') => void;
     clearLocalAuthData: () => void;
     logoutOnePlatform: (p: PlatformId) => Promise<void>;
+    invalidateExternalLogin: () => void;
+    syncExternalLogin: () => void;
     refreshLoginVerification: (makeActive?: PlatformId | '') => Promise<void>;
 
     toggleLike: (id: number) => void;
@@ -532,7 +531,6 @@ let qrSessionSeq = 0;
 
 const clearQrTimer = () => {
     if (qrTimer !== null) {
-        window.clearInterval(qrTimer);
         window.clearTimeout(qrTimer);
         qrTimer = null;
     }
@@ -540,8 +538,19 @@ const clearQrTimer = () => {
 
 const localLikedSongs = (): PickUpSong[] => {
     const arr = readJson<PickUpSong[]>(STORAGE_KEYS.likedSongs, []);
-    if (!Array.isArray(arr)) return [];
-    return arr.filter((s) => s && typeof s.title === 'string' && Number.isFinite(s.id) && s.id > 0);
+    // 兼容老版本只记录标题和数字 id 的喜欢记录。仅在内存里补齐显示字段。
+    return arr.filter((s) => s && typeof s.title === 'string' && Number.isFinite(s.id) && s.id > 0)
+        .map((song) => ({
+            ...song,
+            uid: typeof song.uid === 'string' && song.uid ? song.uid : `local-${song.id}`,
+            artist: typeof song.artist === 'string' ? song.artist : '',
+            album: typeof song.album === 'string' ? song.album : '',
+            originSrc: validPlatParam(song.originSrc) || EMPTY_SONG.originSrc,
+            playSrc: validPlatParam(song.playSrc ?? null),
+            cover: Number.isSafeInteger(song.cover) ? song.cover : 0,
+            sec: Number.isFinite(song.sec) ? song.sec : 0,
+            dur: typeof song.dur === 'string' ? song.dur : EMPTY_SONG.dur,
+        }));
 };
 const localLikedIds = (songs: PickUpSong[]): number[] => {
     // 只保留本地确实存有完整曲目对象的喜欢 id，避免「角标计数 1、列表 0」不一致（旧版本在搜索结果页收藏时只写了 id）
@@ -564,13 +573,67 @@ const syncFoliaVolume = (percent: number) => {
 export const usePickUpStore = create<PickUpStoreState>((set, get) => {
     const params = new URLSearchParams(window.location.search);
     const overlay = params.get('overlay');
+    const startRoute = initialRoute();
     const initialSongs = localLikedSongs();
+    const collected = readJson<Record<string, PickUpPlaylist>>(STORAGE_KEYS.collectedItems, {});
+    const validCollections = Object.fromEntries(Object.entries(collected)
+        .filter(([, entry]) => entry && typeof entry.id === 'string' && typeof entry.name === 'string')
+        .map(([key, entry]) => [key, {
+            ...entry,
+            count: typeof entry.count === 'string' || typeof entry.count === 'number' ? String(entry.count) : '',
+            plays: typeof entry.plays === 'string' || typeof entry.plays === 'number' ? String(entry.plays) : '',
+            author: typeof entry.author === 'string' ? entry.author : '',
+            cover: Number.isSafeInteger(entry.cover) ? entry.cover : 0,
+            coverUrl: typeof entry.coverUrl === 'string' ? entry.coverUrl : undefined,
+        }] as const));
     const initialPlat = readInitialPlatform();
     // overlay=login 是直达弹层（立即显示）；自然首访由 PickUpShell 在挂载后 setTimeout(1000) 调 openLogin 延迟弹出
     const flagsLogin = overlay === 'login' || overlay === 'loginStep2';
     const shouldAutoLoginLater = !flagsLogin && shouldAutoOpenLogin();
 
-    const startQrPolling = (platform: PlatformId, key: string) => {
+    let verificationSeq = 0;
+    let accountSeq = 0;
+    let exploreSeq = 0;
+    let chartsSeq = 0;
+    let playlistIntent = 0;
+    const resetAccountViews = () => {
+        accountSeq++;
+        exploreSeq++;
+        chartsSeq++;
+        homeTokenSeq++;
+        libraryTokenSeq++;
+        searchTokenSeq++;
+        newIntent();
+        trackRevision++;
+        set({
+            accountRevision: accountSeq,
+            qualityProbing: false, vipNotice: null,
+            lyricStatus: get().lyricData ? 'ready' : 'idle',
+            searchResult: null, searchLoading: false, searchError: '',
+            homeData: null, homeLoading: false, homeError: '',
+            chartsData: [], chartsPreviews: [], chartsLoading: false,
+            exploreData: [], exploreLoading: false,
+            libraryData: null, libraryLoading: false, libraryError: '', libraryErrorCode: '',
+            playlistCache: {}, playlistLoading: false, playlistError: '',
+            playlistPlayPending: '', playlistPlayError: '',
+        });
+    };
+
+    const reloadBrowsingPage = () => {
+        const { route, loadCharts, loadExplore, loadPlaylistDetail } = get();
+        if (route.name === 'search') {
+            set({ searchInput: route.kw });
+            void get().runSearch(route.kw, route.tab || 'song');
+        }
+        if (route.name === 'charts') void loadCharts();
+        if (route.name === 'explore') {
+            if (route.cat) set({ exploreCat: route.cat });
+            void loadExplore();
+        }
+        if (route.name === 'playlist') void loadPlaylistDetail(route.pid);
+    };
+
+    const startQrPolling = (platform: PlatformId, key: string, isCurrent: () => boolean) => {
         clearQrTimer();
         const seq = ++qrSessionSeq;
         let stopped = false;
@@ -591,65 +654,71 @@ export const usePickUpStore = create<PickUpStoreState>((set, get) => {
             if (qr.status === 'expired' || qr.status === 'confirmed') return;
             try {
                 const r = await pickupDataService.checkQr(platform, key);
-                if (seq !== qrSessionSeq) return;
-                const state = String(r?.state || 'waiting');
+                if (seq !== qrSessionSeq || !isCurrent()) {
+                    stopped = true;
+                    return;
+                }
+                const state = r.state;
                 if (state === 'scanned') {
                     set((s) => ({
                         qrStatus: 'scanned',
                         qrSession: s.qrSession && s.qrSession.key === key ? { ...s.qrSession, status: 'scanned' } : s.qrSession,
                     }));
                 } else if (state === 'expired') {
+                    stopped = true;
                     set((s) => ({
                         qrSession: s.qrSession && s.qrSession.key === key ? { ...s.qrSession, status: 'expired', error: '二维码已过期，请点击刷新' } : s.qrSession,
                     }));
-                } else if (state === 'confirmed' && r.credential) {
+                } else if (state === 'confirmed') {
+                    stopped = true;
                     clearQrTimer();
-                    // 令牌只写本浏览器 localStorage（固定键名）
-                    pickupDataService.persistCredential(platform, r.credential);
+                    if (!r.credential || !pickupDataService.persistCredential(platform, r.credential)) {
+                        set({ qrSession: { ...qr, status: 'error', error: i18n.t('login.caseUnknown') } });
+                        return;
+                    }
+                    verificationSeq++;
+                    resetAccountViews();
                     if (r.profile) {
                         const prev = pickupDataService.getStoredProfiles();
                         prev[platform] = {
-                            id: String(r.profile.id || ''),
-                            nickname: String(r.profile.nickname || PLATFORMS[platform].name),
+                            id: r.profile.id,
+                            nickname: r.profile.nickname || PLATFORMS[platform].name,
                             avatarUrl: r.profile.avatarUrl || '',
-                            vipType: Number(r.profile.vipType || 0),
+                            vipType: r.profile.vipType ?? 0,
                         };
-                        try { localStorage.setItem('pickup_local_profiles', JSON.stringify(prev)); } catch { /* ignore */ }
+                        safeSet('pickup_local_profiles', JSON.stringify(prev));
                     }
-                    set((s) => ({
-                        qrSession: s.qrSession && s.qrSession.key === key ? { ...s.qrSession, status: 'confirmed' } : s.qrSession,
-                    }));
+                    set({
+                        profiles: pickupDataService.getStoredProfiles(),
+                        verifiedPlatforms: get().verifiedPlatforms.filter((p) => p !== platform),
+                        qrSession: { ...qr, status: 'confirmed' },
+                    });
                     safeSet(STORAGE_KEYS.loginPromptSeen, '1');
                     await get().refreshLoginVerification(platform);
-                    if (seq === qrSessionSeq) {
-                        set({ loginOpen: false, loginStep: 1, loginPreferred: null, qrStatus: 'waiting' });
+                    if (seq === qrSessionSeq && get().verifiedPlatforms.includes(platform)) {
+                        set({ loginOpen: false, qrSession: null, loginStep: 1, loginPreferred: null, qrStatus: 'waiting' });
                         get().pushToast(`已登录 ${PLATFORMS[platform].name}（凭据仅保存在本机浏览器）`);
+                    } else if (seq === qrSessionSeq) {
+                        set({ qrSession: { ...qr, status: 'error', error: i18n.t('login.caseUnknown') } });
                     }
-                    // 扫码成功后重拉该平台歌单（会话失效重扫场景立即自愈）
-                    void get().loadLibrary();
-                    if (get().platform === platform) void get().loadHome(true);
                 }
             } catch {
                 // 单次轮询网络失败不中断状态机，等待下一轮
+            } finally {
+                if (!stopped && seq === qrSessionSeq) {
+                    qrTimer = window.setTimeout(() => { void tick(); }, 2000);
+                }
             }
         };
         void tick();
-        qrTimer = window.setInterval(() => { void tick(); }, 2000);
     };
-
-    const withTimeoutMs = <T,>(p: Promise<T>, ms: number, fallback: T): Promise<T> =>
-    new Promise<T>((resolve) => {
-        const t = window.setTimeout(() => resolve(fallback), ms);
-        p.then((v) => { window.clearTimeout(t); resolve(v); }, () => { window.clearTimeout(t); resolve(fallback); });
-    });
-
     /* ==========================================================================================
      * 切歌过渡内核：pendingSwitch 意图态 + 双 deck 预取 + 300ms 交叉淡化 + 曲末 12s 预取
      * 设计要点：
      *  - 点歌/切歌时只写 pendingSwitch（不动 currentQueueIndex/currentUid/durationSec/lyricData/positionSec），
      *    旧声不断、标题与进度条仍是旧曲；resolve → preloadOnStandby → crossfadeToStandby(300) 完成后一次性 commit；
      *  - 预取超过 SWITCH_HINT_DELAY_MS(1500ms) 才把 switchingHint 置 true，文案数据「正在切换 →《下一首》」；
-     *  - 连点：token 递增，旧 token 的异步结果一律丢弃，并且旧请求回来时若 standby 已被它占用则 cancelStandby()；
+     *  - 只有新的播放操作能取消备用音轨。旧回调一律直接返回，即便新旧请求的 URL 相同。
      *  - 曲末前 PREFETCH_BEFORE_END_SEC(12s)：后台 resolve + preload 下一首到 standby deck 缓存（TTL 30s）；
      *    曲终 onEnded 命中缓存直接 crossfade（0 空窗），手动点下一首命中缓存也跳过 resolve；
      *  - loopMode==='one' 重播当前曲、prevSong 3 秒规则、首次起播/空队列、同曲换音质走老路径（不走过渡）。
@@ -667,12 +736,13 @@ export const usePickUpStore = create<PickUpStoreState>((set, get) => {
     /** 曲末自动预取缓存（standby deck 已预载的下一首） */
     let nextPrefetch: NextPrefetch | null = null;
     let nextPrefetchToken = 0;
-    /** 后台预取进行中（防止 onTimeUpdate 高频重复触发 resolve） */
-    let nextPrefetchInFlight = false;
+    // 每次进入一首曲目只主动预取一次，失败后仅在曲终或手动点歌时重试。
+    let attemptedQueue: PickUpSong[] | null = null;
+    let trackRevision = 0;
 
     const clearNextPrefetch = () => {
         nextPrefetch = null;
-        nextPrefetchInFlight = false;
+        attemptedQueue = null;
         nextPrefetchToken++;
     };
 
@@ -705,27 +775,39 @@ export const usePickUpStore = create<PickUpStoreState>((set, get) => {
         return (s.currentQueueIndex + 1) % s.queue.length;
     };
 
-    /** 首次起播/空队列/重播等「不需要过渡」的路径：保持旧 doResolveAndPlay 的语义（直接换 src）。 */
-    const legacyPlay = (song: PickUpSong, token: number, opts: { startPosSec?: number; qualityId?: QualityId; playlistName?: string; source?: PickUpPlaySource; queue?: PickUpSong[] } = {}) => {
-        const patch: Partial<PickUpStoreState> = { pendingSwitch: null, switchingHint: false, switchingTargetName: '', switchingText: '' };
-        clearSwitchHintTimer();
-        if (opts.queue) patch.queue = opts.queue;
-        if (opts.playlistName) patch.currentPlaylistName = opts.playlistName;
-        if (opts.source !== undefined) patch.playSource = opts.source;
-        set(patch);
-        void doResolveAndPlay(song, token, opts.startPosSec || 0, opts.qualityId);
+    const newIntent = (reuseStandby = false) => {
+        const token = ++playTokenSeq;
+        playlistIntent++;
+        clearNextPrefetch();
+        clearPending();
+        const engine = getPickupAudioEngine();
+        if (!reuseStandby && (engine.peekStandbySrc() || engine.isCrossfading())) engine.cancelStandby();
+        const state = get();
+        if (state.playlistPlayPending || state.isLoadingTrack) {
+            set({
+                playlistPlayPending: '', isLoadingTrack: false, isPlaying: !engine.isPaused(),
+                ...(!engine.hasSource() ? { lyricStatus: 'idle' as const } : {}),
+            });
+        }
+        return token;
     };
+
+    const cachedNext = (song: PickUpSong, queue: PickUpSong[]) =>
+        nextPrefetch && nextPrefetch.song.uid === song.uid && nextPrefetch.queueRef === queue
+            && Date.now() - nextPrefetch.at < PREFETCH_TTL_MS
+            && nextPrefetch.result.url === getPickupAudioEngine().peekStandbySrc()
+            ? nextPrefetch.result : undefined;
 
     /**
      * 统一入口：从当前状态切到目标曲目。
      *  - hasSource() 为 false（首启/空队列/上次播放失败清空）：直接走老路径，无过渡；
      *  - 否则进入 pendingSwitch：预取期间旧曲继续播，状态字段不动，canplay 后交叉淡化并一次性提交。
-     *  - prefetchedUrl 存在（曲末预取/连点命中）：跳过 resolve 直接预载该 URL。
+     *  - 曲末预取命中时，沿用完整解析结果和已预载的音轨。
      */
     const startSwitch = (
         song: PickUpSong,
         list: PickUpSong[],
-        opts: { targetIndex?: number; openPage?: boolean; playlistName?: string; source?: PickUpPlaySource; reason?: 'user' | 'auto'; prefetchedUrl?: string; qualityId?: QualityId } = {},
+        opts: { targetIndex?: number; openPage?: boolean; playlistName?: string; source?: PickUpPlaySource; reason?: 'user' | 'auto'; qualityId?: QualityId } = {},
     ) => {
         if (!song || !song.title) return;
         const s = get();
@@ -737,15 +819,11 @@ export const usePickUpStore = create<PickUpStoreState>((set, get) => {
             if (exist >= 0) idx = exist;
             else { queue.unshift({ ...song }); idx = 0; }
         }
-        const token = ++playTokenSeq;
-        // 新的切换开始：旧的曲末预取缓存与提示定时器作废
-        clearNextPrefetch();
-        clearSwitchHintTimer();
+        const cached = cachedNext(song, list);
+        const token = newIntent(Boolean(cached));
         const playlistName = opts.playlistName || s.currentPlaylistName || '正在播放';
         const source = opts.source === undefined ? s.playSource : opts.source;
         const engine = getPickupAudioEngine();
-        // 连点：若上一次切换正在交叉淡化，立刻打断（旧 deck 恢复主音量继续播），再开始新的预取
-        if (engine.isCrossfading()) engine.abortCrossfade();
         // 目标曲就是当前正在播的旧曲（队列内重复 uid / 连点回到旧曲）：旧 deck 还在响它，直接复用旧声，不走过渡。
         // 曲终（isEnded）不算「正在响」——交给下方过渡/续播路径处理。
         const isSameAsCurrent = Boolean(s.currentUid) && s.currentUid === song.uid && engine.hasSource() && !engine.isEnded();
@@ -763,11 +841,13 @@ export const usePickUpStore = create<PickUpStoreState>((set, get) => {
                 switchingText: '',
                 ...(opts.openPage ? { playerOpen: true, immersiveOpen: false } : {}),
             });
+            if (!s.pendingSwitch && opts.reason !== 'auto') engine.seek(0);
+            if (engine.isPaused()) void engine.tryPlay();
             return;
         }
         // 有活跃音源即可走过渡：曲终（isEnded）时旧声已结束，同样走「预载 → 淡化 → 一次性提交」，
         // 曲末预取命中时直接对已 canplay 的 standby deck 淡化交接（保持曲间无静音空窗）。
-        const canTransition = engine.hasSource() && (!engine.isEnded() || opts.reason === 'auto' || Boolean(opts.prefetchedUrl));
+        const canTransition = engine.hasSource();
 
         // 无活跃音源（首启/空队列）：不需要过渡，直接走老路径（此时仍一次性提交状态）
         if (!canTransition) {
@@ -795,34 +875,22 @@ export const usePickUpStore = create<PickUpStoreState>((set, get) => {
                 ...(opts.openPage ? { playerOpen: true, immersiveOpen: false } : {}),
             };
             set(patch);
+            trackRevision++;
             syncFoliaPlayerState(true);
-            void doResolveAndPlay(song, token, 0, opts.qualityId);
+            void resolveTrack(song, token, opts.qualityId);
             return;
         }
 
-        // 过渡路径：只写 pendingSwitch（队列可以换新——pendingSwitch.targetIndex 指向新队列里的目标曲目；
-        // currentQueueIndex 仍指旧曲在队列里的位置，若旧曲不在新队列里则 selectCurrentSong 按 currentUid 兜底找旧曲，
-        // 找不到会回退到 EMPTY_SONG —— 为避免「换歌单点歌时标题瞬间变占位」，这里把旧曲保留在新队列首位? 不：
-        // 旧曲不在新队列时 currentQueueIndex 指向的位置可能是别的歌，所以只在旧曲仍在新队列时保留其下标，否则令 currentQueueIndex=-1，
-        // 同时把旧曲缓存到 pendingSwitch.keepSong，selectCurrentSong 在 -1 时优先用 keepSong）。
-        const prevSong = selectCurrentSong(s);
-        const prevUid = s.currentUid;
-        // 旧曲若仍在新队列里：currentQueueIndex 指到它在「新队列」里的位置（标题/封面仍显示旧曲）；
-        // 旧曲不在新队列里：currentQueueIndex = -1，由 pendingSwitch.keepSong 兜底显示旧曲。
-        const keepPrevIdx = prevUid ? indexOfUid(queue, prevUid) : s.currentQueueIndex;
+        // 旧曲仍在播放。候选列表只在交叉淡化成功后提交。
         set({
             vipNotice: null,
-            queue,
-            // 旧曲若仍在队列里，currentQueueIndex 跟着指到它的新位置；不在则 -1（selectCurrentSong 用 keepSong 兜底）
-            currentQueueIndex: prevUid ? keepPrevIdx : s.currentQueueIndex,
             pendingSwitch: {
                 song,
                 targetIndex: idx,
                 token,
                 startedAt: Date.now(),
                 reason: opts.reason || 'user',
-                // 换歌单/换列表时旧曲不在新队列：把旧曲快照留给 selectCurrentSong（标题/封面/进度仍显示旧曲）
-                keepSong: prevUid && keepPrevIdx < 0 ? prevSong : undefined,
+                queue, playlistName, source,
             },
             switchingHint: false,
             switchingTargetName: song.title,
@@ -841,254 +909,103 @@ export const usePickUpStore = create<PickUpStoreState>((set, get) => {
             }, SWITCH_HINT_DELAY_MS);
         }
 
-        // 曲末预取命中（URL 已预载在 standby deck）：跳过 resolve 直接交叉淡化（0 空窗）。
-        // 歌词：缓存里只有 URL 没有随流 lyric → commitSwitch 后 backfillLyricAsync 以新 token 异步补齐（歌词跟随实际播放源）。
-        const prefHit = opts.prefetchedUrl && opts.prefetchedUrl === engine.peekStandbySrc();
-        if (prefHit) {
-            void finishSwitchWithPreloaded(song, idx, playlistName, source, token, opts.qualityId, null, opts.prefetchedUrl);
-            return;
-        }
-        // 有 prefetchedUrl 但 standby 已被覆盖/清空：走正常 resolve 重新取流
-        void resolveThenSwitch(song, idx, playlistName, source, token, opts.qualityId, undefined);
+        void resolveTrack(song, token, opts.qualityId, cached);
     };
 
-    /** 取流（可复用曲末预取缓存的 resolve 结果）→ preloadOnStandby → crossfadeToStandby → commitSwitch。 */
-    const resolveThenSwitch = async (
-        song: PickUpSong,
-        targetIndex: number,
-        playlistName: string,
-        source: PickUpPlaySource,
-        token: number,
-        qualityId: QualityId | undefined,
-        prefetchedUrl?: string,
+    const resolveTrack = async (
+        song: PickUpSong, token: number, qualityId?: QualityId,
+        cached?: ResolvePlaybackResult, replaceQuality = false, startAt = 0,
     ) => {
-        let url = prefetchedUrl || '';
-        let result: ResolvePlaybackResult | null = null;
-        if (!url) {
-            try {
-                result = await pickupDataService.resolvePlayback(song, wantedQuality(qualityId));
-            } catch (err) {
-                if (token !== playTokenSeq) return;
+        const engine = getPickupAudioEngine();
+        const pending = get().pendingSwitch;
+        if (!pending) set({ isLoadingTrack: true, ...(!replaceQuality ? { lyricStatus: 'loading' as const } : {}) });
+        const fail = (reason?: ResolvePlaybackResult) => {
+            if (token !== playTokenSeq) return;
+            const notice = vipNoticeCopy(song.title, reason ?? { code: 'network-error' });
+            if (pending || replaceQuality) {
+                engine.cancelStandby();
                 clearPending();
-                // 预取/取流失败：旧曲继续播（不 stopAndClear），只提示
-                get().pushToast('暂无可用音源');
-                if (get().pendingSwitch === null) {
-                    // 无旧曲可继续（极端：旧 deck 其实已不可播）才退回提示卡
-                    const cur = get();
-                    if (!cur.currentUid) {
-                        set({
-                            isLoadingTrack: false,
-                            vipNotice: {
-                                song,
-                                platform: song.originSrc,
-                                ...vipNoticeCopy(song.title, { code: 'network-error' }),
-                            },
-                        });
-                    }
-                }
-                return;
             }
-            if (token !== playTokenSeq) {
-                // 连点：旧 token 的 resolve 迟到 → 若 standby 已被它占用（理论上未写入，但保证不占）则取消
-                getPickupAudioEngine().cancelStandby();
-                return;
+            if (!pending && !replaceQuality) {
+                engine.stopAndClear();
+                syncFoliaPlayerState(false);
+                set({ isPlaying: false, positionSec: 0, lyricStatus: 'empty', qualityProbing: false });
             }
-            if (!result || !result.ok || !result.url) {
-                // 拿不到完整流：明确提示需会员/无版权，绝不静默换歌；旧曲继续播（若本来有旧曲）
-                clearPending();
-                const hadOld = getPickupAudioEngine().hasSource();
-                if (hadOld) {
-                    get().pushToast(result?.vip === true ? '需会员，未换歌' : '暂无可用音源');
-                } else {
-                    syncFoliaPlayerState(false);
-                }
-                if (!hadOld) {
-                    set({
-                        isPlaying: false,
-                        isLoadingTrack: false,
-                        positionSec: 0,
-                        lyricStatus: 'empty',
-                        qualityLevels: [],
-                        qualityProbing: false,
-                        playVia: '',
-                    });
-                }
-                set({
-                    vipNotice: {
-                        song,
-                        platform: song.originSrc,
-                        ...vipNoticeCopy(song.title, result),
-                    },
-                });
-                return;
-            }
-            url = result.url;
-        }
-
-        const engine = getPickupAudioEngine();
-        // 预载到 standby deck（不发声、旧声不断）
-        const pre = await engine.preloadOnStandby(url);
-        if (token !== playTokenSeq) {
-            // 连点：旧 token 的 preloadOnStandby 回来 → 必须 cancelStandby()，否则 standby 被旧 URL 占住。
-            // 用 cancelStandbyIfSrc 只清自己那份 URL，避免误伤新 token 已写入的预载。
-            engine.cancelStandbyIfSrc(url);
-            return;
-        }
-        if (!pre.ok) {
-            clearPending();
-            engine.cancelStandbyIfSrc(url);
-            get().pushToast('暂无可用音源');
-            return;
-        }
-        // 歌词解析放在淡化前：淡化一结束即可一次性提交（含 lyricData），避免「交接后 lyricStatus 还停在旧曲」
-        let lyricData: LyricData | null = null;
-        try {
-            const lyricMod = await import('./pickupLyrics');
-            lyricData = lyricMod.parseLyricPayload(result?.lyric);
-        } catch { /* ignore */ }
-        if (token !== playTokenSeq) {
-            engine.cancelStandbyIfSrc(url);
-            return;
-        }
-        await finishSwitchWithPreloaded(song, targetIndex, playlistName, source, token, qualityId, result, url, lyricData);
-    };
-
-    /** standby deck 已 canplay：300ms 交叉淡化 → 交换 deck → 一次性提交状态。 */
-    const finishSwitchWithPreloaded = async (
-        song: PickUpSong,
-        targetIndex: number,
-        playlistName: string,
-        source: PickUpPlaySource,
-        token: number,
-        qualityId?: QualityId,
-        result?: ResolvePlaybackResult | null,
-        url?: string,
-        preParsedLyric?: LyricData | null,
-    ) => {
-        const engine = getPickupAudioEngine();
-        if (token !== playTokenSeq) {
-            engine.cancelStandbyIfSrc(url || '');
-            return;
-        }
-        // 若目标 deck 的 src 与预期 URL 不一致（被其它预载覆盖），放弃过渡走重取
-        if (url && engine.peekStandbySrc() !== url) {
-            clearPending();
-            engine.cancelStandby();
-            return;
-        }
-        const ok = await engine.crossfadeToStandby(CROSSFADE_MS);
-        if (token !== playTokenSeq) {
-            // 淡化被新的切换打断（abortCrossfade 已让 crossfade resolve(false) 且旧 deck 恢复主音量）；不再提交旧目标
-            return;
-        }
-        if (!ok) {
-            clearPending();
-            get().pushToast('暂无可用音源');
-            return;
-        }
-        await commitSwitch(song, targetIndex, playlistName, source, token, qualityId, result || null, preParsedLyric);
-    };
-
-    /** 交接完成：一次性提交 index/title/duration/lyric/quality 等状态（歌词跟随实际播放源）。 */
-    const commitSwitch = async (
-        song: PickUpSong,
-        targetIndex: number,
-        playlistName: string,
-        source: PickUpPlaySource,
-        token: number,
-        qualityId?: QualityId,
-        result?: ResolvePlaybackResult | null,
-        preParsedLyric?: LyricData | null,
-    ) => {
-        clearSwitchHintTimer();
-        const engine = getPickupAudioEngine();
-        engine.setLoop(get().loopMode === 'one');
-        const updatedSong: PickUpSong = {
-            ...song,
-            playSrc: (result?.playSrc || song.playSrc || song.originSrc) as PickUpSong['playSrc'],
-            coverUrl: song.coverUrl || undefined,
+            set({ isLoadingTrack: false, vipNotice: { song, platform: song.originSrc, ...notice } });
         };
-        // 随流歌词（resolve 返回的 lyric）：优先用淡化前已解析好的，缺省时现解析（缓存命中路径 result 为空 → 走异步补歌词）
-        let lyricData: LyricData | null = preParsedLyric ?? null;
-        if (lyricData === null && result?.lyric) {
-            try {
-                const lyricMod = await import('./pickupLyrics');
-                lyricData = lyricMod.parseLyricPayload(result.lyric);
-            } catch { /* ignore */ }
-        }
-        if (token !== playTokenSeq) return;
-        const st = get();
-        const queue = st.queue.map((q) => (q.uid === song.uid ? updatedSong : q));
-        const idx = indexOfUid(queue, song.uid);
-        const qId: QualityId = result?.quality === 'lossless' ? 'lossless' : (result?.quality === 'high' ? 'high' : 'standard');
-        const qLabel = st.qualityLevels.find((l) => l.id === qId)?.label || QUALITY_LABELS[qId];
-        const haveLevels = st.qualityLevels.length > 0;
-        const measuredDur = engine.getDuration();
-        set({
-            queue,
-            currentUid: song.uid,
-            currentSongId: updatedSong.id,
-            currentQueueIndex: idx >= 0 ? idx : targetIndex,
-            currentPlaylistName: playlistName,
-            playSource: source,
-            durationSec: measuredDur > 0 ? measuredDur : (song.sec || 0),
-            positionSec: 0,
-            isPlaying: true,
-            isLoadingTrack: false,
-            pendingSwitch: null,
-            switchingHint: false,
-            switchingTargetName: '',
-            switchingText: '',
-            lyricData,
-            activeLineIndex: -1,
-            lyricStatus: lyricData ? 'ready' : 'loading',
-            ...(result ? {
-                quality: qLabel,
-                playVia: result.via || (result.tier === 'free' ? 'free' : 'account'),
-                playKbps: Number(result.bitrateKbps || 0),
-                qualityProbing: true,
-                ...(haveLevels ? {} : { qualityLevels: [{ id: qId, label: qLabel, kbps: Number(result.bitrateKbps || 0), format: result.audioFormat || '' }] }),
-            } : {}),
-        });
-        syncFoliaPlayerState(true);
-        if (result?.switched && updatedSong.playSrc) {
-            get().pushToast(`已切换至${PLATFORMS[updatedSong.playSrc]?.name || updatedSong.playSrc}`);
-        }
-        // 歌词跟随实际播放源：随流歌词缺失时异步补齐（backfillLyricAsync 以 token 校验，连点不串曲）
-        if (!lyricData) {
-            void backfillLyricAsync(song, token, result?.lyricRef);
-        }
-        // 后台探测该曲可用音质档位（同旧逻辑）
-        if (result) {
-            void (async () => {
-                try {
-                    const qr = await pickupDataService.probeQualities(song);
-                    if (token !== playTokenSeq) return;
-                    const rawLevels: any[] = Array.isArray(qr?.levels) ? qr.levels : [];
-                    const levels: QualityLevel[] = rawLevels.map((l: any) => ({ id: l.id as QualityId, label: String(l.label || QUALITY_LABELS[l.id as QualityId] || l.id), kbps: Number(l.kbps || 0), format: String(l.format || '') }));
-                    const uniq: QualityLevel[] = [];
-                    for (const id of QUALITY_ORDER) { const hit = levels.find((l) => l.id === id); if (hit) uniq.push(hit); }
-                    if (uniq.length) set({ qualityLevels: uniq, qualityProbing: false });
-                    else set({ qualityProbing: false });
-                } catch {
-                    if (token === playTokenSeq) set({ qualityProbing: false });
+        let result: ResolvePlaybackResult;
+        try {
+            result = cached ?? await pickupDataService.resolvePlayback(song, wantedQuality(qualityId));
+            if (token !== playTokenSeq) return;
+            if (!result.ok || !result.url) {
+                fail(result);
+                return;
+            }
+            if (pending || replaceQuality) {
+                const ready = Boolean(cached) || (await engine.preloadOnStandby(result.url, replaceQuality)).ok;
+                if (token !== playTokenSeq) return;
+                if (!ready || engine.peekStandbySrc() !== result.url) {
+                    fail();
+                    return;
                 }
-            })();
+                const switched = await engine.crossfadeToStandby(replaceQuality ? 0 : CROSSFADE_MS, replaceQuality);
+                if (token !== playTokenSeq) return;
+                if (!switched) {
+                    fail();
+                    return;
+                }
+            } else {
+                engine.loadSource(result.url, true);
+                if (startAt > 0) engine.seek(startAt);
+            }
+        } catch {
+            fail();
+            return;
         }
+
+        // 声音交接之后不再等待网络或模块加载，队列与当前曲同步更新。
+        clearSwitchHintTimer();
+        const state = get();
+        engine.setLoop(state.loopMode === 'one');
+        const current = { ...song, playSrc: result.playSrc || song.originSrc };
+        const index = pending?.targetIndex ?? state.currentQueueIndex;
+        const queue = [...(pending?.queue ?? state.queue)];
+        queue[index] = current;
+        const quality = result.quality === 'high' || result.quality === 'lossless' ? result.quality : 'standard';
+        const previous = replaceQuality ? state.qualityLevels : [];
+        const label = previous.find((item) => item.id === quality)?.label || QUALITY_LABELS[quality];
+        const kbps = Number(result.bitrateKbps) || 0;
+        const revision = ++trackRevision;
+        set({
+            queue, currentUid: song.uid, currentSongId: song.id, currentQueueIndex: index,
+            currentPlaylistName: pending?.playlistName ?? state.currentPlaylistName,
+            playSource: pending?.source ?? state.playSource,
+            durationSec: engine.getDuration() || song.sec || 0, positionSec: engine.getCurrentTime(),
+            isPlaying: !engine.isPaused(), isLoadingTrack: false,
+            pendingSwitch: null, switchingHint: false, switchingTargetName: '', switchingText: '',
+            lyricData: null, activeLineIndex: -1, lyricStatus: 'loading',
+            quality: label, playKbps: kbps, qualityProbing: true,
+            qualityLevels: previous.length ? previous : [{ id: quality, label, kbps, format: typeof result.audioFormat === 'string' ? result.audioFormat : '' }],
+            playVia: result.via || (result.tier === 'free' ? 'free' : 'account'),
+        });
+        syncFoliaPlayerState(!engine.isPaused());
+        if (replaceQuality) {
+            safeSet(STORAGE_KEYS.qualityPref, quality);
+            get().pushToast(`已切换音质：${label}`);
+        }
+        if (result.switched && current.playSrc) {
+            get().pushToast(`已切换至${PLATFORMS[current.playSrc]?.name || current.playSrc}`);
+        }
+        loadTrackDetails(current, result, quality, () => revision === trackRevision, set);
     };
 
-    /**
-     * 曲末自动预取：当 durationSec - positionSec < 12s 且 loopMode!=='one' 且队列>1 且无 pendingSwitch 时，
-     * 后台 resolve 下一首并 preload 到 standby deck 缓存（TTL 30s）。不触碰当前曲目状态。
-     */
     const maybePrefetchNext = () => {
         const s = get();
         if (s.pendingSwitch || s.isLoadingTrack) return;
         if (s.loopMode === 'one') return;
         if (!s.queue.length || s.queue.length <= 1) return;
         if (!s.currentUid) return;
-        if (nextPrefetchInFlight) return;
-        if (nextPrefetch && nextPrefetch.queueRef === s.queue && Date.now() - nextPrefetch.at < PREFETCH_TTL_MS) return;
+        if (!s.isPlaying || s.playlistPlayPending || attemptedQueue === s.queue) return;
         const nextIdx = computeNextIndex(s);
         if (nextIdx < 0 || nextIdx === s.currentQueueIndex) return;
         const next = s.queue[nextIdx];
@@ -1096,7 +1013,7 @@ export const usePickUpStore = create<PickUpStoreState>((set, get) => {
         const engine = getPickupAudioEngine();
         if (!engine.hasSource() || engine.isCrossfading()) return;
         const token = ++nextPrefetchToken;
-        nextPrefetchInFlight = true;
+        attemptedQueue = s.queue;
         const queueRef = s.queue;
         void (async () => {
             try {
@@ -1105,23 +1022,16 @@ export const usePickUpStore = create<PickUpStoreState>((set, get) => {
                 if (!r || !r.ok || !r.url) return;
                 if (get().pendingSwitch || get().queue !== queueRef) return;
                 const pre = await engine.preloadOnStandby(r.url);
-                if (token !== nextPrefetchToken) {
-                    // 预取期间被取消/切歌：若 standby 被这次预取占用则清掉
-                    engine.cancelStandby();
-                    return;
-                }
-                if (!pre.ok) return;
-                nextPrefetch = { song: next, url: r.url, targetIndex: nextIdx, queueRef, playlistName: get().currentPlaylistName, at: Date.now() };
-            } catch { /* 预取失败静默，曲终回退到正常 resolve */ }
-            finally {
-                if (token === nextPrefetchToken) nextPrefetchInFlight = false;
-            }
+                if (token !== nextPrefetchToken || !pre.ok) return;
+                nextPrefetch = { song: next, result: r, queueRef, at: Date.now() };
+            } catch { /* 曲终或手动选歌时再尝试。 */ }
         })();
     };
 
     /** 曲终续播：优先用曲末预取缓存（standby 已 canplay）直接交叉淡化 0 空窗；否则走正常 startSwitch。 */
     const onTrackEnded = () => {
         const s = get();
+        if (s.pendingSwitch || s.playlistPlayPending) return;
         if (s.loopMode === 'one') {
             // 单曲循环重播当前曲：不走过渡
             const engine = getPickupAudioEngine();
@@ -1137,175 +1047,42 @@ export const usePickUpStore = create<PickUpStoreState>((set, get) => {
         const nextIdx = computeNextIndex(s);
         const next = s.queue[nextIdx];
         if (!next) return;
-        const hit = nextPrefetch && nextPrefetch.song.uid === next.uid && nextPrefetch.queueRef === s.queue && Date.now() - nextPrefetch.at < PREFETCH_TTL_MS;
-        const prefUrl = hit ? nextPrefetch!.url : undefined;
-        nextPrefetch = null;
-        nextPrefetchInFlight = false;
-        nextPrefetchToken++;
-        // 曲终续播 reason='auto'：不显示「正在切换」提示（用户没在等），但仍走淡化交接
-        startSwitch(next, s.queue, { targetIndex: nextIdx, reason: 'auto', prefetchedUrl: prefUrl });
+        startSwitch(next, s.queue, { targetIndex: nextIdx, reason: 'auto' });
     };
 
 
-const backfillLyricAsync = async (song: PickUpSong, token: number, lyricRef: PickUpSong['lyricRef'] | undefined) => {
-    try {
-        const l = await withTimeoutMs(pickupDataService.resolveLyric(song, lyricRef), 6000, null);
-        if (token !== playTokenSeq) return;
-        const lyricMod = await import('./pickupLyrics');
-        let lyricData = lyricMod.parseLyricPayload(l as Parameters<typeof lyricMod.parseLyricPayload>[0]);
-        if (!lyricData && token === playTokenSeq) {
-            lyricData = await withTimeoutMs(lyricMod.fetchCrossSourceFallbackLyric(song), 4500, null);
+    // VIP / 无版权 / 取流失败提示采用「纯前端文案映射」——
+    // 后端 playback.mjs 返回的 message 带「不会自动换歌、也不会用翻唱或 Live 版本顶替」
+    // 「已尝试免费通道（含会员曲）…」这类解释长句；这里按 result.code / result.vip 归一成
+    // 短标题 + 一句话正文并令 detail 为空。后端一行不改、不重建容器、不重启任何服务。
+    const vipNoticeCopy = (
+        songTitle: string,
+        result: { code?: string; vip?: boolean } | null | undefined,
+    ): { title: string; message: string; detail: string; showLogin: boolean } => {
+        const code = result?.code || '';
+        const t = songTitle || '这首歌';
+        if (code === 'subscription-required' || result?.vip === true) {
+            return { title: '需要会员', message: `《${t}》暂无法播放完整版`, detail: '', showLogin: true };
         }
-        if (token !== playTokenSeq || !lyricData) {
-            if (token === playTokenSeq) set({ lyricStatus: get().lyricData ? get().lyricStatus : 'empty' });
-            return;
+        if (code === 'auth-required') {
+            return { title: '需要登录', message: `登录后可播放《${t}》完整版`, detail: '', showLogin: true };
         }
-        const curT = getPickupAudioEngine().getLyricTime();
-        const lines = lyricData.lines || [];
-        let idx = -1;
-        for (let i = 0; i < lines.length; i++) { if (lines[i].startTime <= curT) idx = i; else break; }
-        set({ lyricData, activeLineIndex: idx, lyricStatus: 'ready' });
-    } catch { /* ignore lyric backfill failure */ }
-};
-
-// VIP / 无版权 / 取流失败提示采用「纯前端文案映射」——
-// 后端 playback.mjs 返回的 message 带「不会自动换歌、也不会用翻唱或 Live 版本顶替」
-// 「已尝试免费通道（含会员曲）…」这类解释长句；这里按 result.code / result.vip 归一成
-// 短标题 + 一句话正文并令 detail 为空。后端一行不改、不重建容器、不重启任何服务。
-const vipNoticeCopy = (
-    songTitle: string,
-    result: { code?: string; vip?: boolean } | null | undefined,
-): { title: string; message: string; detail: string; showLogin: boolean } => {
-    const code = result?.code || '';
-    const t = songTitle || '这首歌';
-    if (code === 'subscription-required' || result?.vip === true) {
-        return { title: '需要会员', message: `《${t}》暂无法播放完整版`, detail: '', showLogin: true };
-    }
-    if (code === 'auth-required') {
-        return { title: '需要登录', message: `登录后可播放《${t}》完整版`, detail: '', showLogin: true };
-    }
-    if (code === 'network-error') {
-        // 取流超时 / 网络类失败与登录无关：不给「登录{平台}」入口，只提示可重试
-        return { title: '暂时无法播放', message: '网络超时或繁忙，请稍后重试', detail: '', showLogin: false };
-    }
-    if (code === 'not-playable') {
-        return { title: '暂无音源', message: `《${t}》暂未找到可播版本`, detail: '', showLogin: true };
-    }
-    return { title: '暂时无法播放', message: `《${t}》暂时无法播放`, detail: '', showLogin: true };
-};
-
-const doResolveAndPlay = async (song: PickUpSong, token: number, startPosSec = 0, qualityId?: QualityId) => {
-        set({ isLoadingTrack: true, lyricStatus: 'loading' });
-        let lyricData: LyricData | null = null;
-        try {
-            const pref = qualityId || (safeGet(STORAGE_KEYS.qualityPref) as QualityId | null) || 'standard';
-            const wanted = pref === 'high' || pref === 'lossless' ? pref : 'standard';
-            const result = await pickupDataService.resolvePlayback(song, wanted);
-            // 用户已经切了别的歌，丢弃迟到结果
-            if (token !== playTokenSeq) return;
-            if (!result || !result.ok || !result.url) {
-                // ④ 拿不到完整流：明确提示需会员/无版权，绝不静默换歌
-                getPickupAudioEngine().stopAndClear();
-                syncFoliaPlayerState(false);
-                set({
-                    isPlaying: false,
-                    isLoadingTrack: false,
-                    positionSec: 0,
-                    lyricStatus: 'empty',
-                    qualityLevels: [],
-                    qualityProbing: false,
-                    playVia: '',
-                    vipNotice: {
-                        song,
-                        platform: song.originSrc,
-                        ...vipNoticeCopy(song.title, result),
-                    },
-                });
-                return;
-            }
-
-            // 起播优先：拿到同源流 URL 立即加载播放，不被歌词或跨源词库查询阻塞（歌词异步补齐后按真实 currentTime 自动高亮）
-            const lyricMod = await import('./pickupLyrics');
-            lyricData = lyricMod.parseLyricPayload(result.lyric);
-            if (token !== playTokenSeq) return;
-            const updatedSong: PickUpSong = {
-                ...song,
-                playSrc: result.playSrc || song.originSrc,
-                coverUrl: song.coverUrl || undefined,
-            };
-            const queue = get().queue.map((q) => (q.uid === song.uid ? updatedSong : q));
-            const curIdx = queue.findIndex((q) => q.uid === song.uid);
-            set({
-                queue,
-                currentUid: song.uid,
-                currentSongId: updatedSong.id,
-                currentQueueIndex: curIdx >= 0 ? curIdx : get().currentQueueIndex,
-                lyricData,
-                lyricStatus: lyricData ? 'ready' : 'loading',
-                isLoadingTrack: false,
-            });
-            if (result.switched && updatedSong.playSrc) {
-                get().pushToast(`已切换至${PLATFORMS[updatedSong.playSrc]?.name || updatedSong.playSrc}`);
-            }
-            // 如实标注实际来源通道与音质（免费通道 = 公共聚合/洛雪等免费可用通道给出的可播直链）
-            const qId: QualityId = result.quality === 'lossless' ? 'lossless' : (result.quality === 'high' ? 'high' : 'standard');
-            // 若后端音质探测已按真实码率给出档位标签（如 high 档实测 1647kbps FLAC 标为「无损」），按钮与提示沿用同一标签，避免菜单当前项勾选丢失
-            const qLabel = get().qualityLevels.find((l) => l.id === qId)?.label || QUALITY_LABELS[qId];
-            const haveLevels = get().qualityLevels.length > 0;
-            set({
-                quality: qLabel,
-                playVia: result.via || (result.tier === 'free' ? 'free' : 'account'),
-                playKbps: Number(result.bitrateKbps || 0),
-                qualityProbing: true,
-                ...(haveLevels ? {} : { qualityLevels: [{ id: qId, label: qLabel, kbps: Number(result.bitrateKbps || 0), format: result.audioFormat || '' }] }),
-            });
-            // 异步探测该曲实际可用音质档位（后端按 standard/high/lossless 各取一次流，用真实码率比较；
-            // 只有 1 档时不显示切换按钮；切档后重新探测结果不变，不会把菜单收掉）
-            void (async () => {
-                try {
-                    const qr = await pickupDataService.probeQualities(song);
-                    if (token !== playTokenSeq) return;
-                    const rawLevels: any[] = Array.isArray(qr?.levels) ? qr.levels : [];
-                    const levels: QualityLevel[] = rawLevels.map((l: any) => ({ id: l.id as QualityId, label: String(l.label || QUALITY_LABELS[l.id as QualityId] || l.id), kbps: Number(l.kbps || 0), format: String(l.format || '') }));
-                    const uniq: QualityLevel[] = [];
-                    for (const id of QUALITY_ORDER) { const hit = levels.find((l) => l.id === id); if (hit) uniq.push(hit); }
-                    if (uniq.length) set({ qualityLevels: uniq, qualityProbing: false });
-                    else set({ qualityProbing: false });
-                } catch {
-                    if (token === playTokenSeq) set({ qualityProbing: false });
-                }
-            })();
-
-            const engine = getPickupAudioEngine();
-            engine.setLoop(get().loopMode === 'one');
-            engine.loadSource(result.url, true);
-            if (startPosSec > 0) engine.seek(startPosSec);
-
-            if (!lyricData) {
-                void backfillLyricAsync(song, token, result.lyricRef);
-            }
-        } catch (err) {
-            if (token !== playTokenSeq) return;
-            getPickupAudioEngine().stopAndClear();
-            syncFoliaPlayerState(false);
-            set({
-                isPlaying: false,
-                isLoadingTrack: false,
-                lyricStatus: 'error',
-                vipNotice: {
-                    song,
-                    platform: song.originSrc,
-                    ...vipNoticeCopy(song.title, { code: 'network-error' }),
-                },
-            });
+        if (code === 'network-error') {
+            // 取流超时 / 网络类失败与登录无关：不给「登录{平台}」入口，只提示可重试
+            return { title: '暂时无法播放', message: '网络超时或繁忙，请稍后重试', detail: '', showLogin: false };
         }
+        if (code === 'not-playable') {
+            return { title: '暂无音源', message: `《${t}》暂未找到可播版本`, detail: '', showLogin: true };
+        }
+        return { title: '暂时无法播放', message: `《${t}》暂时无法播放`, detail: '', showLogin: true };
     };
 
     return {
         theme: readInitialTheme(),
-        route: initialRoute(),
+        accountRevision: 0,
+        route: startRoute,
         history: [],
-        searchInput: initialRoute().name === 'search' ? (initialRoute() as { kw: string }).kw : '',
+        searchInput: startRoute.name === 'search' ? startRoute.kw : '',
         exploreCat: params.get('cat') || '推荐',
         platform: initialPlat,
         loggedPlatforms: getLocalLoggedPlatforms(),
@@ -1315,14 +1092,14 @@ const doResolveAndPlay = async (song: PickUpSong, token: number, startPosSec = 0
         likedIds: localLikedIds(initialSongs),
         likedSongs: initialSongs,
         collectedPlaylists: readJson<Record<string, boolean>>(STORAGE_KEYS.collectedPlaylists, {}),
-        collectedItems: readJson<Record<string, PickUpPlaylist>>(STORAGE_KEYS.collectedItems, {}),
+        collectedItems: validCollections,
 
         playerOpen: overlay === 'player' || overlay === 'immersive',
         immersiveOpen: overlay === 'immersive',
         queueOpen: false,
         loginOpen: flagsLogin,
-        loginStep: (overlay === 'loginStep2' ? 2 : 1) as 1 | 2,
-        loginPreferred: (['netease', 'qq', 'kugou', 'bodian'].includes(String(params.get('plat'))) ? params.get('plat') : null) as PlatformId | null,
+        loginStep: overlay === 'loginStep2' ? 2 : 1,
+        loginPreferred: validPlatParam(params.get('plat')) || (overlay === 'loginStep2' ? EMPTY_SONG.originSrc : null),
         qrStatus: 'waiting',
         qrSession: null,
         qrChecking: false,
@@ -1431,11 +1208,8 @@ const doResolveAndPlay = async (song: PickUpSong, token: number, startPosSec = 0
         handlePopState: () => {
             const r = initialRoute();
             set({ route: r });
-            if (r.name === 'search') { set({ searchInput: r.kw }); void get().runSearch(r.kw, r.tab || 'song'); }
-            else if (r.name === 'playlist') void get().loadPlaylistDetail(r.pid);
-            else if (r.name === 'library') void get().loadLibrary();
-            else if (r.name === 'explore') void get().loadExplore();
-            else if (r.name === 'charts') void get().loadCharts();
+            if (r.name === 'library') void get().loadLibrary();
+            else reloadBrowsingPage();
         },
         goBack: () => {
             const h = get().history;
@@ -1447,8 +1221,8 @@ const doResolveAndPlay = async (song: PickUpSong, token: number, startPosSec = 0
             const prev = h[h.length - 1];
             set({ route: prev, history: h.slice(0, -1) });
             writeRouteUrl(prev, 'replace');
-            if (prev.name === 'playlist') void get().loadPlaylistDetail(prev.pid);
-            else if (prev.name === 'library') void get().loadLibrary();
+            if (prev.name === 'library') void get().loadLibrary();
+            else reloadBrowsingPage();
         },
         setSearchInput: (s) => set({ searchInput: s }),
         setExploreCat: (cat) => {
@@ -1561,15 +1335,17 @@ const doResolveAndPlay = async (song: PickUpSong, token: number, startPosSec = 0
         choosePlatformForQr: (p) => {
             clearQrTimer();
             const seq = ++qrSessionSeq;
+            const isCurrent = accountGuard();
             set({ loginStep: 2, loginPreferred: p, qrStatus: 'waiting', qrSession: { platform: p, key: '', qrImg: '', appHint: PLATFORMS[p].qrAppHint, status: 'loading' } });
             pickupDataService.startQr(p).then((r) => {
-                if (seq !== qrSessionSeq || get().loginPreferred !== p) return;
+                if (seq !== qrSessionSeq || !isCurrent() || get().loginPreferred !== p) return;
                 if (!r || !r.ok || !r.key || !r.qrImg) {
                     set((s) => ({ qrSession: s.qrSession ? { ...s.qrSession, status: 'error', error: r?.message || '获取二维码失败，请点重试' } : s.qrSession }));
                     return;
                 }
-                set((s) => ({ qrSession: s.qrSession && s.qrSession.platform === p ? { ...s.qrSession, key: r.key!, qrImg: r.qrImg!, status: 'waiting', appHint: r.appHint || PLATFORMS[p].qrAppHint } : s.qrSession }));
-                startQrPolling(p, r.key);
+                const { key, qrImg } = r;
+                set((s) => ({ qrSession: s.qrSession && s.qrSession.platform === p ? { ...s.qrSession, key, qrImg, status: 'waiting', appHint: r.appHint || PLATFORMS[p].qrAppHint } : s.qrSession }));
+                startQrPolling(p, key, isCurrent);
             }).catch(() => {
                 if (seq === qrSessionSeq) {
                     set((s) => ({ qrSession: s.qrSession ? { ...s.qrSession, status: 'error', error: '网络请求失败，请点击重试' } : s.qrSession }));
@@ -1599,29 +1375,39 @@ const doResolveAndPlay = async (song: PickUpSong, token: number, startPosSec = 0
                 get().openLogin(p);
                 return;
             }
+            verificationSeq++;
+            if (p !== s.platform) resetAccountViews();
             writeActiveProviderLocal(p);
             set({ platform: p });
+            if (p !== s.platform) reloadBrowsingPage();
             void get().loadHome(true);
             void get().loadLibrary();
             get().pushToast(p ? `首页已切换为${PLATFORMS[p].name}` : '已切回未登录');
         },
         logoutOnePlatform: async (p) => {
-            await pickupDataService.logoutPlatform(p);
-            const localLogged = getLocalLoggedPlatforms();
+            verificationSeq++;
+            clearQrTimer();
+            qrSessionSeq++;
+            const cleanup = pickupDataService.logoutPlatform(p);
             const verified = get().verifiedPlatforms.filter((x) => x !== p);
-            const nextPlatform: PlatformId | '' = get().platform === p ? '' : get().platform;
-            if (get().platform === p) {
-                const otherVerified = verified[0] || '';
-                writeActiveProviderLocal(otherVerified);
-                set({ platform: otherVerified });
-            }
-            set({ loggedPlatforms: localLogged, verifiedPlatforms: verified, libraryData: null });
+            const next = get().platform === p ? verified[0] || '' : get().platform;
+            resetAccountViews();
+            writeActiveProviderLocal(next);
+            set({
+                platform: next, loggedPlatforms: getLocalLoggedPlatforms(), verifiedPlatforms: verified,
+                profiles: pickupDataService.getStoredProfiles(), qrSession: null, loginStep: 1,
+            });
             void get().loadHome(true);
+            reloadBrowsingPage();
+            if (next) void get().loadLibrary();
+            await cleanup;
             get().pushToast(`已退出 ${PLATFORMS[p].name}（本机凭据已清除）`);
         },
         clearLocalAuthData: () => {
             clearQrTimer();
             qrSessionSeq++;
+            verificationSeq++;
+            resetAccountViews();
             void pickupDataService.clearAllLocalAuth();
             writeActiveProviderLocal('');
             set({
@@ -1629,37 +1415,51 @@ const doResolveAndPlay = async (song: PickUpSong, token: number, startPosSec = 0
                 loggedPlatforms: [],
                 verifiedPlatforms: [],
                 profiles: {},
-                libraryData: null,
-                likedIds: [],
-                likedSongs: [],
-                collectedPlaylists: {},
-                collectedItems: {},
+                loginStep: 1, loginPreferred: null, qrStatus: 'waiting',
                 qrSession: null,
             });
-            safeRemove(STORAGE_KEYS.likedIds);
-            safeRemove(STORAGE_KEYS.likedSongs);
-            safeRemove(STORAGE_KEYS.collectedPlaylists);
-            safeRemove(STORAGE_KEYS.collectedItems);
             void get().loadHome(true);
+            reloadBrowsingPage();
             get().pushToast('已清除本机浏览器中的登录凭据与账号缓存');
         },
+        invalidateExternalLogin: () => {
+            verificationSeq++;
+            clearQrTimer();
+            qrSessionSeq++;
+            resetAccountViews();
+            set({
+                platform: '', verifiedPlatforms: [], profiles: {}, loggedPlatforms: getLocalLoggedPlatforms(),
+                qrSession: null, loginStep: 1, qrStatus: 'waiting', loginPreferred: null,
+            });
+        },
+        syncExternalLogin: () => {
+            void get().refreshLoginVerification(readInitialPlatform() || undefined);
+        },
         refreshLoginVerification: async (makeActive) => {
+            const seq = ++verificationSeq;
             const localLogged = getLocalLoggedPlatforms();
             set({ loggedPlatforms: localLogged });
             if (!localLogged.length) {
+                if (get().platform) resetAccountViews();
                 writeActiveProviderLocal('');
                 set({ platform: '', verifiedPlatforms: [], profiles: {} });
                 void get().loadHome(true);
+                reloadBrowsingPage();
                 return;
             }
-            const { verified, profiles } = await pickupDataService.verifyAllLocalLogins();
+            const { verified, profiles } = await pickupDataService.verifyAllLocalLogins(makeActive);
+            if (seq !== verificationSeq) return;
             const currentPlatform = get().platform;
-            const nextActive: PlatformId | '' = makeActive !== undefined
+            const nextActive: PlatformId | '' = makeActive && verified.includes(makeActive)
                 ? makeActive
                 : (currentPlatform && verified.includes(currentPlatform) ? currentPlatform : (verified[0] || ''));
+            if (currentPlatform !== nextActive) resetAccountViews();
             writeActiveProviderLocal(nextActive);
             set({ verifiedPlatforms: verified, loggedPlatforms: localLogged, profiles: { ...get().profiles, ...profiles }, platform: nextActive });
             void get().loadHome(true);
+            const page = get().route.name;
+            if (makeActive || currentPlatform !== nextActive || page === 'charts' || page === 'explore') reloadBrowsingPage();
+            if (nextActive) void get().loadLibrary();
         },
 
         toggleLike: (id) => {
@@ -1729,26 +1529,28 @@ const doResolveAndPlay = async (song: PickUpSong, token: number, startPosSec = 0
             }
         },
         loadExplore: async () => {
+            const seq = ++exploreSeq;
             const s = get();
             const plat = s.platform && s.verifiedPlatforms.includes(s.platform) ? s.platform : '';
             const cat = s.exploreCat || '推荐';
             set({ exploreLoading: true });
             try {
                 const list = await pickupDataService.getExplore(cat, plat, plat ? [plat] : []);
-                if (get().exploreCat === cat) set({ exploreData: list, exploreLoading: false });
+                if (seq === exploreSeq && get().exploreCat === cat) set({ exploreData: list, exploreLoading: false });
             } catch {
-                set({ exploreLoading: false });
+                if (seq === exploreSeq) set({ exploreLoading: false });
             }
         },
         loadCharts: async () => {
+            const seq = ++chartsSeq;
             const s = get();
             const plat = s.platform && s.verifiedPlatforms.includes(s.platform) ? s.platform : '';
             set({ chartsLoading: true });
             try {
                 const r = await pickupDataService.getCharts(plat, plat ? [plat] : []);
-                set({ chartsData: r.charts, chartsPreviews: r.previews, chartsLoading: false });
+                if (seq === chartsSeq) set({ chartsData: r.charts, chartsPreviews: r.previews, chartsLoading: false });
             } catch {
-                set({ chartsLoading: false });
+                if (seq === chartsSeq) set({ chartsLoading: false });
             }
         },
         loadPlaylistDetail: async (pid, force = false) => {
@@ -1757,14 +1559,17 @@ const doResolveAndPlay = async (song: PickUpSong, token: number, startPosSec = 0
                 set({ playlistLoading: false, playlistError: '' });
                 return;
             }
+            const revision = accountSeq;
             set({ playlistLoading: true, playlistError: '' });
             try {
                 const detail = await pickupDataService.getPlaylistDetail(pid);
+                if (revision !== accountSeq) return;
                 set((s) => ({
                     playlistCache: { ...s.playlistCache, [pid]: detail },
                     playlistLoading: false,
                 }));
             } catch (e) {
+                if (revision !== accountSeq) return;
                 set({ playlistLoading: false, playlistError: e instanceof Error ? e.message : '歌单加载失败' });
             }
         },
@@ -1779,12 +1584,13 @@ const doResolveAndPlay = async (song: PickUpSong, token: number, startPosSec = 0
             try {
                 const d = await pickupDataService.getLibrary(p);
                 if (seq !== libraryTokenSeq) return;
-                set({ libraryData: { ...d, profile: d.profile as ProfileInfo | null }, libraryLoading: false });
+                set({ libraryData: d, libraryLoading: false });
                 if (d.profile) {
                     set((s) => ({ profiles: { ...s.profiles, [p]: d.profile as ProfileInfo } }));
                 }
                 if (d.expired) {
                     // 凭据失效：从 verified 移除；波点额外提示登录已失效并引导重新扫码
+                    resetAccountViews();
                     set((s) => ({
                         verifiedPlatforms: s.verifiedPlatforms.filter((x) => x !== p),
                         platform: s.platform === p ? '' : s.platform,
@@ -1792,6 +1598,8 @@ const doResolveAndPlay = async (song: PickUpSong, token: number, startPosSec = 0
                         libraryErrorCode: p === 'bodian' ? 'session-expired' : '',
                     }));
                     writeActiveProviderLocal(get().platform);
+                    void get().loadHome(true);
+                    reloadBrowsingPage();
                     if (p === 'bodian') {
                         get().pushToast('波点登录已失效，请重新扫码');
                         get().openLogin('bodian');
@@ -1801,6 +1609,7 @@ const doResolveAndPlay = async (song: PickUpSong, token: number, startPosSec = 0
                 if (seq !== libraryTokenSeq) return;
                 if (e instanceof PickupSessionError) {
                     // 会话失效（-101 等）：不再吞成空歌单，保留原因展示，并从已验证列表移除、弹扫码窗引导重扫
+                    resetAccountViews();
                     set((s) => ({
                         libraryLoading: false,
                         libraryData: null,
@@ -1810,6 +1619,8 @@ const doResolveAndPlay = async (song: PickUpSong, token: number, startPosSec = 0
                         platform: s.platform === e.platform ? '' : s.platform,
                     }));
                     writeActiveProviderLocal(get().platform);
+                    void get().loadHome(true);
+                    reloadBrowsingPage();
                     get().pushToast(e.code === 'session-expired' ? '波点登录已失效，请重新扫码' : e.message);
                     if (!get().loginOpen) {
                         get().openLogin(e.platform);
@@ -1822,7 +1633,7 @@ const doResolveAndPlay = async (song: PickUpSong, token: number, startPosSec = 0
             }
         },
         runSearch: async (kw, tab) => {
-            const word = String(kw || '').trim();
+            const word = kw.trim();
             if (!word) return;
             const seq = ++searchTokenSeq;
             set({ searchLoading: true, searchError: '' });
@@ -1852,13 +1663,6 @@ const doResolveAndPlay = async (song: PickUpSong, token: number, startPosSec = 0
             const s = get();
             // 点歌即预取（旧声不断、状态栏仍显示旧曲），canplay 后 300ms 交叉淡化再一次性提交；
             // 无活跃音源（首启/空队列）时 startSwitch 内部自动走老路径。
-            // 特别：若目标就是当前正在播的那首（同 uid）且无 pendingSwitch → 不重复取流，直接从头重播（避免过渡到同一首）。
-            if (s.currentUid === song.uid && !s.pendingSwitch && getPickupAudioEngine().hasSource()) {
-                getPickupAudioEngine().seek(0);
-                void getPickupAudioEngine().tryPlay();
-                if (openPage) set({ playerOpen: true, immersiveOpen: false });
-                return;
-            }
             startSwitch(song, list && list.length ? list : [song], {
                 targetIndex: undefined,
                 openPage,
@@ -1891,9 +1695,12 @@ const doResolveAndPlay = async (song: PickUpSong, token: number, startPosSec = 0
                 return;
             }
             // 歌单卡只有摘要没有曲目：先取详情拿到 tracks 再入队播放（此前直接传空数组导致「无曲目」）
+            newIntent();
+            const intent = playlistIntent;
             set({ playlistPlayPending: pid, playlistPlayError: '' });
             try {
                 const detail = await pickupDataService.getPlaylistDetail(pid);
+                if (intent !== playlistIntent) return;
                 const tracks = detail?.tracks || [];
                 set((st) => ({ playlistCache: { ...st.playlistCache, [pid]: detail }, playlistPlayPending: '' }));
                 if (!tracks.length) {
@@ -1903,6 +1710,7 @@ const doResolveAndPlay = async (song: PickUpSong, token: number, startPosSec = 0
                 }
                 get().playSongs(shuffle ? [...tracks] : tracks, shuffle, { kind: 'playlist', pid, name: detail?.meta?.name || pid });
             } catch (e) {
+                if (intent !== playlistIntent) return;
                 const msg = e instanceof Error ? e.message : '网络错误';
                 set({ playlistPlayPending: '', playlistPlayError: msg });
                 get().pushToast('歌单曲目加载失败，请稍后重试');
@@ -1910,31 +1718,37 @@ const doResolveAndPlay = async (song: PickUpSong, token: number, startPosSec = 0
         },
         togglePlay: () => {
             const engine = getPickupAudioEngine();
-            // 双 deck 架构下读取当前活跃 deck 的方法，不再依赖单一 engine.el
-            if (!get().currentUid || !engine.hasSource()) {
+            const state = get();
+            const token = newIntent();
+            if (!engine.isPaused() || (state.isLoadingTrack && !engine.hasSource())) {
+                engine.pause();
+                set({ isPlaying: false });
+                syncFoliaPlayerState(false);
+                return;
+            }
+            if (!state.currentUid) {
                 // 尚未播放任何歌：播放当前首页热歌第一首（来源不可定位，保持 none）
                 const hot = get().homeData?.hotSongs || get().homeData?.newSongs || [];
                 if (hot.length) get().playSongs(hot);
                 else get().pushToast('请先点选一首歌曲');
                 return;
             }
-            if (engine.isPaused() || engine.isEnded()) {
-                void engine.tryPlay().then((ok) => {
-                    if (!ok && get().isLoadingTrack === false) {
-                        const s = get();
-                        const cur = s.queue[s.currentQueueIndex];
-                        if (cur) legacyPlay(cur, ++playTokenSeq, { startPosSec: engine.getCurrentTime() });
-                    }
-                });
-            } else {
-                engine.pause();
+            const cur = state.queue[state.currentQueueIndex];
+            if (!cur) return;
+            if (!engine.hasSource()) {
+                get().playSongAt(cur, state.queue, false, state.currentPlaylistName);
+                return;
             }
+            void engine.tryPlay().then((ok) => {
+                if (!ok && token === playTokenSeq) void resolveTrack(cur, token, undefined, undefined, false, engine.getCurrentTime());
+            });
         },
         nextSong: () => {
             const s = get();
             if (!s.queue.length) return;
             // 单曲循环：重播当前曲，不走过渡动画
             if (s.loopMode === 'one') {
+                newIntent();
                 const engine = getPickupAudioEngine();
                 if (engine.hasSource()) {
                     engine.seek(0);
@@ -1945,28 +1759,36 @@ const doResolveAndPlay = async (song: PickUpSong, token: number, startPosSec = 0
                 if (cur) get().playSongAt(cur, s.queue, false, s.currentPlaylistName);
                 return;
             }
-            const nextIdx = s.loopMode === 'off' ? Math.floor(Math.random() * s.queue.length) : (s.currentQueueIndex + 1) % s.queue.length;
-            const next = s.queue[nextIdx];
-            if (!next) return;
-            // 曲末预取缓存命中（同一队列、同一首、未过期）→ 跳过 resolve 直接用已预载 URL 交叉淡化
-            const hit = nextPrefetch && nextPrefetch.song.uid === next.uid && nextPrefetch.queueRef === s.queue && Date.now() - nextPrefetch.at < PREFETCH_TTL_MS;
-            const prefUrl = hit ? nextPrefetch!.url : undefined;
-            startSwitch(next, s.queue, { targetIndex: nextIdx, reason: 'user', prefetchedUrl: prefUrl });
+            const pending = s.pendingSwitch;
+            const queue = pending?.queue ?? s.queue;
+            const index = pending?.targetIndex ?? s.currentQueueIndex;
+            const nextIdx = s.loopMode === 'off' ? Math.floor(Math.random() * queue.length) : (index + 1) % queue.length;
+            startSwitch(queue[nextIdx], queue, {
+                targetIndex: nextIdx, source: pending?.source, playlistName: pending?.playlistName,
+            });
         },
         prevSong: () => {
             const s = get();
             if (!s.queue.length) return;
-            if (enginePos() > 3) {
+            if (!s.pendingSwitch && enginePos() > 3) {
+                newIntent();
                 get().seekTo(0);
                 return;
             }
-            const prevIdx = s.loopMode === 'off' ? Math.floor(Math.random() * s.queue.length) : (s.currentQueueIndex - 1 + s.queue.length) % s.queue.length;
-            const prev = s.queue[prevIdx];
-            if (prev) startSwitch(prev, s.queue, { targetIndex: prevIdx, reason: 'user' });
+            const pending = s.pendingSwitch;
+            const queue = pending?.queue ?? s.queue;
+            const index = pending?.targetIndex ?? s.currentQueueIndex;
+            const prevIdx = s.loopMode === 'off' ? Math.floor(Math.random() * queue.length) : (index - 1 + queue.length) % queue.length;
+            startSwitch(queue[prevIdx], queue, {
+                targetIndex: prevIdx, source: pending?.source, playlistName: pending?.playlistName,
+            });
         },
         seekTo: (sec) => {
             const clamped = Math.max(0, Math.min(get().durationSec || sec || 0, sec));
-            getPickupAudioEngine().seek(clamped);
+            const engine = getPickupAudioEngine();
+            // 同曲换档期间拖动进度条，最新的定位优先，旧的交接不能把进度拉回去。
+            if (get().isLoadingTrack && engine.hasSource()) newIntent();
+            engine.seek(clamped);
             set({ positionSec: clamped });
         },
         setVolume: (v) => {
@@ -1982,15 +1804,8 @@ const doResolveAndPlay = async (song: PickUpSong, token: number, startPosSec = 0
             if (!level) return;
             const cur = s.queue[s.currentQueueIndex];
             if (!cur) return;
-            const label = level.label || QUALITY_LABELS[id] || id;
-            set({ quality: label });
-            try { safeSet(STORAGE_KEYS.qualityPref, id); } catch { /* ignore */ }
-            get().pushToast(`已切换音质：${label}`);
-            // 同曲换音质：直接切换音源重新加载，不触发交叉淡化过渡
-            clearPending();
-            getPickupAudioEngine().cancelStandby();
-            const token = ++playTokenSeq;
-            await doResolveAndPlay(cur, token, 0, id);
+            const token = newIntent();
+            await resolveTrack(cur, token, id, undefined, true);
         },
         setLyricAlign: (a) => {
             safeSet(STORAGE_KEYS.lyricAlign, a);
@@ -2122,6 +1937,7 @@ const doResolveAndPlay = async (song: PickUpSong, token: number, startPosSec = 0
             const song = s.queue[index];
             if (!song) return;
             if (s.currentUid === song.uid && !s.pendingSwitch && getPickupAudioEngine().hasSource()) {
+                newIntent();
                 getPickupAudioEngine().seek(0);
                 void getPickupAudioEngine().tryPlay();
                 return;
@@ -2129,6 +1945,7 @@ const doResolveAndPlay = async (song: PickUpSong, token: number, startPosSec = 0
             startSwitch(song, s.queue, { targetIndex: index, reason: 'user' });
         },
         shuffleQueue: () => {
+            newIntent();
             const s = get();
             if (s.queue.length <= 1) return;
             const cur = s.queue[s.currentQueueIndex];
@@ -2140,6 +1957,7 @@ const doResolveAndPlay = async (song: PickUpSong, token: number, startPosSec = 0
             set({ queue: cur ? [cur, ...rest] : rest, currentQueueIndex: cur ? 0 : -1 });
         },
         clearQueue: () => {
+            newIntent();
             const s = get();
             const cur = s.queue[s.currentQueueIndex];
             if (cur) set({ queue: [cur], currentQueueIndex: 0 });
@@ -2214,8 +2032,6 @@ export const selectCurrentSong = (s: PickUpStoreState): PickUpSong => {
         const byUid = s.queue.find((x) => x.uid === s.currentUid);
         if (byUid) return byUid;
     }
-    // 切换歌单点歌预取期间，旧曲已不在新队列里 → 用 pendingSwitch.keepSong 保持标题/封面/歌手仍是旧曲
-    if (s.pendingSwitch?.keepSong) return s.pendingSwitch.keepSong;
     return defaultEmptySong();
 };
 

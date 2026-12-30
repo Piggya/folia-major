@@ -7,6 +7,10 @@
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import './pickupTheme.css';
+import './pickupGlass.css';
+import { GlassOptics } from './GlassOptics';
+import { GlassBackdrop } from './GlassBackdrop';
+import { watchAccountChanges } from './pickupDataService';
 import { usePickUpStore } from './pickupStore';
 import { PLATFORMS } from './pickupMockData';
 import { Ic, PICKUP_LOGO_SVG, PickUpIconSprite } from './PickUpIcons';
@@ -33,6 +37,7 @@ const isTypingEl = (t: EventTarget | null): boolean => {
 export const PickUpShell: React.FC = () => {
     const theme = usePickUpStore(s => s.theme);
     const route = usePickUpStore(s => s.route);
+    const accountRevision = usePickUpStore(s => s.accountRevision);
     const likedIds = usePickUpStore(s => s.likedIds);
     const platform = usePickUpStore(s => s.platform);
     const profiles = usePickUpStore(s => s.profiles);
@@ -102,7 +107,11 @@ export const PickUpShell: React.FC = () => {
                 if (!now.loginOpen && now.shouldAutoLoginLater) now.openLogin(null);
             }, delay);
         }
-        return () => { if (loginTimer) window.clearTimeout(loginTimer); };
+        const unsubscribe = watchAccountChanges(st.invalidateExternalLogin, st.syncExternalLogin);
+        return () => {
+            if (loginTimer) window.clearTimeout(loginTimer);
+            unsubscribe();
+        };
     }, []);
 
     // 路由切换复位滚动容器 scrollTop（instant，避免 CSS scroll-behavior:smooth 造成「整页抬高」观感）
@@ -142,16 +151,16 @@ export const PickUpShell: React.FC = () => {
             const onSlider = Boolean(target?.closest?.('[role="slider"]'));
 
             if (e.key === 'Escape') {
+                if (st.loginOpen) { e.preventDefault(); e.stopImmediatePropagation(); st.closeLogin(true); return; }
                 // 音质下拉菜单 / 歌词偏移菜单 / 沉浸层调节面板打开时，Esc 交给它们各自后注册的 window capture 监听器关闭自身（此处不 stopPropagation、不退出底层播放页或沉浸层）。
                 // Shell 的 window capture 先注册先执行，[data-pk-offset-menu] 必须在放行白名单里，否则 Esc 会直接关闭播放页而非只关菜单。
                 if (document.querySelector('[data-pk-quality-menu], [data-pk-offset-menu], [data-pk-panel="immersive-settings"], [data-pk-comment-panel], .pk-cb-bubble.lit')) return;
                 if (st.queueOpen) { e.preventDefault(); e.stopImmediatePropagation(); st.setQueueOpen(false); return; }
-                if (st.loginOpen) { e.preventDefault(); e.stopImmediatePropagation(); st.closeLogin(true); return; }
                 if (st.immersiveOpen) { e.preventDefault(); e.stopImmediatePropagation(); st.closeImmersive(); return; }
                 if (st.playerOpen) { e.preventDefault(); e.stopImmediatePropagation(); st.closePlayer(); return; }
                 return;
             }
-            if (typing) {
+            if (st.loginOpen || typing) {
                 return;
             }
             if (e.key === '/') {
@@ -160,8 +169,6 @@ export const PickUpShell: React.FC = () => {
                 searchInputRef.current?.focus();
                 return;
             }
-            // 登录弹层打开期间其余快捷键全部让路
-            if (st.loginOpen) return;
             if (e.repeat || e.defaultPrevented) return;
 
             if (e.code === 'Space') {
@@ -224,6 +231,7 @@ export const PickUpShell: React.FC = () => {
     return (
         <div className="pk-root pk-stage" data-theme={theme} id="pickupStage" data-testid="pickup-shell" data-pk-platform={platform || 'guest'}>
             <PickUpIconSprite />
+            <GlassOptics page={route.name} login={loginOpen} />
 
             <div className="pk-ambient" aria-hidden="true">
                 <div className="pk-ambient-set pk-ambient-dark">
@@ -232,6 +240,7 @@ export const PickUpShell: React.FC = () => {
                 <div className="pk-ambient-set pk-ambient-light">
                     <div className="pk-glow-orb pk-orb-1" /><div className="pk-glow-orb pk-orb-2" /><div className="pk-glow-orb pk-orb-3" /><div className="pk-glow-orb pk-orb-4" />
                 </div>
+                <GlassBackdrop />
             </div>
 
             <div className="pk-app-shell">
@@ -320,8 +329,8 @@ export const PickUpShell: React.FC = () => {
                         {route.name === 'playlist' && <PlaylistPage key={route.pid} pid={route.pid} />}
                         {route.name === 'library' && <LibraryPage />}
                         {route.name === 'search' && <SearchPage key={`${route.kw}-${route.tab || 'song'}`} kw={route.kw} tab={route.tab || 'song'} />}
-                        {route.name === 'artist' && <ArtistPage key={`${route.nameStr}-${route.platform || ''}-${route.album || ''}`} nameStr={route.nameStr} platform={route.platform} album={route.album} />}
-                        {route.name === 'albumFilter' && <AlbumFilterPage key={`${route.title}-${route.albumId || ''}-${route.platform || ''}`} title={route.title} albumId={route.albumId} platform={route.platform} />}
+                        {route.name === 'artist' && <ArtistPage key={`${accountRevision}-${route.nameStr}-${route.platform || ''}-${route.album || ''}`} nameStr={route.nameStr} platform={route.platform} album={route.album} />}
+                        {route.name === 'albumFilter' && <AlbumFilterPage key={`${accountRevision}-${route.title}-${route.albumId || ''}-${route.platform || ''}`} title={route.title} albumId={route.albumId} platform={route.platform} />}
                     </main>
                 </div>
             </div>

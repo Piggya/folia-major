@@ -12,8 +12,13 @@ import md5 from 'blueimp-md5';
 import type { PickUpHomeData, PickUpLibraryData, PickUpPlaylist, PickUpSong, PickUpSongSource, PlatformId } from './pickupTypes';
 import { PLATFORMS, fmtTime, stableNumericId } from './pickupMockData';
 
+import { listStoredKeysStartingWith, readStoredString as lsGet, removeStoredKey, setStoredString } from '../../stores/storagePrimitives';
+
 export { PLATFORMS };
 
+// 退出、清除或重新扫码时使所有仍在等待网络和数据库的旧账号写入失效。
+let credentialRevision = 0;
+let verificationRevision = 0;
 /** 平台凭据 localStorage 键名登记表（令牌只存本浏览器）。 */
 export const CREDENTIAL_KEYS: Record<PlatformId, readonly string[]> = {
     netease: ['online_provider:netease:cookie'],
@@ -31,12 +36,36 @@ export const EXTRA_LOCAL_KEYS = [
     'online_provider:bodian:nickname',
     'bodian:device_id',
     'pickup_local_profiles',
-    'pickup_liked_songs_cache',
 ];
 
-const lsGet = (k: string): string | null => { try { return localStorage.getItem(k); } catch { return null; } };
-const lsSet = (k: string, v: string): void => { try { localStorage.setItem(k, v); } catch { /* ignore */ } };
-const lsRemove = (k: string): void => { try { localStorage.removeItem(k); } catch { /* ignore */ } };
+// 只观察认证键，设备标识、主题、昵称的同步不会发起新一轮登录校验。
+const sessionKeys = Object.values(CREDENTIAL_KEYS).flat().filter((key) => /:(cookie|token|userid|uid|session)$/.test(key));
+
+export const accountGuard = () => {
+    const revision = credentialRevision;
+    const snapshot = sessionKeys.map(lsGet);
+    return () => revision === credentialRevision && sessionKeys.every((key, i) => lsGet(key) === snapshot[i]);
+};
+
+export const watchAccountChanges = (invalidate: () => void, refresh: () => void) => {
+    let timer = 0;
+    const changed = (event: StorageEvent) => {
+        if (event.key !== null && !sessionKeys.includes(event.key)) return;
+        credentialRevision++;
+        // 立即使本页待办任务失效。短时间的多次键写入只触发一次重新验证。
+        invalidate();
+        window.clearTimeout(timer);
+        timer = window.setTimeout(refresh, 0);
+    };
+    window.addEventListener('storage', changed);
+    return () => {
+        window.removeEventListener('storage', changed);
+        window.clearTimeout(timer);
+    };
+};
+
+const lsSet = (k: string, v: string): void => { try { setStoredString(k, v); } catch { /* ignore */ } };
+const lsRemove = (k: string): void => { try { removeStoredKey(k); } catch { /* ignore */ } };
 
 export interface LocalAccountSnapshot {
     providerId: PlatformId;
@@ -51,8 +80,70 @@ export interface ProfileInfo {
     vipType?: number;
 }
 
+interface QrCredential {
+    cookie?: string;
+    userid?: string;
+    uid?: string;
+    token?: string;
+    dfid?: string;
+    vipToken?: string;
+    vipType?: string;
+    session?: string;
+}
+
+interface QrCheck {
+    state: string;
+    profile?: ProfileInfo;
+    credential?: QrCredential;
+}
+
+// 认证接口只接受标量字段。忽略意外对象，避免写入无效凭据或把对象渲染到界面。
+const readQrCheck = (value: unknown): QrCheck => {
+    if (!value || typeof value !== 'object' || !('state' in value) || typeof value.state !== 'string') {
+        return { state: 'waiting' };
+    }
+    const result: QrCheck = { state: value.state };
+    if (value.state !== 'confirmed') return result;
+    const field = (record: object, key: string) => {
+        const item: unknown = Reflect.get(record, key);
+        return typeof item === 'string' || typeof item === 'number' ? String(item) : '';
+    };
+    if ('credential' in value && value.credential && typeof value.credential === 'object') {
+        const raw = value.credential;
+        const credential = {
+            cookie: field(raw, 'cookie'), userid: field(raw, 'userid'), uid: field(raw, 'uid'),
+            token: field(raw, 'token'), dfid: field(raw, 'dfid'), session: field(raw, 'session'),
+            vipToken: field(raw, 'vipToken'), vipType: field(raw, 'vipType'),
+        };
+        if (credential.cookie || credential.token || credential.session) result.credential = credential;
+    }
+    if ('profile' in value && value.profile && typeof value.profile === 'object') {
+        const raw = value.profile;
+        result.profile = {
+            id: field(raw, 'id'), nickname: field(raw, 'nickname'),
+            avatarUrl: field(raw, 'avatarUrl'), vipType: Number(field(raw, 'vipType')) || 0,
+        };
+    }
+    return result;
+};
+
 export const getStoredProfiles = (): Partial<Record<PlatformId, ProfileInfo>> => {
-    try { return JSON.parse(lsGet('pickup_local_profiles') || '{}') || {}; } catch { return {}; }
+    try {
+        const raw: unknown = JSON.parse(lsGet('pickup_local_profiles') || '{}');
+        if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
+        const profiles: Partial<Record<PlatformId, ProfileInfo>> = {};
+        for (const platform of Object.keys(CREDENTIAL_KEYS) as PlatformId[]) {
+            const item: unknown = Reflect.get(raw, platform);
+            if (!item || typeof item !== 'object') continue;
+            if (!('id' in item && typeof item.id === 'string' && 'nickname' in item && typeof item.nickname === 'string')) continue;
+            profiles[platform] = {
+                id: item.id, nickname: item.nickname,
+                avatarUrl: 'avatarUrl' in item && typeof item.avatarUrl === 'string' ? item.avatarUrl : '',
+                vipType: 'vipType' in item && typeof item.vipType === 'number' ? item.vipType : 0,
+            };
+        }
+        return profiles;
+    } catch { return {}; }
 };
 
 const saveProfile = (p: PlatformId, profile: ProfileInfo | null): void => {
@@ -363,9 +454,10 @@ const openIdb = (): Promise<IDBDatabase | null> => new Promise((resolve) => {
     }
 });
 
-export const idbCacheSet = async (key: string, value: unknown): Promise<void> => {
+export const idbCacheSet = async (key: string, value: unknown, isCurrent = accountGuard()): Promise<void> => {
     const db = await openIdb();
     if (!db) return;
+    if (!isCurrent()) { db.close(); return; }
     await new Promise<void>((resolve) => {
         try {
             const tx = db.transaction(IDB_STORE, 'readwrite');
@@ -466,22 +558,24 @@ export const pickupDataService = {
     /* ---------------- 栏目与详情 ---------------- */
 
     async getHome(platform: PlatformId | '', verified: PlatformId[], uid = '', force = false): Promise<{ data: PickUpHomeData; fromCache: boolean }> {
+        const isCurrent = accountGuard();
         const ns = platform || 'public';
         const cacheKey = `online_provider_${ns}_${uid || '0'}_home_v3`;
-        if (!force) {
+        if (!force && (!platform || uid)) {
             const cached = await idbCacheGet<PickUpHomeData>(cacheKey);
-            if (cached && Array.isArray(cached.recommend) && cached.recommend.length) {
+            if (isCurrent() && cached && Array.isArray(cached.recommend) && cached.recommend.length) {
                 // 后台静默刷新，先返回秒显缓存
                 void this.refreshHomeInBackground(platform, verified, uid, cacheKey);
                 return { data: cached, fromCache: true };
             }
         }
         const data = await this.refreshHome(platform, verified, uid);
-        if (data) await idbCacheSet(cacheKey, data);
+        if (data && isCurrent() && (!platform || uid)) await idbCacheSet(cacheKey, data, isCurrent);
         return { data, fromCache: false };
     },
 
     async refreshHome(platform: PlatformId | '', verified: PlatformId[], uid: string, cacheKey?: string): Promise<PickUpHomeData> {
+        const isCurrent = accountGuard();
         const qs = new URLSearchParams();
         if (platform) qs.set('platform', platform);
         if (verified.length) qs.set('verified', verified.join(','));
@@ -498,7 +592,7 @@ export const pickupDataService = {
             daily: (r.daily || []).map(mapBackendSong),
             sectionSources: r.sectionSources || undefined,
         };
-        if (cacheKey) await idbCacheSet(cacheKey, data);
+        if (cacheKey && isCurrent() && (!platform || uid)) await idbCacheSet(cacheKey, data, isCurrent);
         return data;
     },
 
@@ -553,6 +647,7 @@ export const pickupDataService = {
     },
 
     async getBodianLibraryDirect(): Promise<PickUpLibraryData & { profile: ProfileInfo | null }> {
+        const isCurrent = accountGuard();
         const headers = buildBodianDirectHeaders();
         if (!headers['X-Bodian-Session']) {
             throw new PickupSessionError('auth-required', '波点未登录，请扫码登录', 'bodian');
@@ -596,7 +691,7 @@ export const pickupDataService = {
             avatarUrl: st.avatarUrl || '',
             vipType: 0,
         };
-        lsSet('online_provider:bodian:nickname', profile.nickname);
+        if (isCurrent()) lsSet('online_provider:bodian:nickname', profile.nickname);
         return {
             platform: 'bodian',
             profile,
@@ -650,7 +745,19 @@ export const pickupDataService = {
                 sources: song.sources || [],
             },
         };
-        return fetchJson('/api/pickup/playback/qualities', { method: 'POST', body: JSON.stringify(payload) }, 40000).catch(() => ({ ok: false, levels: [] }));
+        const body: unknown = await fetchJson('/api/pickup/playback/qualities', { method: 'POST', body: JSON.stringify(payload) }, 40000);
+        const levels: Array<{ id: string; label: string; kbps: number; format?: string }> = [];
+        if (!body || typeof body !== 'object' || !('levels' in body) || !Array.isArray(body.levels)) return { ok: false, levels };
+        for (const item of body.levels as unknown[]) {
+            if (!item || typeof item !== 'object' || !('id' in item) || typeof item.id !== 'string') continue;
+            levels.push({
+                id: item.id,
+                label: 'label' in item && typeof item.label === 'string' ? item.label : '',
+                kbps: 'kbps' in item && typeof item.kbps === 'number' && Number.isFinite(item.kbps) ? item.kbps : 0,
+                format: 'format' in item && typeof item.format === 'string' ? item.format : '',
+            });
+        }
+        return { ok: levels.length > 0, levels };
     },
 
     async resolvePlayback(song: PickUpSong, quality: string = 'standard'): Promise<ResolvePlaybackResult> {
@@ -675,7 +782,9 @@ export const pickupDataService = {
         return fetchJson('/api/pickup/playback/resolve', { method: 'POST', body: JSON.stringify(payload) }, 28000);
     },
 
-    async verifyAllLocalLogins(): Promise<{ verified: PlatformId[]; profiles: Partial<Record<PlatformId, ProfileInfo>> }> {
+    async verifyAllLocalLogins(freshPlatform?: PlatformId | ''): Promise<{ verified: PlatformId[]; profiles: Partial<Record<PlatformId, ProfileInfo>> }> {
+        const isCurrent = accountGuard();
+        const request = ++verificationRevision;
         const candidates = getLocalLoggedPlatforms();
         if (!candidates.length) return { verified: [], profiles: {} };
         const others = candidates.filter((p) => p !== 'bodian');
@@ -695,7 +804,12 @@ export const pickupDataService = {
                     }
                 } catch {
                     const cached = getStoredProfiles();
-                    others.forEach((p) => { if (cached[p]) { verified.push(p); profiles[p] = cached[p]; } });
+                    for (const p of others) {
+                        if (p !== freshPlatform && cached[p]) {
+                            verified.push(p);
+                            profiles[p] = cached[p];
+                        }
+                    }
                 }
             })());
         }
@@ -708,12 +822,13 @@ export const pickupDataService = {
                     if (st && st.linked === true && st.id) {
                         verified.push('bodian');
                         profiles.bodian = { id: String(st.id), nickname: String(st.name || '波点用户'), avatarUrl: st.avatarUrl || '', vipType: 0 };
-                        lsSet('online_provider:bodian:nickname', profiles.bodian.nickname);
                     }
                 } catch { /* 网络异常不冒充已验证 */ }
             })());
         }
         await Promise.all(tasks);
+        if (!isCurrent() || request !== verificationRevision) return { verified: [], profiles: {} };
+        if (profiles.bodian) lsSet('online_provider:bodian:nickname', profiles.bodian.nickname);
         const prev = getStoredProfiles();
         lsSet('pickup_local_profiles', JSON.stringify({ ...prev, ...profiles }));
         return { verified: candidates.filter((p) => verified.includes(p)), profiles };
@@ -741,44 +856,80 @@ export const pickupDataService = {
         }, 20000, false);
     },
 
-    async checkQr(platform: PlatformId, key: string): Promise<any> {
-        return fetchJson('/api/pickup/auth/qr/check', {
+    async checkQr(platform: PlatformId, key: string): Promise<QrCheck> {
+        const response: unknown = await fetchJson('/api/pickup/auth/qr/check', {
             method: 'POST',
             body: JSON.stringify({ platform, key, clientId: getBodianClientId(), deviceId: getBodianDeviceId() }),
         }, 24000, false);
+        return readQrCheck(response);
     },
 
     /** 扫码确认成功后写入本浏览器 localStorage（固定键名），绝不写服务端。 */
-    persistCredential(platform: PlatformId, cred: any): void {
-        if (!cred) return;
+    persistCredential(platform: PlatformId, cred: QrCredential): boolean {
+        const writes = new Map<string, string>();
+        const fieldKey = (key: string) => `online_provider:${platform}:${key}`;
         if (platform === 'netease') {
-            if (cred.cookie) lsSet('online_provider:netease:cookie', String(cred.cookie));
+            if (!cred.cookie) return false;
+            writes.set(fieldKey('cookie'), cred.cookie);
         } else if (platform === 'qq') {
-            if (cred.cookie) {
-                const val = String(cred.cookie).includes('qqmusic_session=') ? String(cred.cookie) : `qqmusic_session=${cred.cookie}`;
-                lsSet('online_provider:qq:cookie', val);
-            }
+            if (!cred.cookie) return false;
+            const val = cred.cookie.includes('qqmusic_session=') ? cred.cookie : `qqmusic_session=${cred.cookie}`;
+            writes.set(fieldKey('cookie'), val);
         } else if (platform === 'kugou') {
-            if (cred.token) lsSet('online_provider:kugou:token', String(cred.token));
-            if (cred.userid) lsSet('online_provider:kugou:userid', String(cred.userid));
-            if (cred.dfid) lsSet('online_provider:kugou:dfid', String(cred.dfid));
-            if (cred.vipToken) lsSet('online_provider:kugou:vip_token', String(cred.vipToken));
-            if (cred.vipType) lsSet('online_provider:kugou:vip_type', String(cred.vipType));
-            if (cred.cookie) lsSet('online_provider:kugou:cookie', getKugouCookieString() || String(cred.cookie));
-            else lsSet('online_provider:kugou:cookie', getKugouCookieString());
-        } else if (platform === 'bodian') {
-            if (cred.uid && cred.token) {
-                lsSet('online_provider:bodian:uid', String(cred.uid));
-                lsSet('online_provider:bodian:token', String(cred.token));
-                lsSet('online_provider:bodian:session', `uid=${cred.uid}; token=${cred.token}`);
-            } else if (typeof cred.session === 'string') {
-                lsSet('online_provider:bodian:session', cred.session);
+            const fields = new Map<string, string>();
+            for (const pair of (cred.cookie || '').split(';')) {
+                const split = pair.indexOf('=');
+                if (split > 0) fields.set(pair.slice(0, split).trim(), pair.slice(split + 1).trim());
             }
+            const token = cred.token || fields.get('token');
+            const user = cred.userid || fields.get('userid');
+            if (!token || !user) return false;
+            writes.set(fieldKey('token'), token);
+            writes.set(fieldKey('userid'), user);
+            writes.set(fieldKey('dfid'), cred.dfid || fields.get('dfid') || lsGet(fieldKey('dfid')) || '');
+            writes.set(fieldKey('vip_token'), cred.vipToken || fields.get('vip_token') || '');
+            writes.set(fieldKey('vip_type'), cred.vipType || fields.get('vip_type') || '');
+            writes.set(fieldKey('cookie'), '');
+        } else if (platform === 'bodian') {
+            const session = cred.uid && cred.token ? `uid=${cred.uid}; token=${cred.token}` : cred.session;
+            if (!session?.includes('token=')) return false;
+            writes.set(fieldKey('uid'), cred.uid || '');
+            writes.set(fieldKey('token'), cred.token || '');
+            writes.set(fieldKey('session'), session);
+            writes.set(fieldKey('nickname'), '');
         }
+
+        // 同平台换账号不能拼接上次的凭据。部分写入失败时恢复原来的完整会话。
+        const previous = new Map(Array.from(writes.keys(), (key) => [key, lsGet(key)]));
+        try {
+            for (const [key, value] of writes) {
+                if (value) setStoredString(key, value);
+                else removeStoredKey(key);
+            }
+            if (platform === 'kugou') {
+                const key = fieldKey('cookie');
+                const value = getKugouCookieString();
+                setStoredString(key, value);
+                writes.set(key, value);
+            }
+            for (const [key, value] of writes) {
+                if (lsGet(key) !== (value || null)) throw new Error('storage');
+            }
+        } catch {
+            for (const [key, value] of previous) {
+                if (value === null) lsRemove(key);
+                else lsSet(key, value);
+            }
+            return false;
+        }
+        credentialRevision++;
+        saveProfile(platform, null);
+        return true;
     },
 
     /** 查询某平台凭据在服务端上游是否仍有效（内存转发，服务端不存）；返回真实资料。 */
     async verifyPlatformLogin(platform: PlatformId): Promise<ProfileInfo | null> {
+        const isCurrent = accountGuard();
         if (!hasLocalCredential(platform)) return null;
         if (platform === 'bodian') {
             try {
@@ -786,6 +937,7 @@ export const pickupDataService = {
                 const st = await res.json().catch(() => null);
                 if (st && st.linked === true && st.id) {
                     const info: ProfileInfo = { id: String(st.id), nickname: String(st.name || '波点用户'), avatarUrl: st.avatarUrl || '', vipType: 0 };
+                    if (!isCurrent()) return null;
                     saveProfile('bodian', info);
                     lsSet('online_provider:bodian:nickname', info.nickname);
                     return info;
@@ -798,6 +950,7 @@ export const pickupDataService = {
             const acc = r?.accounts?.[platform];
             if (acc && (acc.nickname || acc.id)) {
                 const info: ProfileInfo = { id: String(acc.id || ''), nickname: String(acc.nickname || PLATFORMS[platform].name), avatarUrl: acc.avatarUrl || '', vipType: Number(acc.vipType || 0) };
+                if (!isCurrent()) return null;
                 saveProfile(platform, info);
                 return info;
             }
@@ -809,6 +962,7 @@ export const pickupDataService = {
     },
 
     async logoutPlatform(platform: PlatformId): Promise<void> {
+        credentialRevision++;
         if (platform === 'qq') {
             void fetchJson('/api/pickup/auth/logout', { method: 'POST', body: JSON.stringify({ platform }) }, 5000, true).catch(() => {});
         }
@@ -845,25 +999,15 @@ export const pickupDataService = {
 
     /** 一键清除所有登录态与缓存（保留主题偏好）。 */
     async clearAllLocalAuth(): Promise<void> {
+        credentialRevision++;
+        const keys = new Set([
+            ...Object.values(CREDENTIAL_KEYS).flat(), ...EXTRA_LOCAL_KEYS, 'active_online_provider_id',
+            ...Object.keys(CREDENTIAL_KEYS).map((platform) => `online_provider:${platform}_user_home_snapshot`),
+        ]);
         try {
-            const toRemove: string[] = [];
-            for (let i = 0; i < localStorage.length; i++) {
-                const k = localStorage.key(i) || '';
-                if (
-                    k.startsWith('online_provider:') ||
-                    k.startsWith('online_provider_') ||
-                    k.startsWith('pickup_local_preview_session:') ||
-                    k === 'active_online_provider_id' ||
-                    k === 'bodian:client_id' ||
-                    k === 'bodian:device_id' ||
-                    EXTRA_LOCAL_KEYS.includes(k)
-                ) {
-                    toRemove.push(k);
-                }
-            }
-            toRemove.forEach(lsRemove);
-            try { sessionStorage.clear(); } catch { /* ignore */ }
-        } catch { /* ignore */ }
+            for (const key of listStoredKeysStartingWith(['pickup_local_preview_session:'])) keys.add(key);
+        } catch { /* 即使浏览器禁止枚举，也继续清除已知键。 */ }
+        keys.forEach(lsRemove);
         await idbClearAll();
     },
 };

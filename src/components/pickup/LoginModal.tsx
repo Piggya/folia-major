@@ -6,6 +6,7 @@
 // - 弹层内仅保留唯一一句凭据说明：「登录状态只保存此设备浏览器 凭据仅在内存短暂过手、即转即丢」。
 
 import React, { useEffect, useRef } from 'react';
+import i18n from '../../i18n/config';
 import { usePickUpStore } from './pickupStore';
 import { PLATFORMS, PLATFORM_ORDER } from './pickupMockData';
 import type { PlatformId } from './pickupTypes';
@@ -33,12 +34,41 @@ export const LoginModal: React.FC = () => {
             lastAutoKey.current = '';
             return;
         }
+        if (qrSession?.platform === preferred) return;
         const k = `${open}:${preferred}`;
         if (lastAutoKey.current !== k) {
             lastAutoKey.current = k;
             choosePlatformForQr(preferred);
         }
-    }, [open, step, preferred, choosePlatformForQr]);
+    }, [open, step, preferred, qrSession?.platform, choosePlatformForQr]);
+
+    const dialog = useRef<HTMLDivElement>(null);
+    useEffect(() => {
+        if (!open) return;
+        const previous = document.activeElement;
+        const panel = dialog.current;
+        if (!panel) return;
+        const focusable = () => Array.from(panel.querySelectorAll<HTMLElement>('button:not(:disabled), a[href], input:not(:disabled)'))
+            .filter((el) => el.getClientRects().length > 0);
+        focusable()[0]?.focus({ preventScroll: true });
+        const cycle = (event: KeyboardEvent) => {
+            if (event.key !== 'Tab') return;
+            const items = focusable();
+            if (items.length === 0) return;
+            const first = items[0];
+            const last = items[items.length - 1];
+            const active = document.activeElement;
+            if (!panel.contains(active) || active === (event.shiftKey ? first : last)) {
+                event.preventDefault();
+                (event.shiftKey ? last : first).focus({ preventScroll: true });
+            }
+        };
+        document.addEventListener('keydown', cycle, true);
+        return () => {
+            document.removeEventListener('keydown', cycle, true);
+            if (previous instanceof HTMLElement && previous.isConnected) previous.focus({ preventScroll: true });
+        };
+    }, [open]);
 
     if (!open) return null;
 
@@ -52,14 +82,15 @@ export const LoginModal: React.FC = () => {
             case 'loading': return '正在生成二维码…';
             case 'scanned': return '已扫码，请在手机上确认登录';
             case 'expired': return '二维码已过期';
-            case 'error': return '二维码获取失败';
-            case 'confirmed': return '登录成功，正在同步…';
+            case 'error': return curQr?.qrImg ? i18n.t('login.caseUnknown') : '二维码获取失败';
+            case 'confirmed': return i18n.t('login.rowChecking');
             default: return `请使用${qrInfo.name} App 扫码`;
         }
     })();
 
     return (
         <div
+            ref={dialog}
             className="pk-modal-backdrop"
             role="dialog"
             aria-modal="true"
@@ -149,7 +180,7 @@ export const LoginModal: React.FC = () => {
                                 {(status === 'scanned' || status === 'confirmed') && (
                                     <div style={{ position: 'absolute', inset: 0, background: 'rgba(255,255,255,.88)', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 8, color: '#1d7a4f', fontWeight: 700 }}>
                                         <Ic id="check" size={32} />
-                                        <span>{status === 'confirmed' ? '登录成功' : '已扫码，请在手机确认'}</span>
+                                        <span>{status === 'confirmed' ? statusLabel : '已扫码，请在手机确认'}</span>
                                     </div>
                                 )}
                                 {status === 'expired' && (
@@ -164,7 +195,7 @@ export const LoginModal: React.FC = () => {
                                 <span className="pk-status-dot" />
                                 <span>{statusLabel}</span>
                             </div>
-                            {status === 'error' && curQr?.error && (
+                            {status === 'error' && curQr?.error && curQr.error !== statusLabel && (
                                 <div style={{ marginTop: 8, fontSize: 12, color: 'var(--text-2)' }}>{curQr.error}</div>
                             )}
                             <div className="pk-modal-foot-note" style={{ marginTop: 4, fontSize: 12 }}>{curQr?.appHint || qrInfo.qrAppHint}</div>

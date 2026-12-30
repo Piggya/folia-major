@@ -46,10 +46,10 @@
     --ease-out: cubic-bezier(0, 0, .2, 1);
     --focus-halo: rgba(255, 255, 255, .22);
     --focus-halo-soft: rgba(255, 255, 255, .09);
-    --glass-blur: 26px;
-    --glass-sat: 205%;
-    --glass-menu-blur: 38px;
-    --glass-menu-sat: 210%;
+    --glass-blur: 6px;
+    --glass-sat: 138%;
+    --glass-menu-blur: 14px;
+    --glass-menu-sat: 135%;
     --glass-radius: 24px;
     --glass-radius-dock: 28px;
     --sidebar-w: 232px;
@@ -608,10 +608,10 @@
 .pk-content::-webkit-scrollbar { width: 8px; }
 .pk-content::-webkit-scrollbar-thumb { background: var(--scroll-thumb); border-radius: 8px; }
 /* 页面切换：只动 transform / opacity（进入 260ms ease-out，稍带 8px 上移 + 0.995 缩放，避免整页跳动） */
-.pk-page { animation: pkPageIn var(--dur-in) var(--ease) both; } /* 入场动画结束后不保留常驻 will-change */
+.pk-page { animation: pkPageIn var(--dur-in) var(--ease) backwards; } /* 入场动画结束后不保留常驻 will-change */
 @keyframes pkPageIn { from { opacity: 0; transform: translate3d(0, 8px, 0) scale(.996); } to { opacity: 1; transform: none; } }
 /* 相邻区块错开少量 delay（最多 4 级，总计 ≤ 88ms，远低于 300ms） */
-.pk-page > * { animation: pkBlockIn var(--dur-in) var(--ease) both; }
+.pk-page > * { animation: pkBlockIn var(--dur-in) var(--ease) backwards; }
 .pk-page > *:nth-child(1) { animation-delay: 0ms; }
 .pk-page > *:nth-child(2) { animation-delay: var(--stagger); }
 .pk-page > *:nth-child(3) { animation-delay: calc(var(--stagger) * 2); }
@@ -1059,7 +1059,7 @@
 .pk-qd-foot { display: flex; align-items: center; justify-content: space-between; padding: 12px 20px; border-top: 1px solid var(--glass-divider); font-size: var(--fs-xs); color: var(--text-3); }
 
 /* 登录弹层（D27：四个平台方块全部为中性液态玻璃） */
-.pk-modal-backdrop { position: absolute; inset: 0; z-index: 90; background: rgba(5, 6, 10, .42); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); display: flex; align-items: center; justify-content: center; padding: 20px; animation: pkBackdropIn var(--dur-in) var(--ease) both; }
+.pk-modal-backdrop { position: absolute; inset: 0; z-index: 90; background: rgba(5, 6, 10, .42); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); display: flex; align-items: center; justify-content: center; padding: 20px; animation: pkBackdropIn var(--dur-in) var(--ease) backwards; }
 @keyframes pkBackdropIn { from { opacity: 0; } to { opacity: 1; } }
 .pk-modal { position: relative; width: 460px; max-width: 100%; max-height: calc(100vh - 40px); overflow-y: auto; border-radius: 24px; padding: 24px 26px 22px; background-color: var(--glass-overlay-bg-strong); background-image: var(--glass-sheen); background-clip: border-box; background-origin: border-box; background-repeat: no-repeat; border: 1px solid transparent; box-shadow: var(--glass-frame-dock); -webkit-backdrop-filter: blur(var(--glass-menu-blur)) saturate(var(--glass-menu-sat)); backdrop-filter: blur(var(--glass-menu-blur)) saturate(var(--glass-menu-sat)); color: var(--text-1); animation: pkModalIn var(--dur-in) var(--ease) both; will-change: opacity, transform; }
 @keyframes pkModalIn { from { opacity: 0; transform: translate3d(0, 14px, 0) scale(.975); } to { opacity: 1; transform: none; } }

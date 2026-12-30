@@ -10,10 +10,11 @@ import { Ic } from './PickUpIcons';
 const escapeXml = (s: string) =>
     String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' } as Record<string, string>)[c]!);
 
-export const CoverArt: React.FC<{ ci: number; label: string; pure?: boolean; srcUrl?: string }> = ({ ci, label, pure = false, srcUrl }) => {
+export const CoverArt: React.FC<{ ci: number; label: string; pure?: boolean; srcUrl?: string }> = ({ ci: index, label, pure = false, srcUrl }) => {
+    const ci = Number.isSafeInteger(index) ? index : 0;
     const [failedUrl, setFailedUrl] = React.useState<string>('');
     const [loadedUrl, setLoadedUrl] = React.useState<string>('');
-    const p = COVER_PALETTES[((ci % 12) + 12) % 12];
+    const p = COVER_PALETTES[((ci % COVER_PALETTES.length) + COVER_PALETTES.length) % COVER_PALETTES.length];
     const safeId = `pkcg-${Math.abs((ci * 97 + label.length * 13 + (label.charCodeAt(0) || 65) * 7) % 99991)}-${Math.abs(ci * 31 + label.length)}`;
     const w = shortCoverLabel(label);
     const showImg = Boolean(srcUrl && srcUrl !== failedUrl);

@@ -566,64 +566,64 @@ export const StandardPlayerPage: React.FC<Props> = ({ lines, activeLineIndex }) 
                         onTouchMove={handleTouchMove}
                         data-pk-lyrics-viewport="true"
                     >
-                    <div ref={trackRef} className="pk-p-lyrics-track" data-pk-lyric-status={lyricStatus}>
-                        {!lines.length && (
-                            <div style={{ padding: '40px 12px', textAlign: 'center', color: 'var(--lyric-mid)', fontSize: 15, lineHeight: 1.9 }}>
-                                {/* 歌词空态使用简短状态文案 */}
-                                {lyricStatus === 'loading' || isLoadingTrack
-                                    ? '正在加载歌词…'
-                                    : (lyricStatus === 'empty' || lyricStatus === 'error')
-                                        ? (song.uid.startsWith('empty:') ? '点击歌曲开始播放' : '暂无歌词')
-                                        : '点击歌曲开始播放'}
-                            </div>
-                        )}
-                        {lines.map((l, i) => {
-                            const active = i === activeLineIndex;
-                            const near = Math.abs(i - activeLineIndex) === 1;
-                            return (
-                                <div
-                                    key={`${i}-${l.startTime}`}
-                                    className={`pk-lyric-line ${active ? 'active' : ''} ${near ? 'near' : ''}`}
-                                    data-pk-line-index={i}
-                                    data-pk-line-start={l.startTime.toFixed(3)}
-                                    {...(active ? { 'data-pk-active-line-index': activeLineIndex, 'data-pk-lyric-now': lyricNow.toFixed(3) } : {})}
-                                    style={active ? { fontSize: 'var(--pk-lyric-size-active, 26px)', padding: '16px 12px', color: 'var(--lyric-hi)' } : undefined}
-                                    onClick={() => handleLyricLineClick(l)}
-                                >
-                                    {l.words.map((w, wi) => {
-                                        const prev = wi > 0 ? l.words[wi - 1].text : '';
-                                        const space = wi > 0 && !isHanEnd(prev) && !isHanStart(w.text) ? ' ' : '';
-                                        if (!active) {
-                                            return <React.Fragment key={wi}>{space}{w.text}</React.Fragment>;
-                                        }
-                                        const wStart = Number.isFinite(w.startTime) ? w.startTime : lineWordStart(l, wi);
-                                        const wEnd = Math.max(wStart + 0.08, Number.isFinite(w.endTime) ? w.endTime : wStart + 0.25);
-                                        const wp = Math.min(100, Math.max(0, ((lyricNow - wStart) / (wEnd - wStart)) * 100));
-                                        const sung = wp >= 99.5;
-                                        return (
-                                            <React.Fragment key={wi}>
-                                                {space}
-                                                <span
-                                                    className={`pk-lw ${sung ? 'sung' : ''}`}
-                                                    style={!sung ? {
-                                                        display: 'inline',
-                                                        backgroundImage: 'linear-gradient(90deg, var(--lyric-hi) ' + wp.toFixed(1) + '%, rgba(255,255,255,.42) ' + wp.toFixed(1) + '%)',
-                                                        WebkitBackgroundClip: 'text',
-                                                        backgroundClip: 'text',
-                                                        color: 'transparent',
-                                                    } : undefined}
-                                                >
-                                                    {w.text}
-                                                </span>
-                                            </React.Fragment>
-                                        );
-                                    })}
-                                    {l.translation && <small>{l.translation}</small>}
+                        <div ref={trackRef} className="pk-p-lyrics-track" data-pk-lyric-status={lyricStatus}>
+                            {!lines.length && (
+                                <div style={{ padding: '40px 12px', textAlign: 'center', color: 'var(--lyric-mid)', fontSize: 15, lineHeight: 1.9 }}>
+                                    {/* 歌词空态使用简短状态文案 */}
+                                    {lyricStatus === 'loading' || isLoadingTrack
+                                        ? '正在加载歌词…'
+                                        : (lyricStatus === 'empty' || lyricStatus === 'error')
+                                            ? (song.uid.startsWith('empty:') ? '点击歌曲开始播放' : '暂无歌词')
+                                            : '点击歌曲开始播放'}
                                 </div>
-                            );
-                        })}
-                    </div>
-                    <button type="button" className={`pk-back-current ${showBackCurrent ? 'show' : ''}`} onClick={resumeFollow}>回到当前行 ↓</button>
+                            )}
+                            {lines.map((l, i) => {
+                                const active = i === activeLineIndex;
+                                const near = Math.abs(i - activeLineIndex) === 1;
+                                return (
+                                    <div
+                                        key={`${i}-${l.startTime}`}
+                                        className={`pk-lyric-line ${active ? 'active' : ''} ${near ? 'near' : ''}`}
+                                        data-pk-line-index={i}
+                                        data-pk-line-start={l.startTime.toFixed(3)}
+                                        {...(active ? { 'data-pk-active-line-index': activeLineIndex, 'data-pk-lyric-now': lyricNow.toFixed(3) } : {})}
+                                        style={active ? { fontSize: 'var(--pk-lyric-size-active, 26px)', padding: '16px 12px', color: 'var(--lyric-hi)' } : undefined}
+                                        onClick={() => handleLyricLineClick(l)}
+                                    >
+                                        {l.words.map((w, wi) => {
+                                            const prev = wi > 0 ? l.words[wi - 1].text : '';
+                                            const space = wi > 0 && !isHanEnd(prev) && !isHanStart(w.text) ? ' ' : '';
+                                            if (!active) {
+                                                return <React.Fragment key={wi}>{space}{w.text}</React.Fragment>;
+                                            }
+                                            const wStart = Number.isFinite(w.startTime) ? w.startTime : lineWordStart(l, wi);
+                                            const wEnd = Math.max(wStart + 0.08, Number.isFinite(w.endTime) ? w.endTime : wStart + 0.25);
+                                            const wp = Math.min(100, Math.max(0, ((lyricNow - wStart) / (wEnd - wStart)) * 100));
+                                            const sung = wp >= 99.5;
+                                            return (
+                                                <React.Fragment key={wi}>
+                                                    {space}
+                                                    <span
+                                                        className={`pk-lw ${sung ? 'sung' : ''}`}
+                                                        style={!sung ? {
+                                                            display: 'inline',
+                                                            backgroundImage: 'linear-gradient(90deg, var(--lyric-hi) ' + wp.toFixed(1) + '%, rgba(255,255,255,.42) ' + wp.toFixed(1) + '%)',
+                                                            WebkitBackgroundClip: 'text',
+                                                            backgroundClip: 'text',
+                                                            color: 'transparent',
+                                                        } : undefined}
+                                                    >
+                                                        {w.text}
+                                                    </span>
+                                                </React.Fragment>
+                                            );
+                                        })}
+                                        {l.translation && <small>{l.translation}</small>}
+                                    </div>
+                                );
+                            })}
+                        </div>
+                        <button type="button" className={`pk-back-current ${showBackCurrent ? 'show' : ''}`} onClick={resumeFollow}>回到当前行 ↓</button>
                     </div>
                 </div>
             </div>
